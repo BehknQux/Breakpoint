@@ -82,7 +82,8 @@ flowchart LR
 - **Tek katlı, ızgara tabanlı.** Her hücre ya boş ya da bir blok.
 - Yükseklik yok. Botların yolu 2D ızgarada hesaplanır.
 - 4 takımın üssü haritanın dört köşesinde, simetrik.
-- Harita boyutu, blok yoğunluğu ve düzeni ayar değeri. **Denenecek:** 48×48 hücre ile başla.
+- Harita boyutu, blok yoğunluğu ve düzeni ayar değeri. Başlangıç: **48×48 hücre**. 32×32 hileciyi kalabalıkta saklar, 64×64 ise 12 bot için çok boş kalır ve tespiti yavaşlatır.
+- **Tema önemsiz** (veriye etkisi yok). Demoda bloklar düz kutu, tema sadece renk ve ışıkla verilir. Görsel tarz bize ait olacak, başka bir oyundan kopya olmayacak.
 
 ### 5.2 Yıkım — **Karar** (demodan sonra)
 - Bloklar **blok blok** yıkılır: her bloğun canı var, hasar alınca düşer, sıfırlanınca hücre boşalır.
@@ -92,7 +93,8 @@ flowchart LR
 
 ### 5.3 Çekirdek ve kule — **Karar** (demodan sonra)
 - Haritaya belli aralıklarla **enerji çekirdekleri** (`Core`) düşer.
-- Botlar çekirdeği alıp kendi takımının **kulesine** (`Tower`) taşır. Takılan çekirdek zamanla puan üretir.
+- Botlar çekirdeği alıp bir **kuleye** (`Tower`) taşır. Takılınca geri sayım başlar, takım kuleyi **süre dolana kadar korursa** puanı alır.
+- Önemli olan mekanik: "bir şeyi al, bir yere koy, süre dolana kadar koru". Nesnenin adı ve görünüşü önemsiz (hocaya para kutusu + ATM olarak anlatıldı, aynı şey).
 - Rakipler kuleye saldırıp çekirdeği düşürebilir. Çekirdek taşıyan bot ölürse çekirdek yere düşer.
 - Maçı en çok puanı toplayan takım kazanır.
 - Çekirdeğin düşme sıklığı, puan oranı ve kule canı ayar değeri.
@@ -412,3 +414,4 @@ Aşağıdakiler kodda sabit değil, ayar dosyalarında (ScriptableObject) durur.
 | 2026-11-27 | Hoca görüşmesi: hile tespiti projenin yıldızı, churn ikinci plan. 11 Aralık'ta çalışan demo |
 | 2026-11-28 | Oyunun adı **Breakpoint**. Unity 6 + URP |
 | 2026-11-28 | Tüm isimlendirmeler İngilizce |
+| 2026-11-28 | Harita 48×48. Tema önemsiz. Çekirdek/kule = "al, koy, süre dolana kadar koru" (hocaya para kutusu + ATM diye anlatıldı) |
