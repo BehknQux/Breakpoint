@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 namespace Breakpoint.Watch
 {
-    // Watch-mode fly camera, like the Scene view: hold right mouse to look, WASD move, Q/E down/up,
+    // Watch-mode fly camera: mouse looks (cursor locked, Esc frees it), WASD move, Q/E down/up,
     // Shift faster, wheel changes speed. Unscaled time so it works when the sim is sped up or paused.
     public sealed class FreeCamera : MonoBehaviour
     {
@@ -18,6 +18,7 @@ namespace Breakpoint.Watch
             var e = transform.eulerAngles;
             yaw = e.y;
             pitch = e.x > 180f ? e.x - 360f : e.x;
+            if (Mouse.current != null) Cursor.lockState = CursorLockMode.Locked;
         }
 
         void LateUpdate()
@@ -26,7 +27,11 @@ namespace Breakpoint.Watch
             var mouse = Mouse.current;
             if (kb == null || mouse == null) return; // headless / no devices
 
-            if (mouse.rightButton.isPressed)
+            // Esc frees the cursor, a click grabs it again.
+            if (kb.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
+            else if (mouse.leftButton.wasPressedThisFrame) Cursor.lockState = CursorLockMode.Locked;
+
+            if (Cursor.lockState == CursorLockMode.Locked)
             {
                 Vector2 d = mouse.delta.ReadValue() * lookSensitivity;
                 yaw += d.x;
