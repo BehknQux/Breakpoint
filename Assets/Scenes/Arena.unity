@@ -3478,6 +3478,7 @@ GameObject:
   - component: {fileID: 330006398}
   - component: {fileID: 330006397}
   - component: {fileID: 330006396}
+  - component: {fileID: 330006399}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -3559,6 +3560,27 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &330006399
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 330006395}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ca4f1ddbe17ba354c9600810f39e8b5a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Breakpoint.Watch.FreeCamera
+  panSpeed: 25
+  fastMultiplier: 3
+  zoomStep: 4
+  minHeight: 6
+  maxHeight: 90
+  rotateSpeed: 90
+  dragSpeed: 0.05
+  boundsMin: {x: 0, y: 0}
+  boundsMax: {x: 48, y: 48}
 --- !u!1001 &332234577
 PrefabInstance:
   m_ObjectHideFlags: 0
