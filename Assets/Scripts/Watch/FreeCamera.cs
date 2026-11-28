@@ -9,7 +9,7 @@ namespace Breakpoint.Watch
     {
         [SerializeField] float moveSpeed = 15f;
         [SerializeField] float fastMultiplier = 3f;
-        [SerializeField] float lookSensitivity = 0.15f;
+        [SerializeField] float lookSensitivity = 0.07f;
 
         float yaw, pitch;
 
