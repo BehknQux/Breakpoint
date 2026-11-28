@@ -83,6 +83,7 @@ flowchart LR
 - Yükseklik yok. Botların yolu 2D ızgarada hesaplanır.
 - 4 takımın üssü haritanın dört köşesinde, simetrik.
 - Harita boyutu, blok yoğunluğu ve düzeni ayar değeri. Başlangıç: **48×48 hücre**. 32×32 hileciyi kalabalıkta saklar, 64×64 ise 12 bot için çok boş kalır ve tespiti yavaşlatır.
+- Ölçü: **1 hücre = 1×1 m** (1 Unity birimi). Bot ~0,7 m genişlikte (tek hücrelik koridordan tek bot geçer), duvar 1–1,5 m yüksek.
 - **Tema önemsiz** (veriye etkisi yok). Demoda bloklar düz kutu, tema sadece renk ve ışıkla verilir. Görsel tarz bize ait olacak, başka bir oyundan kopya olmayacak.
 
 ### 5.2 Yıkım — **Karar** (demodan sonra)
