@@ -3,65 +3,50 @@ using UnityEngine.InputSystem;
 
 namespace Breakpoint.Watch
 {
-    // Watch-mode camera: WASD/arrows pan, middle-drag pan, wheel zoom, Q/E rotate, Shift = faster.
-    // Uses unscaled time so it keeps working when the simulation is sped up or paused.
+    // Watch-mode fly camera, like the Scene view: hold right mouse to look, WASD move, Q/E down/up,
+    // Shift faster, wheel changes speed. Unscaled time so it works when the sim is sped up or paused.
     public sealed class FreeCamera : MonoBehaviour
     {
-        [SerializeField] float panSpeed = 25f;
+        [SerializeField] float moveSpeed = 15f;
         [SerializeField] float fastMultiplier = 3f;
-        [SerializeField] float zoomStep = 4f;
-        [SerializeField] float minHeight = 6f;
-        [SerializeField] float maxHeight = 90f;
-        [SerializeField] float rotateSpeed = 90f;
-        [SerializeField] float dragSpeed = 0.05f;
-        [SerializeField] Vector2 boundsMin = Vector2.zero;
-        [SerializeField] Vector2 boundsMax = new Vector2(48f, 48f);
+        [SerializeField] float lookSensitivity = 0.15f;
+
+        float yaw, pitch;
+
+        void Start()
+        {
+            var e = transform.eulerAngles;
+            yaw = e.y;
+            pitch = e.x > 180f ? e.x - 360f : e.x;
+        }
 
         void LateUpdate()
         {
             var kb = Keyboard.current;
             var mouse = Mouse.current;
             if (kb == null || mouse == null) return; // headless / no devices
-            float dt = Time.unscaledDeltaTime;
-            float speed = panSpeed * (kb.shiftKey.isPressed ? fastMultiplier : 1f) * (transform.position.y / 40f);
 
-            Vector3 fwd = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
-            Vector3 right = Vector3.ProjectOnPlane(transform.right, Vector3.up).normalized;
-            Vector2 move = Vector2.zero;
-            if (kb.wKey.isPressed || kb.upArrowKey.isPressed) move.y += 1;
-            if (kb.sKey.isPressed || kb.downArrowKey.isPressed) move.y -= 1;
-            if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) move.x += 1;
-            if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) move.x -= 1;
-            Vector3 delta = (fwd * move.y + right * move.x) * speed * dt;
-            if (mouse.middleButton.isPressed)
+            if (mouse.rightButton.isPressed)
             {
-                Vector2 d = mouse.delta.ReadValue();
-                delta -= (right * d.x + fwd * d.y) * dragSpeed * (transform.position.y / 40f);
+                Vector2 d = mouse.delta.ReadValue() * lookSensitivity;
+                yaw += d.x;
+                pitch = Mathf.Clamp(pitch - d.y, -89f, 89f);
+                transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
             }
-            transform.position += delta;
 
             float scroll = mouse.scroll.ReadValue().y;
-            if (scroll != 0f)
-            {
-                Vector3 p = transform.position + transform.forward * Mathf.Sign(scroll) * zoomStep;
-                if (p.y >= minHeight && p.y <= maxHeight) transform.position = p;
-            }
+            if (scroll != 0f) moveSpeed = Mathf.Clamp(moveSpeed * (scroll > 0f ? 1.2f : 1f / 1.2f), 1f, 200f);
 
-            float rot = (kb.eKey.isPressed ? 1f : 0f) - (kb.qKey.isPressed ? 1f : 0f);
-            if (rot != 0f) transform.RotateAround(Focus(), Vector3.up, rot * rotateSpeed * dt);
+            Vector3 dir = Vector3.zero;
+            if (kb.wKey.isPressed || kb.upArrowKey.isPressed) dir += transform.forward;
+            if (kb.sKey.isPressed || kb.downArrowKey.isPressed) dir -= transform.forward;
+            if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) dir += transform.right;
+            if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) dir -= transform.right;
+            if (kb.eKey.isPressed) dir += Vector3.up;
+            if (kb.qKey.isPressed) dir -= Vector3.up;
 
-            // Keep the point we look at inside the arena.
-            Vector3 f = Focus();
-            Vector3 clamped = new Vector3(Mathf.Clamp(f.x, boundsMin.x, boundsMax.x), 0f, Mathf.Clamp(f.z, boundsMin.y, boundsMax.y));
-            transform.position += clamped - f;
-        }
-
-        // Where the camera's view centre hits the ground.
-        Vector3 Focus()
-        {
-            Vector3 p = transform.position, d = transform.forward;
-            if (d.y > -0.01f) return new Vector3(p.x, 0f, p.z);
-            return p + d * (p.y / -d.y);
+            float speed = moveSpeed * (kb.shiftKey.isPressed ? fastMultiplier : 1f);
+            transform.position += dir.normalized * speed * Time.unscaledDeltaTime;
         }
     }
 }
