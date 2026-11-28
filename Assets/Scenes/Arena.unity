@@ -12101,6 +12101,78 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 7293633683689086720, guid: bce76404c6c004948b804c44a37916c2, type: 3}
   m_PrefabInstance: {fileID: 1130871659}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1150948632
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1150948635}
+  - component: {fileID: 1150948634}
+  - component: {fileID: 1150948633}
+  m_Layer: 0
+  m_Name: Match
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1150948633
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1150948632}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 146b54e1a4f0bb645b87b877311a3206, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Breakpoint.Game.MatchManager
+  settings: {fileID: 11400000, guid: 420c27cc0f9fdac4f8f315b97e9d59e7, type: 2}
+  grid: {fileID: 1150948634}
+  teamSpawns:
+  - {fileID: 714347628}
+  - {fileID: 1296389617}
+  - {fileID: 218723096}
+  - {fileID: 1163633941}
+  teamMaterials:
+  - {fileID: 2100000, guid: 36a152e2b37719d4f989de58c7d7ae28, type: 2}
+  - {fileID: 2100000, guid: e1adc3dc72eb6804cb9427ef708f6142, type: 2}
+  - {fileID: 2100000, guid: a75ccf392a6852d4f9c5b02ed06f16eb, type: 2}
+  - {fileID: 2100000, guid: 8f427a38eacaf7a449eb497a500c147a, type: 2}
+  timeLeft: 0
+  teamKills: 00000000000000000000000000000000i
+--- !u!114 &1150948634
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1150948632}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c41cd30ea935a064fb6be5f604a10dd5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Breakpoint.Game.ArenaGrid
+  size: 48
+--- !u!4 &1150948635
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1150948632}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1153706711
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -23376,3 +23448,4 @@ SceneRoots:
   - {fileID: 330006398}
   - {fileID: 1821858698}
   - {fileID: 2074053682}
+  - {fileID: 1150948635}

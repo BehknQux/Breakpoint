@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa92d4f03d0d8fb45a7fca2f6c66ab86, type: 3}
+  m_Name: GameSettings
+  m_EditorClassIdentifier: Assembly-CSharp::Breakpoint.Game.GameSettings
+  matchDuration: 600
+  respawnDelay: 3
+  botsPerTeam: 3
+  seed: 0
+  maxHealth: 100
+  moveSpeed: 4.5
+  damage: 20
+  range: 25
+  fireInterval: 0.25
+  viewAngle: 120
+  scanInterval: 0.1
+  reactionTime: {x: 0.45, y: 0.17}
+  turnSpeed: {x: 180, y: 540}
+  aimErrorDeg: {x: 6, y: 1.5}
