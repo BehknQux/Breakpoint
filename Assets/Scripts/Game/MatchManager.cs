@@ -12,6 +12,12 @@ namespace Breakpoint.Game
         [SerializeField] ArenaGrid grid;
         [SerializeField] Transform[] teamSpawns = new Transform[4]; // 3x3 pads, index = team
         [SerializeField] Material[] teamMaterials = new Material[4];
+        [SerializeField] BotAction[] actions;
+        [SerializeField] BotProfile[] profiles;
+
+        [Header("Cheat")]
+        [Tooltip("Given to bot T1-1. Empty = no cheater.")]
+        [SerializeField] Cheat cheat;
 
         [Header("Runtime (read only)")]
         [SerializeField] float timeLeft;
@@ -26,6 +32,11 @@ namespace Breakpoint.Game
 
         void Start()
         {
+            if (actions == null || actions.Length == 0 || profiles == null || profiles.Length == 0)
+            {
+                Debug.LogError("[Match] Assign actions and profiles on MatchManager before starting.");
+                return;
+            }
             MatchId = Guid.NewGuid().ToString();
             rng = new System.Random(settings.seed != 0 ? settings.seed : Environment.TickCount);
             CheckSpawnsConnected();
@@ -71,8 +82,13 @@ namespace Breakpoint.Game
             var character = root.AddComponent<Character>();
             character.Init(team, $"bot-{team + 1}-{index + 1}", settings);
             character.Died += OnDied;
-            var brain = root.AddComponent<BotBrain>();
-            brain.Init(character, this, grid, settings, (float)rng.NextDouble(), rng.Next());
+
+            var profile = profiles[(team * settings.botsPerTeam + index) % profiles.Length];
+            var cheatOrNull = team == 0 && index == 0 ? cheat : null;
+            float skill = (float)rng.NextDouble();
+            int seed = rng.Next();
+            var brain = root.AddComponent<UtilityBrain>();
+            brain.Init(character, this, grid, settings, actions, profile, cheatOrNull, skill, seed);
 
             character.Respawn(SpawnPoint(team), FacingCenter(team));
             Characters.Add(character);
@@ -100,19 +116,6 @@ namespace Breakpoint.Game
         {
             Vector3 d = new Vector3(grid.Size / 2f, 0f, grid.Size / 2f) - teamSpawns[team].position;
             return Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
-        }
-
-        public Character NearestEnemy(Character self)
-        {
-            Character best = null;
-            float bestD = float.MaxValue;
-            foreach (var c in Characters)
-            {
-                if (c.Team == self.Team || !c.Alive) continue;
-                float d = (c.transform.position - self.transform.position).sqrMagnitude;
-                if (d < bestD) { bestD = d; best = c; }
-            }
-            return best;
         }
 
         // Self-check: a map edit that walls a team in would silently break the match.
