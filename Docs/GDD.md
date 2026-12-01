@@ -167,7 +167,7 @@ Model bunların hiçbirini doğrudan görmez, sadece davranışın izlerini gör
 | `Novice` | Kararları rastgele ve verimsiz | Yüksek karar gürültüsü, düşük beceri |
 
 - Hepsi aynı karar yapısını kullanır, sadece parametreler farklıdır.
-- **Öneri:** Karar yapısı fayda tabanlı (utility AI): her olası eylem bir puan alır, en yüksek puanlı seçilir, puanlara gürültü eklenir.
+- **Karar:** Karar yapısı fayda tabanlı (utility AI): her olası eylem bir puan alır, en yüksek puanlı seçilir, puanlara gürültü eklenir. Kod: `Assets/Scripts/Game/AI`, veri: `Assets/Data/AI`. Eylemler şimdilik `Attack`, `Chase`, `Flee`, `Patrol`; botlar yalnızca gördüklerini bilir.
 - Demo için tek profil yeterli.
 
 ### 8.4 Nişan modeli — **Karar**
