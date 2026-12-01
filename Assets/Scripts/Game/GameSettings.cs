@@ -29,5 +29,14 @@ namespace Breakpoint.Game
         public Vector2 reactionTime = new Vector2(0.45f, 0.17f);
         public Vector2 turnSpeed = new Vector2(180f, 540f);
         public Vector2 aimErrorDeg = new Vector2(6f, 1.5f);
+
+        [Header("Regeneration")]
+        public float regenDelay = 5f;
+        [Tooltip("Health per second, 0 = off")] public float regenRate = 0f;
+
+        [Header("Decision")]
+        public float decideInterval = 0.25f;
+        public float currentBonus = 0.1f;
+        public float memoryDuration = 8f;
     }
 }

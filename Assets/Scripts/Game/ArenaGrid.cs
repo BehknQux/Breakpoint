@@ -15,6 +15,14 @@ namespace Breakpoint.Game
         int[] closedStamp, openStamp;
         int stamp;
         readonly List<int> heap = new List<int>();
+        int[] bfsQueue;
+        int[] bfsStamp;
+        int bfsRun;
+        int[] walkableCells;
+        int walkableCount;
+
+        static readonly int[] BfsDx = { 1, -1, 0, 0 };
+        static readonly int[] BfsDz = { 0, 0, 1, -1 };
 
         public int Size => size;
 
@@ -23,17 +31,87 @@ namespace Breakpoint.Game
         public void Build()
         {
             walkable = new bool[size, size];
+            int n = size * size;
+            walkableCells = new int[n];
+            walkableCount = 0;
             var half = new Vector3(0.45f, 0.4f, 0.45f);
             for (int x = 0; x < size; x++)
             for (int z = 0; z < size; z++)
-                walkable[x, z] = !Physics.CheckBox(new Vector3(x + 0.5f, 0.5f, z + 0.5f), half, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
-            int n = size * size;
+            {
+                bool w = !Physics.CheckBox(new Vector3(x + 0.5f, 0.5f, z + 0.5f), half, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+                walkable[x, z] = w;
+                if (w) walkableCells[walkableCount++] = x * size + z;
+            }
             g = new float[n]; parent = new int[n]; closedStamp = new int[n]; openStamp = new int[n]; fScore = new float[n];
+            bfsQueue = new int[n]; bfsStamp = new int[n];
         }
 
         public bool IsWalkable(int x, int z) => x >= 0 && z >= 0 && x < size && z < size && walkable[x, z];
         public Vector2Int Cell(Vector3 p) => new Vector2Int(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.z));
         public static Vector3 Center(int x, int z) => new Vector3(x + 0.5f, 0f, z + 0.5f);
+
+        // Blocks are full cover, so stepping along the 2D grid is a valid sight test.
+        public bool LineOfSight(Vector3 a, Vector3 b)
+        {
+            float dx = b.x - a.x, dz = b.z - a.z;
+            float dist = Mathf.Sqrt(dx * dx + dz * dz);
+            int steps = Mathf.Max(1, Mathf.CeilToInt(dist / 0.15f));
+            for (int i = 0; i <= steps; i++)
+            {
+                float t = (float)i / steps;
+                int x = Mathf.FloorToInt(a.x + dx * t);
+                int z = Mathf.FloorToInt(a.z + dz * t);
+                if (!IsWalkable(x, z)) return false;
+            }
+            return true;
+        }
+
+        // 4-neighbour BFS over walkable cells for the nearest cell hidden from threat.
+        public bool TryFindHidingPoint(Vector3 from, Vector3 threat, out Vector3 point)
+        {
+            point = default;
+            Vector2Int s = Cell(from);
+            if (!InBounds(s)) return false;
+
+            bfsRun++;
+            int head = 0, tail = 0, visited = 0;
+            int start = s.x * size + s.y;
+            bfsStamp[start] = bfsRun;
+            bfsQueue[tail++] = start;
+
+            while (head < tail && visited < 700)
+            {
+                int cur = bfsQueue[head++];
+                visited++;
+                int cx = cur / size, cz = cur % size;
+                if (walkable[cx, cz])
+                {
+                    Vector3 c = Center(cx, cz);
+                    if (!LineOfSight(c, threat))
+                    {
+                        point = c;
+                        return true;
+                    }
+                }
+                for (int i = 0; i < 4; i++)
+                {
+                    int nx = cx + BfsDx[i], nz = cz + BfsDz[i];
+                    if (!IsWalkable(nx, nz)) continue;
+                    int ni = nx * size + nz;
+                    if (bfsStamp[ni] == bfsRun) continue;
+                    bfsStamp[ni] = bfsRun;
+                    bfsQueue[tail++] = ni;
+                }
+            }
+            return false;
+        }
+
+        public Vector3 RandomWalkablePoint(System.Random rng)
+        {
+            if (walkableCount == 0) return Center(size / 2, size / 2);
+            int cell = walkableCells[rng.Next(walkableCount)];
+            return Center(cell / size, cell % size);
+        }
 
         // Fills `path` with cell centres from start (exclusive) to goal. Returns false if unreachable.
         public bool FindPath(Vector3 from, Vector3 to, List<Vector3> path)

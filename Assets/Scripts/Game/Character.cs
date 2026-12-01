@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Breakpoint.Game
 {
-    // The body: moves, turns, fires a hitscan rifle, takes damage. Whoever drives it (BotBrain now,
+    // The body: moves, turns, fires a hitscan rifle, takes damage. Whoever drives it (UtilityBrain now,
     // a player later — GDD 8.1) only calls these methods.
     public sealed class Character : MonoBehaviour
     {
@@ -15,6 +15,7 @@ namespace Breakpoint.Game
         public bool Alive => Health > 0f;
         public float Yaw => transform.eulerAngles.y;
         public Vector3 Eye => transform.position + Vector3.up * EyeHeight;
+        public float MoveSpeed => settings.moveSpeed;
 
         public event Action<Character, Character> Died; // victim, killer
 
@@ -23,6 +24,7 @@ namespace Breakpoint.Game
         Collider body;
         LineRenderer tracer;
         float tracerUntil;
+        float lastHitAt;
 
         public void Init(int team, string playerId, GameSettings s)
         {
@@ -43,12 +45,14 @@ namespace Breakpoint.Game
         void Update()
         {
             if (tracer != null && tracer.enabled && Time.time >= tracerUntil) tracer.enabled = false;
+            if (Alive && settings.regenRate > 0f && Time.time - lastHitAt > settings.regenDelay)
+                Health = Mathf.Min(settings.maxHealth, Health + settings.regenRate * Time.deltaTime);
         }
 
-        public void Move(Vector3 dir, float dt)
+        public void Move(Vector3 dir, float dt, float speedScale = 1f)
         {
             dir.y = 0f;
-            transform.position += Vector3.ClampMagnitude(dir, 1f) * settings.moveSpeed * dt;
+            transform.position += Vector3.ClampMagnitude(dir, 1f) * settings.moveSpeed * speedScale * dt;
         }
 
         // Turns at most maxDegPerSec toward targetYaw. Returns the remaining angle.
@@ -83,6 +87,7 @@ namespace Breakpoint.Game
         public void TakeDamage(float amount, Character attacker)
         {
             if (!Alive) return;
+            lastHitAt = Time.time;
             Health = Mathf.Max(0f, Health - amount);
             if (!Alive)
             {
