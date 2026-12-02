@@ -90,7 +90,6 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
 
 <script src="https://cdn.jsdelivr.net/npm/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/elkjs@0.9.3/lib/elk.bundled.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/cytoscape-elk@2.2.0/dist/cytoscape-elk.js"></script>
 <script>
 const GROUPS = [
   { prefix: 'Game/AI/Actions', label: 'Bot davranışları', color: '--g-actions' },
@@ -101,10 +100,10 @@ const GROUPS = [
   { prefix: 'Watch', label: 'İzleme kamerası', color: '--g-watch' },
 ];
 const EDGE_KINDS = {
-  inherits: { label: 'türüyor (alt sınıfı)', rank: 4, style: 'solid', arrow: 'triangle-backcurve', width: 2.5 },
-  creates:  { label: 'kuruyor / ekliyor', rank: 3, style: 'dashed', arrow: 'triangle', width: 2 },
-  calls:    { label: 'metodunu çağırıyor', rank: 2, style: 'solid', arrow: 'triangle', width: 1.6 },
-  uses:     { label: 'verisini kullanıyor', rank: 1, style: 'dotted', arrow: 'triangle', width: 1 },
+  inherits: { label: 'türüyor (alt sınıfı)', short: 'türer', rank: 4, style: 'solid', arrow: 'triangle-backcurve', width: 2.5 },
+  creates:  { label: 'kuruyor / ekliyor', short: 'kurar', rank: 3, style: 'dashed', arrow: 'triangle', width: 2 },
+  calls:    { label: 'metodunu çağırıyor', short: 'çağırır', rank: 2, style: 'solid', arrow: 'triangle', width: 1.6 },
+  uses:     { label: 'verisini kullanıyor', short: 'kullanır', rank: 1, style: 'dotted', arrow: 'triangle', width: 1 },
 };
 const KIND_TR = { class: 'class', struct: 'struct', enum: 'enum', interface: 'interface', record: 'record' };
 const MEMBER_SECTIONS = [
@@ -133,7 +132,7 @@ fetch('codemap.json', { cache: 'no-store' })
   .then(init)
   .catch(err => { document.getElementById('meta').textContent = 'codemap.json okunamadı (' + err.message + ')'; });
 
-function init(d) {
+async function init(d) {
   data = d;
   for (const t of d.types) byId.set(t.id, t);
   for (const t of d.types) for (const m of t.members) for (const r of m.refs) {
@@ -150,9 +149,9 @@ function init(d) {
 
   buildLegend();
   buildList('');
-  buildGraph();
+  await buildGraph();
   document.getElementById('search').addEventListener('input', e => buildList(e.target.value));
-  document.getElementById('fitBtn').addEventListener('click', () => { clearSelection(); cy.fit(undefined, 30); });
+  document.getElementById('fitBtn').addEventListener('click', () => { clearSelection(); cy.animate({ fit: { eles: cy.elements(), padding: 30 }, duration: 250 }); });
 
   const fromHash = decodeURIComponent(location.hash.slice(1));
   if (byId.has(fromHash)) select(fromHash);
@@ -194,65 +193,185 @@ function buildList(query) {
   if (!list.children.length) list.append(el('p', { class: 'empty' }, 'Eşleşen bir şey yok.'));
 }
 
-function buildGraph() {
-  const elements = [];
-  const folders = new Set();
+// Folders whose classes all derive from the same project class (e.g. every action derives from BotAction)
+// are drawn as one list card, so adding more of them grows the card downwards instead of the map sideways.
+function cardFolders() {
+  const byFolder = new Map();
   for (const t of data.types) {
-    const parts = t.group.split('/');
-    for (let i = 1; i <= parts.length; i++) folders.add(parts.slice(0, i).join('/'));
+    if (!byFolder.has(t.group)) byFolder.set(t.group, []);
+    byFolder.get(t.group).push(t);
   }
-  for (const f of folders) {
-    const parent = f.includes('/') ? f.slice(0, f.lastIndexOf('/')) : undefined;
-    const g = groupOf(f);
-    elements.push({ data: { id: 'dir:' + f, label: GROUPS.find(x => x.prefix === f)?.label || f.split('/').pop(), parent: parent && 'dir:' + parent, color: css(g.color) }, classes: 'folder' });
+  const cards = new Map();
+  for (const [folder, types] of byFolder) {
+    const base = types[0].baseTypes[0];
+    if (types.length >= 2 && base && types.every(t => t.baseTypes[0] === base))
+      cards.set(folder, types.sort((a, b) => a.name.localeCompare(b.name)));
+  }
+  return cards;
+}
+
+const ROW_H = 20, CARD_HEAD = 26, NODE_H = 28;
+
+async function buildGraph() {
+  const cards = cardFolders();
+  const drawnId = id => cards.has(byId.get(id).group) ? 'card:' + byId.get(id).group : id;
+  const measure = document.createElement('canvas').getContext('2d');
+  measure.font = '12px system-ui, -apple-system, "Segoe UI", sans-serif';
+  const textW = s => Math.ceil(measure.measureText(s).width);
+
+  // ELK graph: folders are containers, classes are boxes, list cards are single tall boxes.
+  const root = { id: 'root', children: [], edges: [], layoutOptions: {
+    'elk.algorithm': 'layered', 'elk.direction': 'DOWN', 'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
+    'elk.edgeRouting': 'ORTHOGONAL',
+    'elk.layered.spacing.nodeNodeBetweenLayers': '45', 'elk.spacing.nodeNode': '30',
+    'elk.layered.spacing.edgeNodeBetweenLayers': '18', 'elk.spacing.edgeNode': '14', 'elk.spacing.edgeEdge': '8',
+    'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP' } };
+  const containers = new Map([['', root]]);
+  const container = path => {
+    if (containers.has(path)) return containers.get(path);
+    const parent = container(path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
+    const node = { id: 'dir:' + path, children: [], layoutOptions: { 'elk.padding': '[top=30,left=16,bottom=16,right=16]' } };
+    parent.children.push(node);
+    containers.set(path, node);
+    return node;
+  };
+  for (const [folder, types] of cards) {
+    const parent = container(folder.includes('/') ? folder.slice(0, folder.lastIndexOf('/')) : '');
+    const label = cardLabel(folder, types.length);
+    parent.children.push({ id: 'card:' + folder, width: Math.max(textW(label), ...types.map(t => textW(t.name))) + 36,
+      height: CARD_HEAD + types.length * ROW_H + 8 });
   }
   for (const t of data.types) {
-    elements.push({ data: { id: t.id, label: t.name, parent: 'dir:' + t.group, color: css(groupOf(t.group).color) },
-      classes: 'type' + (t.isAbstract ? ' abstract' : '') });
+    if (!cards.has(t.group)) container(t.group).children.push({ id: t.id, width: textW(t.name) + 22, height: NODE_H });
   }
-  // One arrow per pair: the strongest relation wins, the rest is listed in the side panel.
-  const pairs = new Map();
+
+  // One arrow per drawn pair: the strongest relation wins; `pairs` remembers which classes it stands for.
+  const drawn = new Map();
   for (const e of data.edges) {
-    if (e.from === e.to) continue;
-    const key = e.from + '→' + e.to;
-    const prev = pairs.get(key);
-    if (!prev || EDGE_KINDS[e.kind].rank > EDGE_KINDS[prev.kind].rank) pairs.set(key, e);
+    const s = drawnId(e.from), t = drawnId(e.to);
+    if (s === t) continue;
+    const key = s + '→' + t;
+    const d = drawn.get(key) || { id: 'e:' + key, s, t, kind: e.kind, pairs: [] };
+    if (EDGE_KINDS[e.kind].rank > EDGE_KINDS[d.kind].rank) d.kind = e.kind;
+    d.pairs.push([e.from, e.to]);
+    drawn.set(key, d);
   }
-  for (const [key, e] of pairs) {
-    elements.push({ data: { id: 'e:' + key, source: e.from, target: e.to, kind: e.kind }, classes: e.kind });
+  // Each edge lives in the deepest folder holding both ends; ELK then gives its route relative to that folder.
+  const parentPath = id => id.startsWith('card:') ? up(id.slice(5)) : byId.get(id).group;
+  const up = p => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
+  const lca = (a, b) => { while (a && a !== b && !(b + '/').startsWith(a + '/')) a = up(a); return a; };
+  for (const d of drawn.values()) {
+    const shared = lca(parentPath(d.s), parentPath(d.t));
+    container(shared).edges = container(shared).edges || [];
+    container(shared).edges.push({ id: d.id, sources: [d.s], targets: [d.t] });
+  }
+
+  const laid = await new ELK().layout(root);
+
+  const elements = [];
+  const boxes = new Map();
+  const routes = [];
+  const visit = (n, depth, ox, oy) => {
+    for (const e of n.edges || []) routes.push({ e, ox, oy });
+    for (const c0 of n.children || []) {
+      const c = { ...c0, x: c0.x + ox, y: c0.y + oy };
+      const box = { x: c.x, y: c.y, w: c.width, h: c.height };
+      boxes.set(c.id, box);
+      const center = { x: c.x + c.width / 2, y: c.y + c.height / 2 };
+      if (c.id.startsWith('dir:')) {
+        const path = c.id.slice(4);
+        elements.push({ group: 'nodes', data: { id: c.id, label: GROUPS.find(g => g.prefix === path)?.label || path.split('/').pop(),
+          w: c.width, h: c.height, z: depth }, position: center, classes: 'folder' });
+        visit(c0, depth + 1, c.x, c.y);
+      } else if (c.id.startsWith('card:')) {
+        const folder = c.id.slice(5), types = cards.get(folder), color = css(groupOf(folder).color);
+        elements.push({ group: 'nodes', data: { id: c.id, label: cardLabel(folder, types.length), w: c.width, h: c.height, color, z: depth },
+          position: center, classes: 'card' });
+        types.forEach((t, i) => elements.push({ group: 'nodes', data: { id: t.id, label: t.name, w: c.width - 12, h: ROW_H - 3, color },
+          position: { x: center.x, y: c.y + CARD_HEAD + i * ROW_H + ROW_H / 2 }, classes: 'type row' + (t.isAbstract ? ' abstract' : '') }));
+      } else {
+        const t = byId.get(c.id);
+        elements.push({ group: 'nodes', data: { id: c.id, label: t.name, w: c.width, h: c.height, color: css(groupOf(t.group).color) },
+          position: center, classes: 'type' + (t.isAbstract ? ' abstract' : '') });
+      }
+    }
+  };
+  visit(laid, 0, 0, 0);
+
+  for (const { e, ox, oy } of routes) {
+    const d = drawn.get(e.id.slice(2));
+    const shift = p => ({ x: p.x + ox, y: p.y + oy });
+    const raw = e.sections?.[0];
+    const sec = raw && { startPoint: shift(raw.startPoint), endPoint: shift(raw.endPoint), bendPoints: (raw.bendPoints || []).map(shift) };
+    const sb = boxes.get(d.s), tb = boxes.get(d.t);
+    const data_ = { id: e.id, source: d.s, target: d.t, kind: d.kind, pairs: d.pairs, label: EDGE_KINDS[d.kind].short };
+    if (sec) Object.assign(data_, route(sec, sb, tb));
+    elements.push({ group: 'edges', data: data_, classes: d.kind + (sec ? ' routed' : '') + (sec?.bendPoints.length ? ' bent' : '') });
   }
 
   const fg = css('--text'), muted = css('--muted'), line = css('--line'), soft = css('--soft');
   cy = cytoscape({
     container: document.getElementById('graph'),
     elements,
+    layout: { name: 'preset' },
+    autoungrabify: true, // arrows are pre-routed, so boxes must stay where the layout put them
     wheelSensitivity: 0.25,
     style: [
-      { selector: 'node.type', style: {
-        label: 'data(label)', 'font-size': 12, color: fg, 'text-valign': 'center', 'text-halign': 'center',
-        shape: 'round-rectangle', width: 'label', height: 26, padding: 8,
-        'background-color': 'data(color)', 'background-opacity': 0.22, 'border-color': 'data(color)', 'border-width': 1.5 } },
+      { selector: 'node', style: { width: 'data(w)', height: 'data(h)', shape: 'round-rectangle', label: 'data(label)',
+        'font-size': 12, color: fg, 'text-valign': 'center', 'text-halign': 'center' } },
+      { selector: 'node.type', style: { 'background-color': 'data(color)', 'background-opacity': 0.22,
+        'border-color': 'data(color)', 'border-width': 1.5, 'z-index': 20 } },
+      { selector: 'node.row', style: { 'background-opacity': 0, 'border-width': 0, 'text-halign': 'center' } },
+      { selector: 'node.row:active, node.row.focus', style: { 'background-opacity': 0.35 } },
       { selector: 'node.abstract', style: { 'border-style': 'dashed' } },
-      { selector: 'node.folder', style: {
-        label: 'data(label)', 'font-size': 11, color: muted, 'text-valign': 'top', 'text-halign': 'center', 'text-margin-y': -4,
-        shape: 'round-rectangle', 'background-color': soft, 'background-opacity': 0.5, 'border-color': line, 'border-width': 1, padding: 14 } },
-      { selector: 'edge', style: { 'curve-style': 'taxi', 'taxi-direction': 'downward', 'taxi-turn': 24, width: 1.2, 'line-color': muted, 'target-arrow-color': muted,
-        'target-arrow-shape': 'triangle', 'arrow-scale': 0.8, opacity: 0.55 } },
+      { selector: 'node.folder', style: { 'font-size': 11, color: muted, 'text-valign': 'top', 'text-margin-y': 18,
+        'background-color': soft, 'background-opacity': 0.5, 'border-color': line, 'border-width': 1,
+        'z-index-compare': 'manual', 'z-index': 'data(z)', events: 'no' } },
+      { selector: 'node.card', style: { 'font-size': 11, color: muted, 'text-valign': 'top', 'text-margin-y': 18,
+        'background-color': 'data(color)', 'background-opacity': 0.12, 'border-color': 'data(color)', 'border-width': 1.5,
+        'z-index-compare': 'manual', 'z-index': 'data(z)', events: 'no' } },
+      { selector: 'edge', style: { 'curve-style': 'straight', width: 1.2, 'line-color': muted, 'target-arrow-color': muted,
+        'target-arrow-shape': 'triangle', 'arrow-scale': 0.8, opacity: 0.6, 'z-index': 10,
+        // Relation name on the line; hidden once it would be too small to read when zoomed out.
+        label: 'data(label)', 'font-size': 10, color: muted, 'text-background-color': css('--bg'), 'text-background-opacity': 0.9,
+        'text-background-padding': 2, 'text-background-shape': 'roundrectangle', 'min-zoomed-font-size': 7 } },
+      { selector: 'edge.routed', style: { 'source-endpoint': 'data(se)', 'target-endpoint': 'data(te)' } },
+      { selector: 'edge.bent', style: { 'curve-style': 'segments', 'edge-distances': 'endpoints',
+        'segment-distances': 'data(dists)', 'segment-weights': 'data(weights)' } },
       ...Object.entries(EDGE_KINDS).map(([kind, k]) => ({ selector: 'edge.' + kind,
         style: { 'line-style': k.style, width: k.width, 'target-arrow-shape': k.arrow } })),
       { selector: 'edge.inherits', style: { 'target-arrow-fill': 'hollow' } },
       { selector: '.faded', style: { opacity: 0.12 } },
-      { selector: 'node.focus', style: { 'border-width': 3, 'background-opacity': 0.45 } },
-      { selector: 'edge.out', style: { 'line-color': css('--accent'), 'target-arrow-color': css('--accent'), opacity: 1 } },
-      { selector: 'edge.in', style: { 'line-color': css('--g-telemetry'), 'target-arrow-color': css('--g-telemetry'), opacity: 1 } },
+      { selector: 'node.type.focus', style: { 'border-width': 3, 'background-opacity': 0.45 } },
+      { selector: 'edge.out', style: { 'line-color': css('--accent'), 'target-arrow-color': css('--accent'), color: css('--accent'), opacity: 1, 'z-index': 15 } },
+      { selector: 'edge.in', style: { 'line-color': css('--g-telemetry'), 'target-arrow-color': css('--g-telemetry'), color: css('--g-telemetry'), opacity: 1, 'z-index': 15 } },
       { selector: '.hiddenKind', style: { display: 'none' } },
     ],
-    layout: layoutOptions(),
   });
+  cy.fit(undefined, 30);
   applyEdgeFilter();
   enableMiddleMousePan(document.getElementById('graph'));
   cy.on('tap', 'node.type', e => select(e.target.id()));
   cy.on('tap', e => { if (e.target === cy) clearSelection(); });
+}
+
+function cardLabel(folder, count) {
+  return (GROUPS.find(g => g.prefix === folder)?.label || folder.split('/').pop()) + ` (${count})`;
+}
+
+// Turns ELK's absolute route into cytoscape's form: endpoints relative to box centres,
+// bends as (weight along, distance across) the start→end line.
+function route(sec, sb, tb) {
+  const s = sec.startPoint, t = sec.endPoint, bends = sec.bendPoints || [];
+  const vx = t.x - s.x, vy = t.y - s.y, len2 = vx * vx + vy * vy || 1, len = Math.sqrt(len2);
+  const weights = [], dists = [];
+  for (const p of bends) {
+    const px = p.x - s.x, py = p.y - s.y;
+    weights.push((px * vx + py * vy) / len2);
+    dists.push((px * vy - py * vx) / len * -1);
+  }
+  const rel = (p, b) => `${p.x - (b.x + b.w / 2)}px ${p.y - (b.y + b.h / 2)}px`;
+  return { weights, dists, se: rel(s, sb), te: rel(t, tb) };
 }
 
 // Middle-button drag pans the map (also over a node), like most editors; captured before cytoscape sees it.
@@ -278,19 +397,10 @@ function enableMiddleMousePan(container) {
   container.addEventListener('auxclick', e => { if (e.button === 1) e.preventDefault(); });
 }
 
-// Layered layout: callers sit above what they call, so arrows flow downwards.
-function layoutOptions() {
-  if (typeof cytoscapeElk === 'undefined') return { name: 'breadthfirst', directed: true, spacingFactor: 1.2 };
-  cytoscape.use(cytoscapeElk);
-  return { name: 'elk', nodeDimensionsIncludeLabels: true, elk: {
-    algorithm: 'layered', 'elk.direction': 'DOWN', 'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
-    'elk.layered.spacing.nodeNodeBetweenLayers': 55, 'elk.spacing.nodeNode': 28, 'elk.padding': '[top=28,left=14,bottom=14,right=14]',
-    'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP' } };
-}
+const touches = (edge, id) => edge.data('pairs').some(([a, b]) => a === id || b === id);
 
 function applyEdgeFilter() {
-  cy.edges().forEach(e => e.toggleClass('hiddenKind', hiddenKinds.has(e.data('kind'))
-    && e.data('source') !== selected && e.data('target') !== selected));
+  cy.edges().forEach(e => e.toggleClass('hiddenKind', hiddenKinds.has(e.data('kind')) && !(selected && touches(e, selected))));
 }
 
 function clearSelection() {
@@ -306,16 +416,19 @@ function select(id) {
   if (!t) return;
   selected = id;
   history.replaceState(null, '', '#' + encodeURIComponent(id));
-  const node = cy.getElementById(id);
   cy.elements().removeClass('faded focus in out');
-  const near = node.closedNeighborhood();
-  cy.nodes('.type').not(near).addClass('faded');
-  cy.edges().not(near).addClass('faded');
-  node.addClass('focus');
-  node.outgoers('edge').addClass('out');
-  node.incomers('edge').addClass('in');
+  // An arrow on a list card stands for several classes: only the ones this class really touches count.
+  const mine = cy.edges().filter(e => touches(e, id));
+  const related = new Set([id]);
+  mine.forEach(e => e.data('pairs').forEach(([a, b]) => { if (a === id) related.add(b); if (b === id) related.add(a); }));
+  mine.filter(e => e.data('pairs').some(([a]) => a === id)).addClass('out');
+  mine.filter(e => e.data('pairs').some(([, b]) => b === id)).addClass('in');
+  cy.nodes('.type').filter(n => !related.has(n.id())).addClass('faded');
+  cy.edges().not(mine).addClass('faded');
+  cy.getElementById(id).addClass('focus');
   applyEdgeFilter();
-  cy.animate({ fit: { eles: near, padding: 60 }, duration: 250 });
+  const focus = cy.nodes('.type').filter(n => related.has(n.id())).union(mine);
+  cy.animate({ fit: { eles: focus, padding: 60 }, duration: 250 });
   buildList(document.getElementById('search').value);
   renderDetail(t);
 }
@@ -355,7 +468,7 @@ function renderDetail(t) {
     return el('div', {}, el('h2', {}, `${title} (${ms.length})`), ms.map(m => renderMember(t, m)));
   });
 
-  box.replaceChildren(
+  box.replaceChildren(...[
     el('div', { class: 'groupHead' }, el('span', { class: 'dot', style: `background:var(${g.color})` }), g.label),
     el('h3', {}, t.name),
     el('div', {}, badges),
@@ -364,7 +477,7 @@ function renderDetail(t) {
     relationList('Bu class neyi kullanıyor', outEdges, e => e.to),
     relationList('Bu class\'ı kim kullanıyor', inEdges, e => e.from),
     ...sections,
-  );
+  ].filter(Boolean));
   box.scrollTop = 0;
 }
 
