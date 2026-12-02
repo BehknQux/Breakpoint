@@ -345,7 +345,8 @@ function mapStyle() {
     { selector: 'node.isNew', style: { 'underlay-color': '#ffd23f', 'underlay-opacity': 0.6, 'underlay-padding': 6, 'underlay-shape': 'round-rectangle' } },
     { selector: 'node.hasNew', style: { 'underlay-color': '#ffd23f', 'underlay-opacity': 0.3, 'underlay-padding': 4, 'underlay-shape': 'round-rectangle' } },
     { selector: 'node.tourNext', style: { 'underlay-color': '#3cc4ff', 'underlay-opacity': 0.75, 'underlay-padding': 8, 'underlay-shape': 'round-rectangle', opacity: 1 } },
-    { selector: 'node.ghost', style: { opacity: 0 } },
+    { selector: '.dim', style: { opacity: 0.35 } },
+    { selector: 'node.folder.dim', style: { opacity: 0.25 } },
     { selector: 'node.row.lifted', style: { 'background-opacity': 1, 'border-width': 1.5, 'border-opacity': 0.7 } },
   ];
 }
@@ -541,9 +542,10 @@ function focusOn(id) {
   cy.stop(true);
   cy.nodes().stop(true);
   cy.remove('.fx');
-  cy.elements().removeClass('faded focus in out picked lifted');
+  cy.elements().removeClass('faded dim focus in out picked lifted');
+  cy.nodes('.type, .card').removeClass('dim');
   cy.edges().addClass('focusHidden');
-  cy.nodes('.folder').addClass('ghost');
+  cy.nodes('.folder').addClass('dim');
 
   const strongest = (from, to) => data.edges.filter(e => e.from === from && e.to === to).map(e => e.kind)
     .sort((x, y) => EDGE_KINDS[y].rank - EDGE_KINDS[x].rank)[0];
@@ -597,14 +599,21 @@ function focusOn(id) {
   column('in', ins, -1);
   column('out', outs, 1);
 
-  // Everything else slides straight away from the selected class, far enough to clear both columns.
+  // Everything else slides straight away from the selected class: boxes in the way just clear the columns,
+  // far ones barely move, so the rest of the map stays recognisable around the focus.
   const xs = [...targets.values()].map(p => p.x).concat(extra.filter(e => e.position).map(e => e.position.x));
   const ys = [...targets.values()].map(p => p.y).concat(extra.filter(e => e.position).map(e => e.position.y));
   const box = { x1: Math.min(...xs) - 120, x2: Math.max(...xs) + 120, y1: Math.min(...ys) - 60, y2: Math.max(...ys) + 60 };
-  const push = Math.hypot(box.x2 - box.x1, box.y2 - box.y1) / 2;
+  const MARGIN = 50;
   const away = home => {
-    const dx = home.x - anchor.x, dy = home.y - anchor.y, d = Math.hypot(dx, dy) || 1;
-    return { x: home.x + dx / d * push, y: home.y + dy / d * push };
+    let dx = home.x - anchor.x, dy = home.y - anchor.y;
+    if (!dx && !dy) dy = 1;
+    const d = Math.hypot(dx, dy), ux = dx / d, uy = dy / d;
+    // Distance from the selected class to the edge of the focus area in this direction.
+    const exit = Math.min(ux ? (ux > 0 ? box.x2 - anchor.x : anchor.x - box.x1) / Math.abs(ux) : Infinity,
+                          uy ? (uy > 0 ? box.y2 - anchor.y : anchor.y - box.y1) / Math.abs(uy) : Infinity);
+    const to = Math.hypot(d, exit + MARGIN);
+    return { x: anchor.x + ux * to, y: anchor.y + uy * to };
   };
   // Rows of a list card move with their card unless they take part in the focus.
   cy.nodes('.card').forEach(card => {
@@ -619,8 +628,8 @@ function focusOn(id) {
   const added = cy.add(extra);
   added.nodes().style('opacity', 0);
   added.edges().style('opacity', 0);
-  cy.nodes('.type').filter(n => !n.hasClass('fx') && n.id() !== id && !ins.some(i => i.n === n.id()) && !outs.some(o => o.n === n.id())).addClass('faded');
-  cy.nodes('.card').addClass('faded');
+  cy.nodes('.type').filter(n => !n.hasClass('fx') && n.id() !== id && !ins.some(i => i.n === n.id()) && !outs.some(o => o.n === n.id())).addClass('dim');
+  cy.nodes('.card').addClass('dim');
   centerNode.addClass('focus');
   cy.nodes('.row').filter(n => n.id() === id || ins.some(i => i.n === n.id()) || outs.some(o => o.n === n.id())).addClass('lifted');
 
@@ -630,9 +639,9 @@ function focusOn(id) {
   }
   added.animate({ style: { opacity: 1 } }, { duration: ANIM.duration, easing: 'ease-in-cubic' });
 
-  // Camera glides to the two columns while the boxes move.
+  // Camera glides to the two columns while the boxes move, keeping a ring of the surrounding map in view.
   const wrap = document.getElementById('graph');
-  const zoom = Math.min(1.3, Math.min(wrap.clientWidth / (box.x2 - box.x1), wrap.clientHeight / (box.y2 - box.y1)));
+  const zoom = Math.min(1.1, 0.7 * Math.min(wrap.clientWidth / (box.x2 - box.x1), wrap.clientHeight / (box.y2 - box.y1)));
   const mid = { x: (box.x1 + box.x2) / 2, y: (box.y1 + box.y2) / 2 };
   cy.animate({ zoom, pan: { x: wrap.clientWidth / 2 - mid.x * zoom, y: wrap.clientHeight / 2 - mid.y * zoom } }, ANIM);
 }
@@ -652,13 +661,14 @@ function unfocus() {
   cy.nodes().stop(true);
   cy.remove('.fx');
   cy.elements().removeClass('faded focus in out picked lifted');
+  cy.nodes('.type, .card').removeClass('dim');
   cy.nodes().forEach(n => n.animate({ position: n.data('home') }, ANIM));
   // The map's arrows are drawn for the home positions, so they come back once the boxes have landed.
   const token = ++focusToken;
   setTimeout(() => {
     if (token !== focusToken) return;
     cy.edges().removeClass('focusHidden');
-    cy.nodes('.folder').removeClass('ghost');
+    cy.nodes('.folder').removeClass('dim');
   }, ANIM.duration);
 }
 
