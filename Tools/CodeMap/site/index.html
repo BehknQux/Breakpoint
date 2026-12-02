@@ -28,7 +28,10 @@ aside { border-right: 1px solid var(--line); }
 #graphWrap { position: relative; min-width: 0; }
 #graph { position: absolute; inset: 0; }
 #legend { position: absolute; left: 12px; bottom: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 12px; color: var(--muted); }
-#legend label { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 2px 0; }
+#legend { max-width: 330px; }
+#legend summary { font-weight: 600; color: var(--text); cursor: pointer; }
+#legend label { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 4px 0 0; }
+#legend .help { margin: 0 0 2px 26px; line-height: 1.35; }
 #legend svg { flex: none; }
 #fitBtn { position: absolute; right: 12px; top: 12px; }
 button, input[type=search] { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
@@ -59,6 +62,13 @@ h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 16px 0 6px;
 .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .chip { font-size: 12px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--panel); color: var(--text); }
 .chip:hover { border-color: var(--accent); }
+.chip.tinted { background: color-mix(in srgb, var(--c) 22%, transparent); border-color: var(--c); }
+.verb { color: var(--accent); font-weight: 600; }
+.sentence { font-size: 15px; color: var(--text); line-height: 2; }
+.sentence .chip { font-size: 13px; }
+.pairBox { border-top: 1px solid var(--line); padding: 10px 0; }
+.where { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.where code { color: var(--text); }
 .rel { font-size: 13px; color: var(--muted); margin-top: 6px; }
 code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
 @media (max-width: 1100px) {
@@ -81,7 +91,7 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
   <div id="graphWrap">
     <div id="graph" role="img" aria-label="Class'lar arasındaki ilişki haritası"></div>
     <button id="fitBtn" type="button">Tümünü göster</button>
-    <div id="legend"></div>
+    <details id="legend" open><summary>Oklar ne anlama geliyor</summary><div id="legendBody"></div></details>
   </div>
   <section id="detail" aria-live="polite">
     <p class="empty">Bir class'a tıkla: ne işe yaradığı, metotları, kimi çağırdığı ve kimin onu çağırdığı burada görünür.</p>
@@ -100,10 +110,17 @@ const GROUPS = [
   { prefix: 'Watch', label: 'İzleme kamerası', color: '--g-watch' },
 ];
 const EDGE_KINDS = {
-  inherits: { label: 'türüyor (alt sınıfı)', short: 'türer', rank: 4, style: 'solid', arrow: 'triangle-backcurve', width: 2.5 },
-  creates:  { label: 'kuruyor / ekliyor', short: 'kurar', rank: 3, style: 'dashed', arrow: 'triangle', width: 2 },
-  calls:    { label: 'metodunu çağırıyor', short: 'çağırır', rank: 2, style: 'solid', arrow: 'triangle', width: 1.6 },
-  uses:     { label: 'verisini kullanıyor', short: 'kullanır', rank: 1, style: 'dotted', arrow: 'triangle', width: 1 },
+  inherits: { label: 'türer', help: "Alt sınıfıdır: üst sınıfın kalıbını alır, boş bıraktığı yerleri kendisi doldurur. Örn. AttackAction, BotAction'dan türer.", short: 'türer', rank: 4, style: 'solid', arrow: 'triangle-backcurve', width: 2.5 },
+  creates:  { label: 'kurar', help: "Oyun sırasında onu yaratır ya da bir nesneye takar. Örn. MatchManager botu oluştururken üstüne UtilityBrain ekler.", short: 'kurar', rank: 3, style: 'dashed', arrow: 'triangle', width: 2 },
+  calls:    { label: 'çağırır', help: "Onun bir metodunu çalıştırır. Örn. AttackAction, ateş etmek için BotAim.AimAndFire'ı çağırır.", short: 'çağırır', rank: 2, style: 'solid', arrow: 'triangle', width: 1.6 },
+  uses:     { label: 'kullanır', help: "Onun verisini okur ya da değiştirir, ya da onu bir alanda tutar. Örn. aksiyonlar hedef bilgisini BotContext'ten okur.", short: 'kullanır', rank: 1, style: 'dotted', arrow: 'triangle', width: 1 },
+};
+// Sentence parts per relation, worded so no Turkish case suffix is glued to an English class name.
+const SENTENCE = {
+  inherits: { out: 'şundan türer:', in: 'Şunlar bundan türer:', back: (a, b) => [a, ' alt sınıftır (çocuk), ', b, ' onun üst sınıfıdır (ebeveyn).'] },
+  creates:  { out: 'şunu kurar:', in: 'Şunlar bunu kurar:', back: (a, b) => ['Yani ', b, ' oyun sırasında ', a, ' tarafından kurulur.'] },
+  calls:    { out: 'şunu çağırır:', in: 'Şunlar bunu çağırır:', back: (a, b) => ['Yani ', b, ' içindeki metodu ', a, ' çalıştırır.'] },
+  uses:     { out: 'şunu kullanır:', in: 'Şunlar bunu kullanır:', back: (a, b) => ['Yani ', b, ' içindeki veriyi ', a, ' okur ya da değiştirir.'] },
 };
 const KIND_TR = { class: 'class', struct: 'struct', enum: 'enum', interface: 'interface', record: 'record' };
 const MEMBER_SECTIONS = [
@@ -123,7 +140,7 @@ const el = (tag, props = {}, ...kids) => {
   return e;
 };
 
-let data, cy, byId = new Map(), callers = new Map(), selected = null;
+let data, cy, byId = new Map(), callers = new Map(), selected = null, selectedEdge = null;
 // Kinds drawn only for the selected class; drawing every call at once turns the map into spaghetti.
 const hiddenKinds = new Set(['calls', 'uses']);
 
@@ -158,8 +175,8 @@ async function init(d) {
 }
 
 function buildLegend() {
-  const legend = document.getElementById('legend');
-  legend.append(el('div', { style: 'font-weight:600;margin-bottom:4px' }, 'Her zaman görünen oklar'), el('div', { style: 'margin-bottom:4px' }, "Seçili class'ın okları hep görünür"));
+  const legend = document.getElementById('legendBody');
+  legend.append(el('div', { style: 'margin:4px 0' }, "İşaretli olanlar hep görünür; seçili class'ın okları her zaman görünür."));
   for (const [kind, k] of Object.entries(EDGE_KINDS)) {
     const dash = k.style === 'dashed' ? '6 4' : k.style === 'dotted' ? '1 4' : '';
     const svg = `<svg width="34" height="10" aria-hidden="true"><line x1="0" y1="5" x2="26" y2="5" stroke="currentColor" stroke-width="${k.width}" stroke-dasharray="${dash}" stroke-linecap="round"/><path d="M26 1 L33 5 L26 9 Z" fill="currentColor"/></svg>`;
@@ -167,8 +184,8 @@ function buildLegend() {
     box.addEventListener('change', () => { box.checked ? hiddenKinds.delete(kind) : hiddenKinds.add(kind); applyEdgeFilter(); });
     const label = el('label', {}, box);
     label.insertAdjacentHTML('beforeend', svg);
-    label.append(k.label);
-    legend.append(label);
+    label.append(el('b', { style: 'font-weight:600;color:var(--text)' }, k.label));
+    legend.append(label, el('div', { class: 'help' }, k.help));
   }
 }
 
@@ -334,7 +351,10 @@ async function buildGraph() {
         'target-arrow-shape': 'triangle', 'arrow-scale': 0.8, opacity: 0.6, 'z-index': 10,
         // Relation name on the line; hidden once it would be too small to read when zoomed out.
         label: 'data(label)', 'font-size': 10, color: muted, 'text-background-color': css('--bg'), 'text-background-opacity': 0.9,
-        'text-background-padding': 2, 'text-background-shape': 'roundrectangle', 'min-zoomed-font-size': 7 } },
+        'text-background-padding': 2, 'text-background-shape': 'roundrectangle', 'min-zoomed-font-size': 7,
+        'text-events': 'yes' } },
+      { selector: 'edge.picked', style: { 'line-color': css('--accent'), 'target-arrow-color': css('--accent'), color: css('--accent'),
+        opacity: 1, width: 3, 'z-index': 30, 'font-size': 12, 'font-weight': 600 } },
       { selector: 'edge.routed', style: { 'source-endpoint': 'data(se)', 'target-endpoint': 'data(te)' } },
       { selector: 'edge.bent', style: { 'curve-style': 'segments', 'edge-distances': 'endpoints',
         'segment-distances': 'data(dists)', 'segment-weights': 'data(weights)' } },
@@ -352,6 +372,7 @@ async function buildGraph() {
   applyEdgeFilter();
   enableMiddleMousePan(document.getElementById('graph'));
   cy.on('tap', 'node.type', e => select(e.target.id()));
+  cy.on('tap', 'edge', e => selectEdge(e.target));
   cy.on('tap', e => { if (e.target === cy) clearSelection(); });
 }
 
@@ -400,12 +421,14 @@ function enableMiddleMousePan(container) {
 const touches = (edge, id) => edge.data('pairs').some(([a, b]) => a === id || b === id);
 
 function applyEdgeFilter() {
-  cy.edges().forEach(e => e.toggleClass('hiddenKind', hiddenKinds.has(e.data('kind')) && !(selected && touches(e, selected))));
+  cy.edges().forEach(e => e.toggleClass('hiddenKind', hiddenKinds.has(e.data('kind'))
+    && !(selected && touches(e, selected)) && e !== selectedEdge));
 }
 
 function clearSelection() {
   selected = null;
-  cy.elements().removeClass('faded focus in out');
+  selectedEdge = null;
+  cy.elements().removeClass('faded focus in out picked');
   applyEdgeFilter();
   history.replaceState(null, '', location.pathname);
   buildList(document.getElementById('search').value);
@@ -415,8 +438,9 @@ function select(id) {
   const t = byId.get(id);
   if (!t) return;
   selected = id;
+  selectedEdge = null;
   history.replaceState(null, '', '#' + encodeURIComponent(id));
-  cy.elements().removeClass('faded focus in out');
+  cy.elements().removeClass('faded focus in out picked');
   // An arrow on a list card stands for several classes: only the ones this class really touches count.
   const mine = cy.edges().filter(e => touches(e, id));
   const related = new Set([id]);
@@ -433,9 +457,53 @@ function select(id) {
   renderDetail(t);
 }
 
+// Class name pill tinted with its folder colour, the same colour as its box on the map.
 function typeChip(id, text) {
   const t = byId.get(id);
-  return el('button', { class: 'chip', type: 'button', onclick: () => select(id) }, text || (t ? t.name : id));
+  const color = t ? groupOf(t.group).color : '--muted';
+  return el('button', { class: 'chip tinted', type: 'button', style: `--c:var(${color})`, onclick: () => select(id) }, text || (t ? t.name : id));
+}
+
+// Clicking an arrow explains it as sentences: who does what to whom, the same thing said backwards, and where in the code.
+function selectEdge(edge) {
+  selected = null;
+  selectedEdge = edge;
+  cy.elements().removeClass('faded focus in out picked');
+  const ends = new Set(edge.data('pairs').flat());
+  cy.nodes('.type').filter(n => !ends.has(n.id())).addClass('faded');
+  cy.edges().not(edge).addClass('faded');
+  edge.addClass('picked');
+  applyEdgeFilter();
+  buildList(document.getElementById('search').value);
+
+  const kind = edge.data('kind'), k = EDGE_KINDS[kind];
+  const seen = new Set();
+  const blocks = edge.data('pairs').filter(([a, b]) => !seen.has(a + '>' + b) && seen.add(a + '>' + b)).map(([a, b]) => {
+    const A = byId.get(a), B = byId.get(b);
+    const where = [];
+    for (const m of A.members) for (const r of m.refs) {
+      if (r !== b && !r.startsWith(b + '.')) continue;
+      where.push(el('div', {}, el('code', {}, `${A.name}.${m.name}`), ' → ', el('code', {}, r === b ? B.name : `${B.name}.${r.slice(b.length + 1)}`)));
+    }
+    // A card arrow shows its strongest kind; each pair is described by its own strongest kind.
+    const own = data.edges.filter(e => e.from === a && e.to === b).map(e => e.kind)
+      .sort((x, y) => EDGE_KINDS[y].rank - EDGE_KINDS[x].rank)[0] || kind;
+    const s = SENTENCE[own];
+    return el('div', { class: 'pairBox' },
+      el('div', { class: 'sentence' }, typeChip(a), ' ', el('span', { class: 'verb' }, s.out), ' ', typeChip(b)),
+      el('div', { class: 'rel' }, s.back(typeChip(a), typeChip(b))),
+      where.length ? el('div', { class: 'where' }, 'Kodda nerede:', where.slice(0, 8),
+        where.length > 8 ? el('div', {}, `+${where.length - 8} yer daha`) : null) : null);
+  });
+
+  document.getElementById('detail').replaceChildren(...[
+    el('div', { class: 'groupHead' }, 'Ok'),
+    el('h3', {}, k.label),
+    el('p', { class: 'summary' }, k.help),
+    blocks.length > 1 ? el('p', { class: 'rel' }, `Bu ok ${blocks.length} ilişkiyi birden gösteriyor (liste kartından çıkıyor):`) : null,
+    ...blocks,
+  ].filter(Boolean));
+  document.getElementById('detail').scrollTop = 0;
 }
 
 function sourceLink(t, line) {
@@ -444,11 +512,12 @@ function sourceLink(t, line) {
   return el('a', { href: `https://github.com/${data.repo}/blob/${ref}/${data.sourceRoot}/${t.file}#L${line}`, target: '_blank', rel: 'noopener' }, `${t.file}:${line}`);
 }
 
-function relationList(title, edges, pick) {
+function relationList(title, edges, pick, side) {
   if (!edges.length) return null;
   const byKind = Object.keys(EDGE_KINDS).map(kind => [kind, edges.filter(e => e.kind === kind)]).filter(([, es]) => es.length);
   return el('div', {}, el('h2', {}, title), ...byKind.map(([kind, es]) =>
-    el('div', { class: 'rel' }, EDGE_KINDS[kind].label + ':', el('div', { class: 'chips' }, es.map(e => typeChip(pick(e)))))));
+    el('div', { class: 'rel' }, side === 'out' ? ['Bu class ', el('span', { class: 'verb' }, SENTENCE[kind].out)] : el('span', { class: 'verb' }, SENTENCE[kind].in),
+      el('div', { class: 'chips' }, es.map(e => typeChip(pick(e)))))));
 }
 
 function renderDetail(t) {
@@ -474,8 +543,8 @@ function renderDetail(t) {
     el('div', {}, badges),
     t.summary ? el('p', { class: 'summary' }, t.summary) : el('p', { class: 'summary nosummary' }, 'Bu class için açıklama notu yazılmamış.'),
     el('div', { class: 'rel' }, 'Dosya: ', sourceLink(t, t.line)),
-    relationList('Bu class neyi kullanıyor', outEdges, e => e.to),
-    relationList('Bu class\'ı kim kullanıyor', inEdges, e => e.from),
+    relationList('Bu class neyi kullanıyor', outEdges, e => e.to, 'out'),
+    relationList('Bu class\'ı kim kullanıyor', inEdges, e => e.from, 'in'),
     ...sections,
   ].filter(Boolean));
   box.scrollTop = 0;
