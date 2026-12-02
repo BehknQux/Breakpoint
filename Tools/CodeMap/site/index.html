@@ -3,84 +3,83 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
 <title>Breakpoint kod haritası</title>
 <style>
 :root {
-  --bg: #faf9f5; --panel: #ffffff; --line: #e3e1d8; --text: #23231f; --muted: #6b6a63; --soft: #f1efe8;
-  --accent: #534ab7; --link: #185fa5;
-  --g-ai: #7f77dd; --g-actions: #afa9ec; --g-game: #1d9e75; --g-telemetry: #d85a30; --g-watch: #888780; --g-editor: #ba7517;
-}
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #1d1d1b; --panel: #262624; --line: #3a3a37; --text: #ecebe4; --muted: #a3a199; --soft: #30302d;
-    --accent: #afa9ec; --link: #85b7eb; }
+  --bg: #fff7f0; --panel: #ffffff; --line: #ffe0cc; --text: #2b1d3a; --muted: #7a6a8a; --soft: #fff0e6;
+  --accent: #ff3d8b; --link: #7c3aed;
+  --g-ai: #ec4899; --g-actions: #f97316; --g-game: #0ea5a4; --g-telemetry: #8b5cf6; --g-watch: #3b82f6; --g-editor: #d97706;
+  --sunset: linear-gradient(90deg, #ff3d8b, #ff8a00 50%, #8b5cf6);
 }
 * { box-sizing: border-box; }
-body { margin: 0; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
-header { display: flex; align-items: baseline; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-header h1 { margin: 0; font-size: 18px; font-weight: 600; }
-header .meta { color: var(--muted); font-size: 13px; }
+body { margin: 0; font: 15px/1.55 Nunito, system-ui, sans-serif; color: var(--text);
+  background: linear-gradient(160deg, #fff1e6 0%, #ffe4f1 45%, #efe7ff 100%) fixed; }
+header { display: flex; align-items: center; gap: 16px; padding: 10px 20px; flex-wrap: wrap;
+  background: var(--sunset); color: #fff; box-shadow: 0 4px 18px rgba(255, 61, 139, .25); }
+header h1 { margin: 0; font: 800 22px/1.2 Fredoka, Nunito, sans-serif; letter-spacing: .3px; text-shadow: 0 2px 0 rgba(0,0,0,.12); }
+header .meta { color: #fff; opacity: .95; font-size: 13px; font-weight: 700; background: rgba(255,255,255,.18); padding: 3px 10px; border-radius: 999px; }
+header .meta a { color: #fff; text-decoration: underline; }
 a { color: var(--link); text-decoration: none; }
 a:hover { text-decoration: underline; }
-main { display: grid; grid-template-columns: 270px 1fr 420px; height: calc(100vh - 50px); }
-aside, #detail { overflow-y: auto; padding: 14px 16px; background: var(--panel); }
-aside { border-right: 1px solid var(--line); }
-#detail { border-left: 1px solid var(--line); }
-#graphWrap { position: relative; min-width: 0; }
+main { display: grid; grid-template-columns: 280px 1fr 430px; gap: 12px; padding: 12px; height: calc(100vh - 56px); }
+aside, #detail { overflow-y: auto; padding: 14px 16px; background: var(--panel); border-radius: 18px;
+  box-shadow: 0 6px 24px rgba(139, 92, 246, .12); }
+#graphWrap { position: relative; min-width: 0; border-radius: 18px; overflow: hidden; background: rgba(255,255,255,.65);
+  box-shadow: 0 6px 24px rgba(255, 61, 139, .12); }
 #graph { position: absolute; inset: 0; }
-#legend { position: absolute; left: 12px; bottom: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 12px; color: var(--muted); }
-#legend { max-width: 330px; }
-#legend summary { font-weight: 600; color: var(--text); cursor: pointer; }
-#legend label { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 4px 0 0; }
+#legend { position: absolute; left: 12px; bottom: 12px; background: var(--panel); border-radius: 14px; padding: 8px 12px;
+  font-size: 12px; color: var(--muted); max-width: 340px; box-shadow: 0 6px 20px rgba(43, 29, 58, .12); }
+#legend summary { font: 700 14px Fredoka, Nunito, sans-serif; color: var(--text); cursor: pointer; }
+#legend label { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 6px 0 0; font-size: 13px; }
 #legend .help { margin: 0 0 2px 26px; line-height: 1.35; }
 #legend svg { flex: none; }
 #fitBtn { position: absolute; right: 12px; top: 12px; }
-button, input[type=search] { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
-button { cursor: pointer; }
-button:hover { border-color: var(--muted); }
+button, input[type=search] { font: inherit; color: var(--text); background: var(--panel); border: 2px solid var(--line); border-radius: 999px; padding: 6px 14px; }
+button { cursor: pointer; font-weight: 700; }
+button:hover { border-color: var(--accent); }
+#fitBtn { background: var(--sunset); color: #fff; border: 0; box-shadow: 0 4px 12px rgba(255, 61, 139, .3); }
 input[type=search] { width: 100%; margin-bottom: 12px; }
-h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 16px 0 6px; }
+input[type=search]:focus { outline: none; border-color: var(--accent); }
+h2 { font: 700 15px Fredoka, Nunito, sans-serif; color: var(--text); margin: 18px 0 6px; }
 .group { margin-bottom: 10px; }
-.groupHead { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
-.dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
-.typeLink { display: block; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
-.typeLink:hover, .typeLink.active { background: var(--soft); }
-.typeLink small { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.empty { color: var(--muted); padding: 24px 4px; }
-.badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 10px; background: var(--soft); color: var(--muted); margin-right: 4px; vertical-align: middle; }
-.badge.unity { background: #e6f1fb; color: #0c447c; }
-.badge.abstract { background: #eeedfe; color: #3c3489; }
-@media (prefers-color-scheme: dark) {
-  .badge.unity { background: #0c447c; color: #e6f1fb; }
-  .badge.abstract { background: #3c3489; color: #eeedfe; }
-}
-#detail h3 { margin: 0 0 4px; font-size: 20px; }
+.groupHead { display: flex; align-items: center; gap: 8px; font: 700 14px Fredoka, Nunito, sans-serif; margin: 12px 0 4px; }
+.dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.typeLink { display: block; padding: 5px 10px; border-radius: 12px; cursor: pointer; font-weight: 700; color: var(--text); border-left: 4px solid var(--c, transparent); margin-bottom: 2px; }
+.typeLink:hover, .typeLink.active { background: color-mix(in srgb, var(--c) 14%, white); text-decoration: none; }
+.typeLink small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.empty { color: var(--muted); padding: 24px 4px; font-size: 16px; }
+.badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--soft); color: var(--muted); margin: 0 4px 2px 0; vertical-align: middle; }
+.badge.unity { background: #dbeafe; color: #1d4ed8; }
+.badge.abstract { background: #f3e8ff; color: #7e22ce; }
+#detail h3 { margin: 0 0 4px; font: 700 26px Fredoka, Nunito, sans-serif; background: var(--sunset); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .summary { margin: 8px 0; }
 .nosummary { color: var(--muted); font-style: italic; }
-.member { border-top: 1px solid var(--line); padding: 8px 0; }
-.member code { font-size: 13px; word-break: break-word; }
+.member { border-top: 2px dashed var(--line); padding: 10px 0; }
+.member code { font-size: 13px; word-break: break-word; background: #fff0f6; color: #be185d; padding: 1px 6px; border-radius: 6px; }
 .member .summary { margin: 4px 0; font-size: 14px; }
-.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.chip { font-size: 12px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--panel); color: var(--text); }
-.chip:hover { border-color: var(--accent); }
-.chip.tinted { background: color-mix(in srgb, var(--c) 22%, transparent); border-color: var(--c); }
-.verb { color: var(--accent); font-weight: 600; }
-.sentence { font-size: 15px; color: var(--text); line-height: 2; }
-.sentence .chip { font-size: 13px; }
-.pairBox { border-top: 1px solid var(--line); padding: 10px 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.chip { font-size: 12px; font-weight: 700; padding: 2px 10px; border: 2px solid var(--line); border-radius: 999px; cursor: pointer; background: var(--panel); color: var(--text); }
+.chip:hover { transform: translateY(-1px); }
+.chip.tinted { background: var(--c); border-color: var(--c); color: #fff; }
+.verb { color: var(--accent); font-weight: 800; }
+.sentence { font-size: 16px; color: var(--text); line-height: 2.1; }
+.sentence .chip { font-size: 14px; }
+.pairBox { border-top: 2px dashed var(--line); padding: 10px 0; }
 .where { font-size: 13px; color: var(--muted); margin-top: 4px; }
-.where code { color: var(--text); }
+.where code { color: #be185d; background: #fff0f6; padding: 0 5px; border-radius: 6px; }
 .rel { font-size: 13px; color: var(--muted); margin-top: 6px; }
 code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
 @media (max-width: 1100px) {
   main { grid-template-columns: 1fr; height: auto; }
   #graphWrap { height: 70vh; }
-  aside, #detail { border: 0; border-top: 1px solid var(--line); }
 }
 </style>
 </head>
 <body>
 <header>
-  <h1>Breakpoint kod haritası</h1>
+  <h1>🗺️ Breakpoint kod haritası</h1>
   <span class="meta" id="meta">Yükleniyor…</span>
 </header>
 <main>
@@ -90,11 +89,11 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
   </aside>
   <div id="graphWrap">
     <div id="graph" role="img" aria-label="Class'lar arasındaki ilişki haritası"></div>
-    <button id="fitBtn" type="button">Tümünü göster</button>
-    <details id="legend" open><summary>Oklar ne anlama geliyor</summary><div id="legendBody"></div></details>
+    <button id="fitBtn" type="button">🔭 Tümünü göster</button>
+    <details id="legend" open><summary>🧭 Oklar ne anlama geliyor</summary><div id="legendBody"></div></details>
   </div>
   <section id="detail" aria-live="polite">
-    <p class="empty">Bir class'a tıkla: ne işe yaradığı, metotları, kimi çağırdığı ve kimin onu çağırdığı burada görünür.</p>
+    <p class="empty">👈 Bir class'a ya da bir oka tıkla: ne işe yaradığı, metotları, kimi çağırdığı ve kimin onu çağırdığı burada görünür.</p>
   </section>
 </main>
 
@@ -102,18 +101,18 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
 <script src="https://cdn.jsdelivr.net/npm/elkjs@0.9.3/lib/elk.bundled.js"></script>
 <script>
 const GROUPS = [
-  { prefix: 'Game/AI/Actions', label: 'Bot davranışları', color: '--g-actions' },
-  { prefix: 'Game/AI/Editor', label: 'AI test aracı', color: '--g-editor' },
-  { prefix: 'Game/AI', label: 'Bot yapay zekâsı', color: '--g-ai' },
-  { prefix: 'Game', label: 'Oyun', color: '--g-game' },
-  { prefix: 'Telemetry', label: 'Kafka bağlantısı', color: '--g-telemetry' },
-  { prefix: 'Watch', label: 'İzleme kamerası', color: '--g-watch' },
+  { prefix: 'Game/AI/Actions', label: '🎯 Bot davranışları', color: '--g-actions' },
+  { prefix: 'Game/AI/Editor', label: '🧪 AI test aracı', color: '--g-editor' },
+  { prefix: 'Game/AI', label: '🧠 Bot yapay zekâsı', color: '--g-ai' },
+  { prefix: 'Game', label: '🎮 Oyun', color: '--g-game' },
+  { prefix: 'Telemetry', label: '📡 Kafka bağlantısı', color: '--g-telemetry' },
+  { prefix: 'Watch', label: '🎥 İzleme kamerası', color: '--g-watch' },
 ];
 const EDGE_KINDS = {
-  inherits: { label: 'türer', help: "Alt sınıfıdır: üst sınıfın kalıbını alır, boş bıraktığı yerleri kendisi doldurur. Örn. AttackAction, BotAction'dan türer.", short: 'türer', rank: 4, style: 'solid', arrow: 'triangle-backcurve', width: 2.5 },
-  creates:  { label: 'kurar', help: "Oyun sırasında onu yaratır ya da bir nesneye takar. Örn. MatchManager botu oluştururken üstüne UtilityBrain ekler.", short: 'kurar', rank: 3, style: 'dashed', arrow: 'triangle', width: 2 },
-  calls:    { label: 'çağırır', help: "Onun bir metodunu çalıştırır. Örn. AttackAction, ateş etmek için BotAim.AimAndFire'ı çağırır.", short: 'çağırır', rank: 2, style: 'solid', arrow: 'triangle', width: 1.6 },
-  uses:     { label: 'kullanır', help: "Onun verisini okur ya da değiştirir, ya da onu bir alanda tutar. Örn. aksiyonlar hedef bilgisini BotContext'ten okur.", short: 'kullanır', rank: 1, style: 'dotted', arrow: 'triangle', width: 1 },
+  inherits: { label: '🧬 türer', color: '#8b5cf6', help: "Alt sınıfıdır: üst sınıfın kalıbını alır, boş bıraktığı yerleri kendisi doldurur. Örn. AttackAction, BotAction'dan türer.", short: '🧬 türer', rank: 4, style: 'solid', arrow: 'triangle-backcurve', width: 2.5 },
+  creates:  { label: '🔨 kurar', color: '#f97316', help: "Oyun sırasında onu yaratır ya da bir nesneye takar. Örn. MatchManager botu oluştururken üstüne UtilityBrain ekler.", short: '🔨 kurar', rank: 3, style: 'dashed', arrow: 'triangle', width: 2 },
+  calls:    { label: '📞 çağırır', color: '#0ea5e9', help: "Onun bir metodunu çalıştırır. Örn. AttackAction, ateş etmek için BotAim.AimAndFire'ı çağırır.", short: '📞 çağırır', rank: 2, style: 'solid', arrow: 'triangle', width: 1.6 },
+  uses:     { label: '📦 kullanır', color: '#22c55e', help: "Onun verisini okur ya da değiştirir, ya da onu bir alanda tutar. Örn. aksiyonlar hedef bilgisini BotContext'ten okur.", short: '📦 kullanır', rank: 1, style: 'dotted', arrow: 'triangle', width: 1 },
 };
 // Sentence parts per relation, worded so no Turkish case suffix is glued to an English class name.
 const SENTENCE = {
@@ -124,8 +123,8 @@ const SENTENCE = {
 };
 const KIND_TR = { class: 'class', struct: 'struct', enum: 'enum', interface: 'interface', record: 'record' };
 const MEMBER_SECTIONS = [
-  ['constructor', 'Kurucular'], ['method', 'Metotlar'], ['property', 'Özellikler'],
-  ['field', 'Alanlar'], ['constant', 'Sabitler'], ['enumMember', 'Değerler'], ['event', 'Olaylar'],
+  ['constructor', '🏗️ Kurucular'], ['method', '⚙️ Metotlar'], ['property', '🏷️ Özellikler'],
+  ['field', '📌 Alanlar'], ['constant', '🔒 Sabitler'], ['enumMember', '🔢 Değerler'], ['event', '📣 Olaylar'],
 ];
 const ACCESS_TR = { public: 'herkese açık', private: 'sadece kendi içi', protected: 'alt sınıflar', internal: 'proje içi', protectedorinternal: 'proje içi', protectedandinternal: 'alt sınıflar' };
 
@@ -165,7 +164,10 @@ async function init(d) {
   }
 
   buildLegend();
+  // The legend covers part of a short map, so it starts folded there.
+  document.getElementById('legend').open = document.getElementById('graphWrap').clientHeight > 700;
   buildList('');
+  await document.fonts.load(`800 12px ${MAP_FONT}`).catch(() => {});
   await buildGraph();
   document.getElementById('search').addEventListener('input', e => buildList(e.target.value));
   document.getElementById('fitBtn').addEventListener('click', () => { clearSelection(); cy.animate({ fit: { eles: cy.elements(), padding: 30 }, duration: 250 }); });
@@ -182,7 +184,7 @@ function buildLegend() {
     const svg = `<svg width="34" height="10" aria-hidden="true"><line x1="0" y1="5" x2="26" y2="5" stroke="currentColor" stroke-width="${k.width}" stroke-dasharray="${dash}" stroke-linecap="round"/><path d="M26 1 L33 5 L26 9 Z" fill="currentColor"/></svg>`;
     const box = el('input', hiddenKinds.has(kind) ? { type: 'checkbox' } : { type: 'checkbox', checked: '' });
     box.addEventListener('change', () => { box.checked ? hiddenKinds.delete(kind) : hiddenKinds.add(kind); applyEdgeFilter(); });
-    const label = el('label', {}, box);
+    const label = el('label', { style: `color:${k.color}` }, box);
     label.insertAdjacentHTML('beforeend', svg);
     label.append(el('b', { style: 'font-weight:600;color:var(--text)' }, k.label));
     legend.append(label, el('div', { class: 'help' }, k.help));
@@ -201,7 +203,7 @@ function buildList(query) {
     const box = el('div', { class: 'group' },
       el('div', { class: 'groupHead' }, el('span', { class: 'dot', style: `background:var(${g.color})` }), g.label));
     for (const t of types) {
-      box.append(el('a', { class: 'typeLink' + (t.id === selected ? ' active' : ''), href: '#' + encodeURIComponent(t.id),
+      box.append(el('a', { class: 'typeLink' + (t.id === selected ? ' active' : ''), href: '#' + encodeURIComponent(t.id), style: `--c:var(${g.color})`,
         onclick: e => { e.preventDefault(); select(t.id); } },
         t.name, el('small', {}, t.summary || 'açıklama yok')));
     }
@@ -227,13 +229,14 @@ function cardFolders() {
   return cards;
 }
 
-const ROW_H = 20, CARD_HEAD = 26, NODE_H = 28;
+const ROW_H = 22, CARD_HEAD = 30, NODE_H = 32;
+const MAP_FONT = 'Nunito, system-ui, sans-serif';
 
 async function buildGraph() {
   const cards = cardFolders();
   const drawnId = id => cards.has(byId.get(id).group) ? 'card:' + byId.get(id).group : id;
   const measure = document.createElement('canvas').getContext('2d');
-  measure.font = '12px system-ui, -apple-system, "Segoe UI", sans-serif';
+  measure.font = `800 12px ${MAP_FONT}`;
   const textW = s => Math.ceil(measure.measureText(s).width);
 
   // ELK graph: folders are containers, classes are boxes, list cards are single tall boxes.
@@ -259,7 +262,7 @@ async function buildGraph() {
       height: CARD_HEAD + types.length * ROW_H + 8 });
   }
   for (const t of data.types) {
-    if (!cards.has(t.group)) container(t.group).children.push({ id: t.id, width: textW(t.name) + 22, height: NODE_H });
+    if (!cards.has(t.group)) container(t.group).children.push({ id: t.id, width: textW(t.name) + 28, height: NODE_H });
   }
 
   // One arrow per drawn pair: the strongest relation wins; `pairs` remembers which classes it stands for.
@@ -298,7 +301,7 @@ async function buildGraph() {
       if (c.id.startsWith('dir:')) {
         const path = c.id.slice(4);
         elements.push({ group: 'nodes', data: { id: c.id, label: GROUPS.find(g => g.prefix === path)?.label || path.split('/').pop(),
-          w: c.width, h: c.height, z: depth }, position: center, classes: 'folder' });
+          w: c.width, h: c.height, z: depth, color: css(groupOf(path).color) }, position: center, classes: 'folder' });
         visit(c0, depth + 1, c.x, c.y);
       } else if (c.id.startsWith('card:')) {
         const folder = c.id.slice(5), types = cards.get(folder), color = css(groupOf(folder).color);
@@ -321,7 +324,7 @@ async function buildGraph() {
     const raw = e.sections?.[0];
     const sec = raw && { startPoint: shift(raw.startPoint), endPoint: shift(raw.endPoint), bendPoints: (raw.bendPoints || []).map(shift) };
     const sb = boxes.get(d.s), tb = boxes.get(d.t);
-    const data_ = { id: e.id, source: d.s, target: d.t, kind: d.kind, pairs: d.pairs, label: EDGE_KINDS[d.kind].short };
+    const data_ = { id: e.id, source: d.s, target: d.t, kind: d.kind, pairs: d.pairs, label: EDGE_KINDS[d.kind].short, color: EDGE_KINDS[d.kind].color };
     if (sec) Object.assign(data_, route(sec, sb, tb));
     elements.push({ group: 'edges', data: data_, classes: d.kind + (sec ? ' routed' : '') + (sec?.bendPoints.length ? ' bent' : '') });
   }
@@ -335,36 +338,36 @@ async function buildGraph() {
     wheelSensitivity: 0.25,
     style: [
       { selector: 'node', style: { width: 'data(w)', height: 'data(h)', shape: 'round-rectangle', label: 'data(label)',
-        'font-size': 12, color: fg, 'text-valign': 'center', 'text-halign': 'center' } },
-      { selector: 'node.type', style: { 'background-color': 'data(color)', 'background-opacity': 0.22,
-        'border-color': 'data(color)', 'border-width': 1.5, 'z-index': 20 } },
-      { selector: 'node.row', style: { 'background-opacity': 0, 'border-width': 0, 'text-halign': 'center' } },
-      { selector: 'node.row:active, node.row.focus', style: { 'background-opacity': 0.35 } },
-      { selector: 'node.abstract', style: { 'border-style': 'dashed' } },
-      { selector: 'node.folder', style: { 'font-size': 11, color: muted, 'text-valign': 'top', 'text-margin-y': 18,
-        'background-color': soft, 'background-opacity': 0.5, 'border-color': line, 'border-width': 1,
+        'font-family': MAP_FONT, 'font-weight': 800, 'font-size': 12, color: fg, 'text-valign': 'center', 'text-halign': 'center' } },
+      { selector: 'node.type', style: { 'background-color': 'data(color)', 'background-opacity': 1, color: '#fff',
+        'border-color': '#fff', 'border-width': 2, 'z-index': 20, 'corner-radius': 12 } },
+      { selector: 'node.row', style: { 'background-opacity': 0, 'border-width': 0, color: fg } },
+      { selector: 'node.row:active, node.row.focus', style: { 'background-opacity': 1, color: '#fff' } },
+      { selector: 'node.abstract', style: { 'border-style': 'dashed', 'border-color': '#2b1d3a' } },
+      { selector: 'node.folder', style: { 'font-family': 'Fredoka, ' + MAP_FONT, 'font-weight': 700, 'font-size': 13, color: 'data(color)',
+        'text-valign': 'top', 'text-margin-y': 20, 'background-color': 'data(color)', 'background-opacity': 0.08,
+        'border-color': 'data(color)', 'border-width': 2, 'border-style': 'dashed', 'border-opacity': 0.5,
         'z-index-compare': 'manual', 'z-index': 'data(z)', events: 'no' } },
-      { selector: 'node.card', style: { 'font-size': 11, color: muted, 'text-valign': 'top', 'text-margin-y': 18,
-        'background-color': 'data(color)', 'background-opacity': 0.12, 'border-color': 'data(color)', 'border-width': 1.5,
-        'z-index-compare': 'manual', 'z-index': 'data(z)', events: 'no' } },
-      { selector: 'edge', style: { 'curve-style': 'straight', width: 1.2, 'line-color': muted, 'target-arrow-color': muted,
-        'target-arrow-shape': 'triangle', 'arrow-scale': 0.8, opacity: 0.6, 'z-index': 10,
+      { selector: 'node.card', style: { 'font-family': 'Fredoka, ' + MAP_FONT, 'font-weight': 700, 'font-size': 13, color: 'data(color)',
+        'text-valign': 'top', 'text-margin-y': 20, 'background-color': '#fff', 'background-opacity': 1,
+        'border-color': 'data(color)', 'border-width': 3, 'z-index-compare': 'manual', 'z-index': 'data(z)', events: 'no' } },
+      { selector: 'edge', style: { 'curve-style': 'straight', width: 2, 'line-color': 'data(color)', 'target-arrow-color': 'data(color)',
+        'target-arrow-shape': 'triangle', 'arrow-scale': 1, opacity: 0.85, 'z-index': 10,
         // Relation name on the line; hidden once it would be too small to read when zoomed out.
-        label: 'data(label)', 'font-size': 10, color: muted, 'text-background-color': css('--bg'), 'text-background-opacity': 0.9,
-        'text-background-padding': 2, 'text-background-shape': 'roundrectangle', 'min-zoomed-font-size': 7,
-        'text-events': 'yes' } },
-      { selector: 'edge.picked', style: { 'line-color': css('--accent'), 'target-arrow-color': css('--accent'), color: css('--accent'),
-        opacity: 1, width: 3, 'z-index': 30, 'font-size': 12, 'font-weight': 600 } },
+        label: 'data(label)', 'font-family': MAP_FONT, 'font-weight': 800, 'font-size': 11, color: 'data(color)',
+        'text-background-color': '#fff', 'text-background-opacity': 1, 'text-background-padding': 3,
+        'text-background-shape': 'roundrectangle', 'text-border-color': 'data(color)', 'text-border-width': 1.5, 'text-border-opacity': 1,
+        'min-zoomed-font-size': 7, 'text-events': 'yes' } },
+      { selector: 'edge.picked', style: { opacity: 1, width: 5, 'z-index': 30, 'font-size': 14 } },
       { selector: 'edge.routed', style: { 'source-endpoint': 'data(se)', 'target-endpoint': 'data(te)' } },
       { selector: 'edge.bent', style: { 'curve-style': 'segments', 'edge-distances': 'endpoints',
         'segment-distances': 'data(dists)', 'segment-weights': 'data(weights)' } },
       ...Object.entries(EDGE_KINDS).map(([kind, k]) => ({ selector: 'edge.' + kind,
-        style: { 'line-style': k.style, width: k.width, 'target-arrow-shape': k.arrow } })),
+        style: { 'line-style': k.style, width: k.width + 0.5, 'target-arrow-shape': k.arrow } })),
       { selector: 'edge.inherits', style: { 'target-arrow-fill': 'hollow' } },
-      { selector: '.faded', style: { opacity: 0.12 } },
-      { selector: 'node.type.focus', style: { 'border-width': 3, 'background-opacity': 0.45 } },
-      { selector: 'edge.out', style: { 'line-color': css('--accent'), 'target-arrow-color': css('--accent'), color: css('--accent'), opacity: 1, 'z-index': 15 } },
-      { selector: 'edge.in', style: { 'line-color': css('--g-telemetry'), 'target-arrow-color': css('--g-telemetry'), color: css('--g-telemetry'), opacity: 1, 'z-index': 15 } },
+      { selector: '.faded', style: { opacity: 0.15 } },
+      { selector: 'node.type.focus', style: { 'border-width': 4, 'border-color': '#2b1d3a' } },
+      { selector: 'edge.out, edge.in', style: { opacity: 1, width: 4, 'z-index': 15 } },
       { selector: '.hiddenKind', style: { display: 'none' } },
     ],
   });
@@ -474,6 +477,7 @@ function selectEdge(edge) {
   cy.edges().not(edge).addClass('faded');
   edge.addClass('picked');
   applyEdgeFilter();
+  cy.animate({ fit: { eles: edge.union(edge.connectedNodes()), padding: 80 }, duration: 250 });
   buildList(document.getElementById('search').value);
 
   const kind = edge.data('kind'), k = EDGE_KINDS[kind];
@@ -497,7 +501,7 @@ function selectEdge(edge) {
   });
 
   document.getElementById('detail').replaceChildren(...[
-    el('div', { class: 'groupHead' }, 'Ok'),
+    el('div', { class: 'groupHead' }, '🏹 Ok'),
     el('h3', {}, k.label),
     el('p', { class: 'summary' }, k.help),
     blocks.length > 1 ? el('p', { class: 'rel' }, `Bu ok ${blocks.length} ilişkiyi birden gösteriyor (liste kartından çıkıyor):`) : null,
@@ -524,9 +528,9 @@ function renderDetail(t) {
   const box = document.getElementById('detail');
   const g = groupOf(t.group);
   const badges = [el('span', { class: 'badge' }, KIND_TR[t.kind] || t.kind)];
-  if (t.isAbstract) badges.push(el('span', { class: 'badge abstract' }, 'soyut: tek başına kullanılmaz'));
+  if (t.isAbstract) badges.push(el('span', { class: 'badge abstract' }, '🧩 soyut: tek başına kullanılmaz'));
   if (t.isStatic) badges.push(el('span', { class: 'badge' }, 'static'));
-  if (t.unityBase) badges.push(el('span', { class: 'badge unity', title: 'Unity tarafından tanınan bir türden geliyor' }, 'Unity: ' + t.unityBase));
+  if (t.unityBase) badges.push(el('span', { class: 'badge unity', title: 'Unity tarafından tanınan bir türden geliyor' }, '🎮 Unity: ' + t.unityBase));
 
   const outEdges = data.edges.filter(e => e.from === t.id && e.to !== t.id);
   const inEdges = data.edges.filter(e => e.to === t.id && e.from !== t.id);
@@ -552,9 +556,9 @@ function renderDetail(t) {
 
 function renderMember(t, m) {
   const tags = [];
-  if (m.unityCallback) tags.push(el('span', { class: 'badge unity', title: 'Bu metodu kod çağırmaz, Unity kendisi çağırır' }, 'Unity çağırır'));
-  if (m.isAbstract) tags.push(el('span', { class: 'badge abstract' }, 'alt sınıflar yazar'));
-  if (m.isOverride) tags.push(el('span', { class: 'badge abstract' }, 'üst sınıftakini yeniden yazar'));
+  if (m.unityCallback) tags.push(el('span', { class: 'badge unity', title: 'Bu metodu kod çağırmaz, Unity kendisi çağırır' }, '🎮 Unity çağırır'));
+  if (m.isAbstract) tags.push(el('span', { class: 'badge abstract' }, '🧩 alt sınıflar yazar'));
+  if (m.isOverride) tags.push(el('span', { class: 'badge abstract' }, '♻️ üst sınıftakini yeniden yazar'));
   if (m.isStatic) tags.push(el('span', { class: 'badge' }, 'static'));
   tags.push(el('span', { class: 'badge' }, ACCESS_TR[m.access] || m.access));
 
