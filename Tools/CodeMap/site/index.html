@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Breakpoint kod haritası</title>
+<style>
+:root {
+  --bg: #faf9f5; --panel: #ffffff; --line: #e3e1d8; --text: #23231f; --muted: #6b6a63; --soft: #f1efe8;
+  --accent: #534ab7; --link: #185fa5;
+  --g-ai: #7f77dd; --g-actions: #afa9ec; --g-game: #1d9e75; --g-telemetry: #d85a30; --g-watch: #888780; --g-editor: #ba7517;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1d1d1b; --panel: #262624; --line: #3a3a37; --text: #ecebe4; --muted: #a3a199; --soft: #30302d;
+    --accent: #afa9ec; --link: #85b7eb; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+header { display: flex; align-items: baseline; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+header .meta { color: var(--muted); font-size: 13px; }
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+main { display: grid; grid-template-columns: 270px 1fr 420px; height: calc(100vh - 50px); }
+aside, #detail { overflow-y: auto; padding: 14px 16px; background: var(--panel); }
+aside { border-right: 1px solid var(--line); }
+#detail { border-left: 1px solid var(--line); }
+#graphWrap { position: relative; min-width: 0; }
+#graph { position: absolute; inset: 0; }
+#legend { position: absolute; left: 12px; bottom: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 12px; color: var(--muted); }
+#legend label { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 2px 0; }
+#legend svg { flex: none; }
+#fitBtn { position: absolute; right: 12px; top: 12px; }
+button, input[type=search] { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+button { cursor: pointer; }
+button:hover { border-color: var(--muted); }
+input[type=search] { width: 100%; margin-bottom: 12px; }
+h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 16px 0 6px; }
+.group { margin-bottom: 10px; }
+.groupHead { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+.dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.typeLink { display: block; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
+.typeLink:hover, .typeLink.active { background: var(--soft); }
+.typeLink small { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.empty { color: var(--muted); padding: 24px 4px; }
+.badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 10px; background: var(--soft); color: var(--muted); margin-right: 4px; vertical-align: middle; }
+.badge.unity { background: #e6f1fb; color: #0c447c; }
+.badge.abstract { background: #eeedfe; color: #3c3489; }
+@media (prefers-color-scheme: dark) {
+  .badge.unity { background: #0c447c; color: #e6f1fb; }
+  .badge.abstract { background: #3c3489; color: #eeedfe; }
+}
+#detail h3 { margin: 0 0 4px; font-size: 20px; }
+.summary { margin: 8px 0; }
+.nosummary { color: var(--muted); font-style: italic; }
+.member { border-top: 1px solid var(--line); padding: 8px 0; }
+.member code { font-size: 13px; word-break: break-word; }
+.member .summary { margin: 4px 0; font-size: 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.chip { font-size: 12px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--panel); color: var(--text); }
+.chip:hover { border-color: var(--accent); }
+.rel { font-size: 13px; color: var(--muted); margin-top: 6px; }
+code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+@media (max-width: 1100px) {
+  main { grid-template-columns: 1fr; height: auto; }
+  #graphWrap { height: 70vh; }
+  aside, #detail { border: 0; border-top: 1px solid var(--line); }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Breakpoint kod haritası</h1>
+  <span class="meta" id="meta">Yükleniyor…</span>
+</header>
+<main>
+  <aside>
+    <input type="search" id="search" placeholder="Class, metot veya açıklama ara" aria-label="Ara">
+    <div id="list"></div>
+  </aside>
+  <div id="graphWrap">
+    <div id="graph" role="img" aria-label="Class'lar arasındaki ilişki haritası"></div>
+    <button id="fitBtn" type="button">Tümünü göster</button>
+    <div id="legend"></div>
+  </div>
+  <section id="detail" aria-live="polite">
+    <p class="empty">Bir class'a tıkla: ne işe yaradığı, metotları, kimi çağırdığı ve kimin onu çağırdığı burada görünür.</p>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/elkjs@0.9.3/lib/elk.bundled.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cytoscape-elk@2.2.0/dist/cytoscape-elk.js"></script>
+<script>
+const GROUPS = [
+  { prefix: 'Game/AI/Actions', label: 'Bot davranışları', color: '--g-actions' },
+  { prefix: 'Game/AI/Editor', label: 'AI test aracı', color: '--g-editor' },
+  { prefix: 'Game/AI', label: 'Bot yapay zekâsı', color: '--g-ai' },
+  { prefix: 'Game', label: 'Oyun', color: '--g-game' },
+  { prefix: 'Telemetry', label: 'Kafka bağlantısı', color: '--g-telemetry' },
+  { prefix: 'Watch', label: 'İzleme kamerası', color: '--g-watch' },
+];
+const EDGE_KINDS = {
+  inherits: { label: 'türüyor (alt sınıfı)', rank: 4, style: 'solid', arrow: 'triangle-backcurve', width: 2.5 },
+  creates:  { label: 'kuruyor / ekliyor', rank: 3, style: 'dashed', arrow: 'triangle', width: 2 },
+  calls:    { label: 'metodunu çağırıyor', rank: 2, style: 'solid', arrow: 'triangle', width: 1.6 },
+  uses:     { label: 'verisini kullanıyor', rank: 1, style: 'dotted', arrow: 'triangle', width: 1 },
+};
+const KIND_TR = { class: 'class', struct: 'struct', enum: 'enum', interface: 'interface', record: 'record' };
+const MEMBER_SECTIONS = [
+  ['constructor', 'Kurucular'], ['method', 'Metotlar'], ['property', 'Özellikler'],
+  ['field', 'Alanlar'], ['constant', 'Sabitler'], ['enumMember', 'Değerler'], ['event', 'Olaylar'],
+];
+const ACCESS_TR = { public: 'herkese açık', private: 'sadece kendi içi', protected: 'alt sınıflar', internal: 'proje içi', protectedorinternal: 'proje içi', protectedandinternal: 'alt sınıflar' };
+
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const groupOf = g => GROUPS.find(x => g === x.prefix || g.startsWith(x.prefix + '/')) || { label: g || 'Kök', color: '--g-watch', prefix: g };
+const el = (tag, props = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null) e.append(k);
+  return e;
+};
+
+let data, cy, byId = new Map(), callers = new Map(), selected = null;
+// Kinds drawn only for the selected class; drawing every call at once turns the map into spaghetti.
+const hiddenKinds = new Set(['calls', 'uses']);
+
+fetch('codemap.json', { cache: 'no-store' })
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(init)
+  .catch(err => { document.getElementById('meta').textContent = 'codemap.json okunamadı (' + err.message + ')'; });
+
+function init(d) {
+  data = d;
+  for (const t of d.types) byId.set(t.id, t);
+  for (const t of d.types) for (const m of t.members) for (const r of m.refs) {
+    if (!callers.has(r)) callers.set(r, []);
+    callers.get(r).push({ type: t, member: m });
+  }
+
+  const meta = document.getElementById('meta');
+  const when = new Date(d.generatedAt).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' });
+  meta.textContent = `${d.types.length} class · son güncelleme ${when}`;
+  if (d.repo && d.commit) {
+    meta.append(' · ', el('a', { href: `https://github.com/${d.repo}/commit/${d.commit}` }, d.commit.slice(0, 7)));
+  }
+
+  buildLegend();
+  buildList('');
+  buildGraph();
+  document.getElementById('search').addEventListener('input', e => buildList(e.target.value));
+  document.getElementById('fitBtn').addEventListener('click', () => { clearSelection(); cy.fit(undefined, 30); });
+
+  const fromHash = decodeURIComponent(location.hash.slice(1));
+  if (byId.has(fromHash)) select(fromHash);
+}
+
+function buildLegend() {
+  const legend = document.getElementById('legend');
+  legend.append(el('div', { style: 'font-weight:600;margin-bottom:4px' }, 'Her zaman görünen oklar'), el('div', { style: 'margin-bottom:4px' }, "Seçili class'ın okları hep görünür"));
+  for (const [kind, k] of Object.entries(EDGE_KINDS)) {
+    const dash = k.style === 'dashed' ? '6 4' : k.style === 'dotted' ? '1 4' : '';
+    const svg = `<svg width="34" height="10" aria-hidden="true"><line x1="0" y1="5" x2="26" y2="5" stroke="currentColor" stroke-width="${k.width}" stroke-dasharray="${dash}" stroke-linecap="round"/><path d="M26 1 L33 5 L26 9 Z" fill="currentColor"/></svg>`;
+    const box = el('input', hiddenKinds.has(kind) ? { type: 'checkbox' } : { type: 'checkbox', checked: '' });
+    box.addEventListener('change', () => { box.checked ? hiddenKinds.delete(kind) : hiddenKinds.add(kind); applyEdgeFilter(); });
+    const label = el('label', {}, box);
+    label.insertAdjacentHTML('beforeend', svg);
+    label.append(k.label);
+    legend.append(label);
+  }
+}
+
+function buildList(query) {
+  const q = query.trim().toLocaleLowerCase('tr');
+  const list = document.getElementById('list');
+  list.replaceChildren();
+  const matches = t => !q || [t.name, t.summary, ...t.members.flatMap(m => [m.name, m.summary])]
+    .some(s => (s || '').toLocaleLowerCase('tr').includes(q));
+  for (const g of GROUPS) {
+    const types = data.types.filter(t => groupOf(t.group) === g && matches(t)).sort((a, b) => a.name.localeCompare(b.name));
+    if (!types.length) continue;
+    const box = el('div', { class: 'group' },
+      el('div', { class: 'groupHead' }, el('span', { class: 'dot', style: `background:var(${g.color})` }), g.label));
+    for (const t of types) {
+      box.append(el('a', { class: 'typeLink' + (t.id === selected ? ' active' : ''), href: '#' + encodeURIComponent(t.id),
+        onclick: e => { e.preventDefault(); select(t.id); } },
+        t.name, el('small', {}, t.summary || 'açıklama yok')));
+    }
+    list.append(box);
+  }
+  if (!list.children.length) list.append(el('p', { class: 'empty' }, 'Eşleşen bir şey yok.'));
+}
+
+function buildGraph() {
+  const elements = [];
+  const folders = new Set();
+  for (const t of data.types) {
+    const parts = t.group.split('/');
+    for (let i = 1; i <= parts.length; i++) folders.add(parts.slice(0, i).join('/'));
+  }
+  for (const f of folders) {
+    const parent = f.includes('/') ? f.slice(0, f.lastIndexOf('/')) : undefined;
+    const g = groupOf(f);
+    elements.push({ data: { id: 'dir:' + f, label: GROUPS.find(x => x.prefix === f)?.label || f.split('/').pop(), parent: parent && 'dir:' + parent, color: css(g.color) }, classes: 'folder' });
+  }
+  for (const t of data.types) {
+    elements.push({ data: { id: t.id, label: t.name, parent: 'dir:' + t.group, color: css(groupOf(t.group).color) },
+      classes: 'type' + (t.isAbstract ? ' abstract' : '') });
+  }
+  // One arrow per pair: the strongest relation wins, the rest is listed in the side panel.
+  const pairs = new Map();
+  for (const e of data.edges) {
+    if (e.from === e.to) continue;
+    const key = e.from + '→' + e.to;
+    const prev = pairs.get(key);
+    if (!prev || EDGE_KINDS[e.kind].rank > EDGE_KINDS[prev.kind].rank) pairs.set(key, e);
+  }
+  for (const [key, e] of pairs) {
+    elements.push({ data: { id: 'e:' + key, source: e.from, target: e.to, kind: e.kind }, classes: e.kind });
+  }
+
+  const fg = css('--text'), muted = css('--muted'), line = css('--line'), soft = css('--soft');
+  cy = cytoscape({
+    container: document.getElementById('graph'),
+    elements,
+    wheelSensitivity: 0.25,
+    style: [
+      { selector: 'node.type', style: {
+        label: 'data(label)', 'font-size': 12, color: fg, 'text-valign': 'center', 'text-halign': 'center',
+        shape: 'round-rectangle', width: 'label', height: 26, padding: 8,
+        'background-color': 'data(color)', 'background-opacity': 0.22, 'border-color': 'data(color)', 'border-width': 1.5 } },
+      { selector: 'node.abstract', style: { 'border-style': 'dashed' } },
+      { selector: 'node.folder', style: {
+        label: 'data(label)', 'font-size': 11, color: muted, 'text-valign': 'top', 'text-halign': 'center', 'text-margin-y': -4,
+        shape: 'round-rectangle', 'background-color': soft, 'background-opacity': 0.5, 'border-color': line, 'border-width': 1, padding: 14 } },
+      { selector: 'edge', style: { 'curve-style': 'taxi', 'taxi-direction': 'downward', 'taxi-turn': 24, width: 1.2, 'line-color': muted, 'target-arrow-color': muted,
+        'target-arrow-shape': 'triangle', 'arrow-scale': 0.8, opacity: 0.55 } },
+      ...Object.entries(EDGE_KINDS).map(([kind, k]) => ({ selector: 'edge.' + kind,
+        style: { 'line-style': k.style, width: k.width, 'target-arrow-shape': k.arrow } })),
+      { selector: 'edge.inherits', style: { 'target-arrow-fill': 'hollow' } },
+      { selector: '.faded', style: { opacity: 0.12 } },
+      { selector: 'node.focus', style: { 'border-width': 3, 'background-opacity': 0.45 } },
+      { selector: 'edge.out', style: { 'line-color': css('--accent'), 'target-arrow-color': css('--accent'), opacity: 1 } },
+      { selector: 'edge.in', style: { 'line-color': css('--g-telemetry'), 'target-arrow-color': css('--g-telemetry'), opacity: 1 } },
+      { selector: '.hiddenKind', style: { display: 'none' } },
+    ],
+    layout: layoutOptions(),
+  });
+  applyEdgeFilter();
+  enableMiddleMousePan(document.getElementById('graph'));
+  cy.on('tap', 'node.type', e => select(e.target.id()));
+  cy.on('tap', e => { if (e.target === cy) clearSelection(); });
+}
+
+// Middle-button drag pans the map (also over a node), like most editors; captured before cytoscape sees it.
+function enableMiddleMousePan(container) {
+  let last = null;
+  container.addEventListener('mousedown', e => {
+    if (e.button !== 1) return;
+    e.preventDefault();
+    e.stopPropagation();
+    last = { x: e.clientX, y: e.clientY };
+    container.style.cursor = 'grabbing';
+  }, true);
+  window.addEventListener('mousemove', e => {
+    if (!last) return;
+    cy.panBy({ x: e.clientX - last.x, y: e.clientY - last.y });
+    last = { x: e.clientX, y: e.clientY };
+  });
+  window.addEventListener('mouseup', e => {
+    if (e.button !== 1 || !last) return;
+    last = null;
+    container.style.cursor = '';
+  });
+  container.addEventListener('auxclick', e => { if (e.button === 1) e.preventDefault(); });
+}
+
+// Layered layout: callers sit above what they call, so arrows flow downwards.
+function layoutOptions() {
+  if (typeof cytoscapeElk === 'undefined') return { name: 'breadthfirst', directed: true, spacingFactor: 1.2 };
+  cytoscape.use(cytoscapeElk);
+  return { name: 'elk', nodeDimensionsIncludeLabels: true, elk: {
+    algorithm: 'layered', 'elk.direction': 'DOWN', 'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
+    'elk.layered.spacing.nodeNodeBetweenLayers': 55, 'elk.spacing.nodeNode': 28, 'elk.padding': '[top=28,left=14,bottom=14,right=14]',
+    'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP' } };
+}
+
+function applyEdgeFilter() {
+  cy.edges().forEach(e => e.toggleClass('hiddenKind', hiddenKinds.has(e.data('kind'))
+    && e.data('source') !== selected && e.data('target') !== selected));
+}
+
+function clearSelection() {
+  selected = null;
+  cy.elements().removeClass('faded focus in out');
+  applyEdgeFilter();
+  history.replaceState(null, '', location.pathname);
+  buildList(document.getElementById('search').value);
+}
+
+function select(id) {
+  const t = byId.get(id);
+  if (!t) return;
+  selected = id;
+  history.replaceState(null, '', '#' + encodeURIComponent(id));
+  const node = cy.getElementById(id);
+  cy.elements().removeClass('faded focus in out');
+  const near = node.closedNeighborhood();
+  cy.nodes('.type').not(near).addClass('faded');
+  cy.edges().not(near).addClass('faded');
+  node.addClass('focus');
+  node.outgoers('edge').addClass('out');
+  node.incomers('edge').addClass('in');
+  applyEdgeFilter();
+  cy.animate({ fit: { eles: near, padding: 60 }, duration: 250 });
+  buildList(document.getElementById('search').value);
+  renderDetail(t);
+}
+
+function typeChip(id, text) {
+  const t = byId.get(id);
+  return el('button', { class: 'chip', type: 'button', onclick: () => select(id) }, text || (t ? t.name : id));
+}
+
+function sourceLink(t, line) {
+  if (!data.repo) return el('span', {}, `${data.sourceRoot}/${t.file}:${line}`);
+  const ref = data.commit || 'main';
+  return el('a', { href: `https://github.com/${data.repo}/blob/${ref}/${data.sourceRoot}/${t.file}#L${line}`, target: '_blank', rel: 'noopener' }, `${t.file}:${line}`);
+}
+
+function relationList(title, edges, pick) {
+  if (!edges.length) return null;
+  const byKind = Object.keys(EDGE_KINDS).map(kind => [kind, edges.filter(e => e.kind === kind)]).filter(([, es]) => es.length);
+  return el('div', {}, el('h2', {}, title), ...byKind.map(([kind, es]) =>
+    el('div', { class: 'rel' }, EDGE_KINDS[kind].label + ':', el('div', { class: 'chips' }, es.map(e => typeChip(pick(e)))))));
+}
+
+function renderDetail(t) {
+  const box = document.getElementById('detail');
+  const g = groupOf(t.group);
+  const badges = [el('span', { class: 'badge' }, KIND_TR[t.kind] || t.kind)];
+  if (t.isAbstract) badges.push(el('span', { class: 'badge abstract' }, 'soyut: tek başına kullanılmaz'));
+  if (t.isStatic) badges.push(el('span', { class: 'badge' }, 'static'));
+  if (t.unityBase) badges.push(el('span', { class: 'badge unity', title: 'Unity tarafından tanınan bir türden geliyor' }, 'Unity: ' + t.unityBase));
+
+  const outEdges = data.edges.filter(e => e.from === t.id && e.to !== t.id);
+  const inEdges = data.edges.filter(e => e.to === t.id && e.from !== t.id);
+
+  const sections = MEMBER_SECTIONS.map(([kind, title]) => {
+    const ms = t.members.filter(m => m.kind === kind);
+    if (!ms.length) return null;
+    return el('div', {}, el('h2', {}, `${title} (${ms.length})`), ms.map(m => renderMember(t, m)));
+  });
+
+  box.replaceChildren(
+    el('div', { class: 'groupHead' }, el('span', { class: 'dot', style: `background:var(${g.color})` }), g.label),
+    el('h3', {}, t.name),
+    el('div', {}, badges),
+    t.summary ? el('p', { class: 'summary' }, t.summary) : el('p', { class: 'summary nosummary' }, 'Bu class için açıklama notu yazılmamış.'),
+    el('div', { class: 'rel' }, 'Dosya: ', sourceLink(t, t.line)),
+    relationList('Bu class neyi kullanıyor', outEdges, e => e.to),
+    relationList('Bu class\'ı kim kullanıyor', inEdges, e => e.from),
+    ...sections,
+  );
+  box.scrollTop = 0;
+}
+
+function renderMember(t, m) {
+  const tags = [];
+  if (m.unityCallback) tags.push(el('span', { class: 'badge unity', title: 'Bu metodu kod çağırmaz, Unity kendisi çağırır' }, 'Unity çağırır'));
+  if (m.isAbstract) tags.push(el('span', { class: 'badge abstract' }, 'alt sınıflar yazar'));
+  if (m.isOverride) tags.push(el('span', { class: 'badge abstract' }, 'üst sınıftakini yeniden yazar'));
+  if (m.isStatic) tags.push(el('span', { class: 'badge' }, 'static'));
+  tags.push(el('span', { class: 'badge' }, ACCESS_TR[m.access] || m.access));
+
+  const calls = m.refs.filter(r => r.includes('.') && byId.has(r.slice(0, r.lastIndexOf('.'))) && r.slice(0, r.lastIndexOf('.')) !== t.id || byId.has(r) && r !== t.id);
+  const own = m.refs.filter(r => r.startsWith(t.id + '.') && r !== t.id + '.' + m.name);
+  const by = (callers.get(t.id + '.' + m.name) || []).filter(c => !(c.type.id === t.id && c.member.name === m.name));
+
+  const refChip = r => {
+    const typeId = byId.has(r) ? r : r.slice(0, r.lastIndexOf('.'));
+    const name = byId.has(r) ? byId.get(r).name : byId.get(typeId).name + '.' + r.slice(r.lastIndexOf('.') + 1);
+    return typeChip(typeId, name);
+  };
+
+  return el('div', { class: 'member' },
+    el('code', {}, m.signature), ' ', ...tags,
+    m.summary ? el('p', { class: 'summary' }, m.summary) : el('p', { class: 'summary nosummary' }, 'açıklama yok'),
+    calls.length ? el('div', { class: 'rel' }, 'Başka class\'lardan kullandıkları:', el('div', { class: 'chips' }, calls.map(refChip))) : null,
+    own.length ? el('div', { class: 'rel' }, 'Kendi içinden kullandıkları: ' + own.map(r => r.slice(r.lastIndexOf('.') + 1)).join(', ')) : null,
+    by.length ? el('div', { class: 'rel' }, 'Bunu kullananlar:', el('div', { class: 'chips' },
+      by.map(c => typeChip(c.type.id, c.type.id === t.id ? c.member.name : c.type.name + '.' + c.member.name)))) : null,
+  );
+}
+</script>
+</body>
+</html>
