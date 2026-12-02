@@ -3,84 +3,99 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
 <title>Breakpoint kod haritası</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
 <style>
 :root {
-  --bg: #fff7f0; --panel: #ffffff; --line: #ffe0cc; --text: #2b1d3a; --muted: #7a6a8a; --soft: #fff0e6;
-  --accent: #ff3d8b; --link: #7c3aed;
-  --g-ai: #ec4899; --g-actions: #f97316; --g-game: #0ea5a4; --g-telemetry: #8b5cf6; --g-watch: #3b82f6; --g-editor: #d97706;
-  --sunset: linear-gradient(90deg, #ff3d8b, #ff8a00 50%, #8b5cf6);
+  --text: #f6f0fb; --muted: #c9b8db; --line: rgba(255, 255, 255, .13); --panel: rgba(24, 8, 40, .58);
+  --accent: #ff4fa3; --link: #ffb3dd; --ink: #24102f;
+  --g-ai: #ff4fa3; --g-actions: #ff9a3d; --g-game: #1fbfb8; --g-telemetry: #a78bfa; --g-watch: #5aa2f8; --g-editor: #e8a21c;
+  --cond: "Barlow Condensed", Barlow, system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
-body { margin: 0; font: 15px/1.55 Nunito, system-ui, sans-serif; color: var(--text);
-  background: linear-gradient(160deg, #fff1e6 0%, #ffe4f1 45%, #efe7ff 100%) fixed; }
-header { display: flex; align-items: center; gap: 16px; padding: 10px 20px; flex-wrap: wrap;
-  background: var(--sunset); color: #fff; box-shadow: 0 4px 18px rgba(255, 61, 139, .25); }
-header h1 { margin: 0; font: 800 22px/1.2 Fredoka, Nunito, sans-serif; letter-spacing: .3px; text-shadow: 0 2px 0 rgba(0,0,0,.12); }
-header .meta { color: #fff; opacity: .95; font-size: 13px; font-weight: 700; background: rgba(255,255,255,.18); padding: 3px 10px; border-radius: 999px; }
-header .meta a { color: #fff; text-decoration: underline; }
+body { margin: 0; font: 15px/1.5 Barlow, system-ui, sans-serif; color: var(--text); min-height: 100vh;
+  background:
+    radial-gradient(1100px 650px at 90% -10%, rgba(255, 79, 163, .38), transparent 60%),
+    radial-gradient(900px 600px at -5% 110%, rgba(167, 139, 250, .28), transparent 60%),
+    linear-gradient(135deg, #12061d, #2b0a3d 50%, #4b1052) fixed; }
 a { color: var(--link); text-decoration: none; }
 a:hover { text-decoration: underline; }
-main { display: grid; grid-template-columns: 280px 1fr 430px; gap: 12px; padding: 12px; height: calc(100vh - 56px); }
-aside, #detail { overflow-y: auto; padding: 14px 16px; background: var(--panel); border-radius: 18px;
-  box-shadow: 0 6px 24px rgba(139, 92, 246, .12); }
-#graphWrap { position: relative; min-width: 0; border-radius: 18px; overflow: hidden; background: rgba(255,255,255,.65);
-  box-shadow: 0 6px 24px rgba(255, 61, 139, .12); }
-#graph { position: absolute; inset: 0; }
-#legend { position: absolute; left: 12px; bottom: 12px; background: var(--panel); border-radius: 14px; padding: 8px 12px;
-  font-size: 12px; color: var(--muted); max-width: 340px; box-shadow: 0 6px 20px rgba(43, 29, 58, .12); }
-#legend summary { font: 700 14px Fredoka, Nunito, sans-serif; color: var(--text); cursor: pointer; }
-#legend label { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 6px 0 0; font-size: 13px; }
-#legend .help { margin: 0 0 2px 26px; line-height: 1.35; }
-#legend svg { flex: none; }
-#fitBtn { position: absolute; right: 12px; top: 12px; }
-button, input[type=search] { font: inherit; color: var(--text); background: var(--panel); border: 2px solid var(--line); border-radius: 999px; padding: 6px 14px; }
-button { cursor: pointer; font-weight: 700; }
-button:hover { border-color: var(--accent); }
-#fitBtn { background: var(--sunset); color: #fff; border: 0; box-shadow: 0 4px 12px rgba(255, 61, 139, .3); }
-input[type=search] { width: 100%; margin-bottom: 12px; }
-input[type=search]:focus { outline: none; border-color: var(--accent); }
-h2 { font: 700 15px Fredoka, Nunito, sans-serif; color: var(--text); margin: 18px 0 6px; }
-.group { margin-bottom: 10px; }
-.groupHead { display: flex; align-items: center; gap: 8px; font: 700 14px Fredoka, Nunito, sans-serif; margin: 12px 0 4px; }
-.dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
-.typeLink { display: block; padding: 5px 10px; border-radius: 12px; cursor: pointer; font-weight: 700; color: var(--text); border-left: 4px solid var(--c, transparent); margin-bottom: 2px; }
-.typeLink:hover, .typeLink.active { background: color-mix(in srgb, var(--c) 14%, white); text-decoration: none; }
+header { display: flex; align-items: center; gap: 12px; padding: 10px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+header h1 { margin: 0 8px 0 0; font: 700 24px var(--cond); text-transform: uppercase; letter-spacing: .08em; display: flex; align-items: center; gap: 10px; }
+.tab { font: 600 12px var(--cond); text-transform: uppercase; letter-spacing: .08em; padding: 2px 8px; border: 1px solid rgba(255, 255, 255, .35);
+  border-radius: 3px; background: rgba(255, 255, 255, .08); color: var(--text); }
+.tab a { color: inherit; }
+main { display: grid; grid-template-columns: 290px 1fr 440px; gap: 12px; padding: 12px; height: calc(100vh - 58px); }
+aside, #detail { overflow-y: auto; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; backdrop-filter: blur(8px); }
+#graphWrap { position: relative; min-width: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: rgba(10, 3, 20, .35); }
+#graph, #focus { position: absolute; inset: 0; }
+#focus { display: none; background: rgba(18, 6, 30, .94); }
+#graphWrap.focusing #focus { display: block; }
+#graphWrap.focusing #legend, #graphWrap:not(.focusing) #mapBtn { display: none; }
+.mapBtns { position: absolute; right: 12px; top: 12px; display: flex; gap: 8px; z-index: 5; }
+button, input[type=search] { font: inherit; color: var(--text); background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .28); border-radius: 4px; padding: 6px 12px; }
+button { cursor: pointer; font: 600 14px var(--cond); text-transform: uppercase; letter-spacing: .06em; display: inline-flex; align-items: center; gap: 6px; }
+button:hover { background: #fff; color: var(--ink); }
+input[type=search] { width: 100%; margin-bottom: 8px; }
+input[type=search]::placeholder { color: var(--muted); }
+input[type=search]:focus { outline: none; border-color: #fff; }
+h2 { font: 700 15px var(--cond); text-transform: uppercase; letter-spacing: .08em; color: #fff; margin: 18px 0 6px; padding-bottom: 5px;
+  border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; }
+/* Icon tiles: filled glyph on a pastel rounded square with a dark rim. */
+.tile { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; border: 2px solid #1d0d2b;
+  background: color-mix(in srgb, var(--c, #c9b8db) 50%, #f1ecf5); color: #1d0d2b; font-size: 15px; flex: none; }
+.tile.sm { width: 20px; height: 20px; font-size: 12px; border-radius: 5px; }
+.tile.lg { width: 34px; height: 34px; font-size: 21px; border-radius: 8px; }
+.groupHead { display: flex; align-items: center; gap: 8px; font: 700 15px var(--cond); text-transform: uppercase; letter-spacing: .08em; margin: 14px 0 4px; color: #fff; }
+.typeLink { display: block; padding: 6px 10px; color: var(--text); border-bottom: 1px solid var(--line); border-left: 3px solid var(--c); font-weight: 600; }
+.typeLink:hover { background: rgba(255, 255, 255, .08); text-decoration: none; }
+.typeLink.active { background: #fff; color: var(--ink); }
 .typeLink small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.empty { color: var(--muted); padding: 24px 4px; font-size: 16px; }
-.badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--soft); color: var(--muted); margin: 0 4px 2px 0; vertical-align: middle; }
-.badge.unity { background: #dbeafe; color: #1d4ed8; }
-.badge.abstract { background: #f3e8ff; color: #7e22ce; }
-#detail h3 { margin: 0 0 4px; font: 700 26px Fredoka, Nunito, sans-serif; background: var(--sunset); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.typeLink.active small { color: #6d4c82; }
+.empty { color: var(--muted); padding: 24px 6px; font-size: 16px; display: flex; gap: 10px; align-items: flex-start; }
+#legend { position: absolute; left: 12px; bottom: 12px; max-width: 350px; background: rgba(24, 8, 40, .9); border: 1px solid var(--line); border-radius: 8px;
+  padding: 8px 12px; font-size: 13px; color: var(--muted); }
+#legend summary { font: 700 15px var(--cond); text-transform: uppercase; letter-spacing: .08em; color: #fff; cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+#legend summary::-webkit-details-marker { display: none; }
+.lrow { display: flex; align-items: center; gap: 8px; padding: 8px 0 2px; border-top: 1px solid var(--line); margin-top: 6px; color: #fff; font-weight: 600; }
+.lrow .state { margin-left: auto; font: 600 12px var(--cond); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.help { line-height: 1.35; margin-bottom: 2px; }
+/* On/off switch like a settings menu. */
+input.sw { appearance: none; width: 34px; height: 18px; border-radius: 9px; background: rgba(255, 255, 255, .25); position: relative; cursor: pointer; flex: none; margin: 0; }
+input.sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: left .15s; }
+input.sw:checked { background: var(--accent); }
+input.sw:checked::after { left: 18px; }
+.badge { display: inline-flex; align-items: center; gap: 5px; font: 600 13px var(--cond); text-transform: uppercase; letter-spacing: .04em; padding: 2px 8px 2px 3px;
+  border-radius: 4px; background: rgba(255, 255, 255, .1); color: var(--text); margin: 0 4px 4px 0; vertical-align: middle; }
+.badge.plain { padding-left: 8px; color: var(--muted); }
+#detail h3 { margin: 2px 0 6px; font: 700 32px/1.1 var(--cond); letter-spacing: .02em; color: #fff; }
 .summary { margin: 8px 0; }
 .nosummary { color: var(--muted); font-style: italic; }
-.member { border-top: 2px dashed var(--line); padding: 10px 0; }
-.member code { font-size: 13px; word-break: break-word; background: #fff0f6; color: #be185d; padding: 1px 6px; border-radius: 6px; }
+.member { border-bottom: 1px solid var(--line); padding: 9px 0; }
+code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+.member code, .where code { font-size: 13px; word-break: break-word; background: rgba(255, 255, 255, .08); color: #ffd1ea; padding: 1px 6px; border-radius: 4px; }
 .member .summary { margin: 4px 0; font-size: 14px; }
 .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
-.chip { font-size: 12px; font-weight: 700; padding: 2px 10px; border: 2px solid var(--line); border-radius: 999px; cursor: pointer; background: var(--panel); color: var(--text); }
-.chip:hover { transform: translateY(-1px); }
-.chip.tinted { background: var(--c); border-color: var(--c); color: #fff; }
-.verb { color: var(--accent); font-weight: 800; }
-.sentence { font-size: 16px; color: var(--text); line-height: 2.1; }
-.sentence .chip { font-size: 14px; }
-.pairBox { border-top: 2px dashed var(--line); padding: 10px 0; }
+.chip { font: 600 13px Barlow, sans-serif; padding: 2px 9px; border: 0; border-radius: 4px; cursor: pointer; background: var(--c); color: #fff; text-transform: none; letter-spacing: 0; }
+.chip:hover { background: #fff; color: var(--ink); }
+.verb { color: var(--accent); font-weight: 700; }
+.sentence { font-size: 17px; line-height: 2.1; }
+.sentence .chip { font-size: 15px; }
+.pairBox { border-bottom: 1px solid var(--line); padding: 10px 0; }
 .where { font-size: 13px; color: var(--muted); margin-top: 4px; }
-.where code { color: #be185d; background: #fff0f6; padding: 0 5px; border-radius: 6px; }
-.rel { font-size: 13px; color: var(--muted); margin-top: 6px; }
-code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+.rel { font-size: 14px; color: var(--muted); margin-top: 6px; }
 @media (max-width: 1100px) {
   main { grid-template-columns: 1fr; height: auto; }
-  #graphWrap { height: 70vh; }
+  #graphWrap { height: 75vh; }
 }
 </style>
 </head>
 <body>
 <header>
-  <h1>🗺️ Breakpoint kod haritası</h1>
-  <span class="meta" id="meta">Yükleniyor…</span>
+  <h1><span class="tile lg" style="--c:var(--accent)"><i class="ph-fill ph-map-trifold"></i></span>Breakpoint kod haritası</h1>
+  <span class="tab" id="meta">Yükleniyor…</span>
 </header>
 <main>
   <aside>
@@ -89,11 +104,15 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
   </aside>
   <div id="graphWrap">
     <div id="graph" role="img" aria-label="Class'lar arasındaki ilişki haritası"></div>
-    <button id="fitBtn" type="button">🔭 Tümünü göster</button>
-    <details id="legend" open><summary>🧭 Oklar ne anlama geliyor</summary><div id="legendBody"></div></details>
+    <div id="focus" role="img" aria-label="Seçili class'ın ilişkileri"></div>
+    <div class="mapBtns">
+      <button id="mapBtn" type="button"><i class="ph-fill ph-map-pin"></i>Haritada göster</button>
+      <button id="fitBtn" type="button"><i class="ph-fill ph-arrows-out"></i>Tüm harita</button>
+    </div>
+    <details id="legend" open><summary><span class="tile sm" style="--c:#c9b8db"><i class="ph-fill ph-compass"></i></span>Oklar ne anlama geliyor</summary><div id="legendBody"></div></details>
   </div>
   <section id="detail" aria-live="polite">
-    <p class="empty">👈 Bir class'a ya da bir oka tıkla: ne işe yaradığı, metotları, kimi çağırdığı ve kimin onu çağırdığı burada görünür.</p>
+    <p class="empty"><span class="tile" style="--c:var(--accent)"><i class="ph-fill ph-hand-pointing"></i></span>Bir class'a ya da bir oka tıkla: ne işe yaradığı, metotları, kimi çağırdığı ve kimin onu çağırdığı burada görünür.</p>
   </section>
 </main>
 
@@ -101,35 +120,42 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
 <script src="https://cdn.jsdelivr.net/npm/elkjs@0.9.3/lib/elk.bundled.js"></script>
 <script>
 const GROUPS = [
-  { prefix: 'Game/AI/Actions', label: '🎯 Bot davranışları', color: '--g-actions' },
-  { prefix: 'Game/AI/Editor', label: '🧪 AI test aracı', color: '--g-editor' },
-  { prefix: 'Game/AI', label: '🧠 Bot yapay zekâsı', color: '--g-ai' },
-  { prefix: 'Game', label: '🎮 Oyun', color: '--g-game' },
-  { prefix: 'Telemetry', label: '📡 Kafka bağlantısı', color: '--g-telemetry' },
-  { prefix: 'Watch', label: '🎥 İzleme kamerası', color: '--g-watch' },
+  { prefix: 'Game/AI/Actions', label: 'Bot davranışları', color: '--g-actions', icon: 'crosshair' },
+  { prefix: 'Game/AI/Editor', label: 'AI test aracı', color: '--g-editor', icon: 'flask' },
+  { prefix: 'Game/AI', label: 'Bot yapay zekâsı', color: '--g-ai', icon: 'brain' },
+  { prefix: 'Game', label: 'Oyun', color: '--g-game', icon: 'game-controller' },
+  { prefix: 'Telemetry', label: 'Kafka bağlantısı', color: '--g-telemetry', icon: 'broadcast' },
+  { prefix: 'Watch', label: 'İzleme kamerası', color: '--g-watch', icon: 'video-camera' },
 ];
 const EDGE_KINDS = {
-  inherits: { label: '🧬 türer', color: '#8b5cf6', help: "Alt sınıfıdır: üst sınıfın kalıbını alır, boş bıraktığı yerleri kendisi doldurur. Örn. AttackAction, BotAction'dan türer.", short: '🧬 türer', rank: 4, style: 'solid', arrow: 'triangle-backcurve', width: 2.5 },
-  creates:  { label: '🔨 kurar', color: '#f97316', help: "Oyun sırasında onu yaratır ya da bir nesneye takar. Örn. MatchManager botu oluştururken üstüne UtilityBrain ekler.", short: '🔨 kurar', rank: 3, style: 'dashed', arrow: 'triangle', width: 2 },
-  calls:    { label: '📞 çağırır', color: '#0ea5e9', help: "Onun bir metodunu çalıştırır. Örn. AttackAction, ateş etmek için BotAim.AimAndFire'ı çağırır.", short: '📞 çağırır', rank: 2, style: 'solid', arrow: 'triangle', width: 1.6 },
-  uses:     { label: '📦 kullanır', color: '#22c55e', help: "Onun verisini okur ya da değiştirir, ya da onu bir alanda tutar. Örn. aksiyonlar hedef bilgisini BotContext'ten okur.", short: '📦 kullanır', rank: 1, style: 'dotted', arrow: 'triangle', width: 1 },
+  inherits: { label: 'türer', icon: 'tree-structure', color: '#c58cff', rank: 4, style: 'solid', arrow: 'triangle-backcurve', width: 3,
+    help: "Alt sınıfıdır: üst sınıfın kalıbını alır, boş bıraktığı yerleri kendisi doldurur. Örn. AttackAction, BotAction'dan türer." },
+  creates:  { label: 'kurar', icon: 'hammer', color: '#ff9a3d', rank: 3, style: 'dashed', arrow: 'triangle', width: 2.5,
+    help: "Oyun sırasında onu yaratır ya da bir nesneye takar. Örn. MatchManager botu oluştururken üstüne UtilityBrain ekler." },
+  calls:    { label: 'çağırır', icon: 'phone-call', color: '#3cc4ff', rank: 2, style: 'solid', arrow: 'triangle', width: 2,
+    help: "Onun bir metodunu çalıştırır. Örn. AttackAction, ateş etmek için BotAim.AimAndFire'ı çağırır." },
+  uses:     { label: 'kullanır', icon: 'package', color: '#4ade80', rank: 1, style: 'dotted', arrow: 'triangle', width: 1.6,
+    help: "Onun verisini okur ya da değiştirir, ya da onu bir alanda tutar. Örn. aksiyonlar hedef bilgisini BotContext'ten okur." },
 };
 // Sentence parts per relation, worded so no Turkish case suffix is glued to an English class name.
 const SENTENCE = {
-  inherits: { out: 'şundan türer:', in: 'Şunlar bundan türer:', back: (a, b) => [a, ' alt sınıftır (çocuk), ', b, ' onun üst sınıfıdır (ebeveyn).'] },
-  creates:  { out: 'şunu kurar:', in: 'Şunlar bunu kurar:', back: (a, b) => ['Yani ', b, ' oyun sırasında ', a, ' tarafından kurulur.'] },
-  calls:    { out: 'şunu çağırır:', in: 'Şunlar bunu çağırır:', back: (a, b) => ['Yani ', b, ' içindeki metodu ', a, ' çalıştırır.'] },
-  uses:     { out: 'şunu kullanır:', in: 'Şunlar bunu kullanır:', back: (a, b) => ['Yani ', b, ' içindeki veriyi ', a, ' okur ya da değiştirir.'] },
+  inherits: { out: 'şundan türer', in: 'Şunlar bundan türer', back: (a, b) => [a, ' alt sınıftır (çocuk), ', b, ' onun üst sınıfıdır (ebeveyn).'] },
+  creates:  { out: 'şunu kurar', in: 'Şunlar bunu kurar', back: (a, b) => ['Yani ', b, ' oyun sırasında ', a, ' tarafından kurulur.'] },
+  calls:    { out: 'şunu çağırır', in: 'Şunlar bunu çağırır', back: (a, b) => ['Yani ', b, ' içindeki metodu ', a, ' çalıştırır.'] },
+  uses:     { out: 'şunu kullanır', in: 'Şunlar bunu kullanır', back: (a, b) => ['Yani ', b, ' içindeki veriyi ', a, ' okur ya da değiştirir.'] },
 };
+const KIND_ORDER = ['inherits', 'creates', 'calls', 'uses'];
 const KIND_TR = { class: 'class', struct: 'struct', enum: 'enum', interface: 'interface', record: 'record' };
 const MEMBER_SECTIONS = [
-  ['constructor', '🏗️ Kurucular'], ['method', '⚙️ Metotlar'], ['property', '🏷️ Özellikler'],
-  ['field', '📌 Alanlar'], ['constant', '🔒 Sabitler'], ['enumMember', '🔢 Değerler'], ['event', '📣 Olaylar'],
+  ['constructor', 'Kurucular', 'wrench'], ['method', 'Metotlar', 'gear-six'], ['property', 'Özellikler', 'tag'],
+  ['field', 'Alanlar', 'push-pin'], ['constant', 'Sabitler', 'lock'], ['enumMember', 'Değerler', 'list-numbers'], ['event', 'Olaylar', 'megaphone'],
 ];
 const ACCESS_TR = { public: 'herkese açık', private: 'sadece kendi içi', protected: 'alt sınıflar', internal: 'proje içi', protectedorinternal: 'proje içi', protectedandinternal: 'alt sınıflar' };
+const ROW_H = 24, CARD_HEAD = 32, NODE_H = 32;
+const MAP_FONT = 'Barlow, system-ui, sans-serif', HEAD_FONT = '"Barlow Condensed", Barlow, sans-serif';
 
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const groupOf = g => GROUPS.find(x => g === x.prefix || g.startsWith(x.prefix + '/')) || { label: g || 'Kök', color: '--g-watch', prefix: g };
+const groupOf = g => GROUPS.find(x => g === x.prefix || g.startsWith(x.prefix + '/')) || { label: g || 'Kök', color: '--g-watch', prefix: g, icon: 'folder' };
 const el = (tag, props = {}, ...kids) => {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -138,8 +164,14 @@ const el = (tag, props = {}, ...kids) => {
   for (const k of kids.flat()) if (k != null) e.append(k);
   return e;
 };
+// Small icon tile; `color` is a CSS colour or a var name like '--g-ai'.
+const tile = (icon, color, size = '') => el('span', { class: 'tile ' + size, style: `--c:${color.startsWith('--') ? `var(${color})` : color}` },
+  el('i', { class: 'ph-fill ph-' + icon }));
+const upper = s => s.toLocaleUpperCase('tr');
+const measureCtx = document.createElement('canvas').getContext('2d');
+const textW = (s, font = `600 13px ${MAP_FONT}`) => { measureCtx.font = font; return Math.ceil(measureCtx.measureText(s).width); };
 
-let data, cy, byId = new Map(), callers = new Map(), selected = null, selectedEdge = null;
+let data, cy, fy, byId = new Map(), callers = new Map(), selected = null, selectedEdge = null;
 // Kinds drawn only for the selected class; drawing every call at once turns the map into spaghetti.
 const hiddenKinds = new Set(['calls', 'uses']);
 
@@ -158,19 +190,20 @@ async function init(d) {
 
   const meta = document.getElementById('meta');
   const when = new Date(d.generatedAt).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' });
-  meta.textContent = `${d.types.length} class · son güncelleme ${when}`;
-  if (d.repo && d.commit) {
-    meta.append(' · ', el('a', { href: `https://github.com/${d.repo}/commit/${d.commit}` }, d.commit.slice(0, 7)));
-  }
+  meta.textContent = `${d.types.length} class · ${when}`;
+  if (d.repo && d.commit) meta.after(el('span', { class: 'tab' }, el('a', { href: `https://github.com/${d.repo}/commit/${d.commit}` }, 'commit ' + d.commit.slice(0, 7))));
 
   buildLegend();
   // The legend covers part of a short map, so it starts folded there.
   document.getElementById('legend').open = document.getElementById('graphWrap').clientHeight > 700;
   buildList('');
-  await document.fonts.load(`800 12px ${MAP_FONT}`).catch(() => {});
+  await Promise.all([document.fonts.load(`600 13px ${MAP_FONT}`), document.fonts.load(`700 14px ${HEAD_FONT}`)]).catch(() => {});
   await buildGraph();
+  enableMiddleMousePan(document.getElementById('graphWrap'), () => (focusing() ? fy : cy));
   document.getElementById('search').addEventListener('input', e => buildList(e.target.value));
   document.getElementById('fitBtn').addEventListener('click', () => { clearSelection(); cy.animate({ fit: { eles: cy.elements(), padding: 30 }, duration: 250 }); });
+  document.getElementById('mapBtn').addEventListener('click', showOnMap);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && focusing()) showOnMap(); });
 
   const fromHash = decodeURIComponent(location.hash.slice(1));
   if (byId.has(fromHash)) select(fromHash);
@@ -178,15 +211,20 @@ async function init(d) {
 
 function buildLegend() {
   const legend = document.getElementById('legendBody');
-  legend.append(el('div', { style: 'margin:4px 0' }, "İşaretli olanlar hep görünür; seçili class'ın okları her zaman görünür."));
+  legend.append(el('div', { class: 'help', style: 'margin:6px 0 2px' }, "Açık olanlar haritada hep görünür. Seçili class'ın okları her zaman görünür."));
   for (const [kind, k] of Object.entries(EDGE_KINDS)) {
+    const box = el('input', hiddenKinds.has(kind) ? { type: 'checkbox', class: 'sw' } : { type: 'checkbox', class: 'sw', checked: '' });
+    const state = el('span', { class: 'state' }, box.checked ? 'Açık' : 'Kapalı');
+    box.addEventListener('change', () => {
+      box.checked ? hiddenKinds.delete(kind) : hiddenKinds.add(kind);
+      state.textContent = box.checked ? 'Açık' : 'Kapalı';
+      applyEdgeFilter();
+    });
     const dash = k.style === 'dashed' ? '6 4' : k.style === 'dotted' ? '1 4' : '';
-    const svg = `<svg width="34" height="10" aria-hidden="true"><line x1="0" y1="5" x2="26" y2="5" stroke="currentColor" stroke-width="${k.width}" stroke-dasharray="${dash}" stroke-linecap="round"/><path d="M26 1 L33 5 L26 9 Z" fill="currentColor"/></svg>`;
-    const box = el('input', hiddenKinds.has(kind) ? { type: 'checkbox' } : { type: 'checkbox', checked: '' });
-    box.addEventListener('change', () => { box.checked ? hiddenKinds.delete(kind) : hiddenKinds.add(kind); applyEdgeFilter(); });
-    const label = el('label', { style: `color:${k.color}` }, box);
-    label.insertAdjacentHTML('beforeend', svg);
-    label.append(el('b', { style: 'font-weight:600;color:var(--text)' }, k.label));
+    const label = el('label', { class: 'lrow' }, tile(k.icon, k.color, 'sm'), el('span', { style: `color:${k.color}` }, upper(k.label)), state, box);
+    const line = el('span', { style: `color:${k.color}` });
+    line.innerHTML = `<svg width="34" height="10" aria-hidden="true"><line x1="0" y1="5" x2="26" y2="5" stroke="currentColor" stroke-width="${k.width}" stroke-dasharray="${dash}" stroke-linecap="round"/><path d="M26 1 L33 5 L26 9 Z" fill="currentColor"/></svg>`;
+    label.insertBefore(line, state);
     legend.append(label, el('div', { class: 'help' }, k.help));
   }
 }
@@ -200,8 +238,7 @@ function buildList(query) {
   for (const g of GROUPS) {
     const types = data.types.filter(t => groupOf(t.group) === g && matches(t)).sort((a, b) => a.name.localeCompare(b.name));
     if (!types.length) continue;
-    const box = el('div', { class: 'group' },
-      el('div', { class: 'groupHead' }, el('span', { class: 'dot', style: `background:var(${g.color})` }), g.label));
+    const box = el('div', {}, el('div', { class: 'groupHead' }, tile(g.icon, g.color), g.label));
     for (const t of types) {
       box.append(el('a', { class: 'typeLink' + (t.id === selected ? ' active' : ''), href: '#' + encodeURIComponent(t.id), style: `--c:var(${g.color})`,
         onclick: e => { e.preventDefault(); select(t.id); } },
@@ -229,15 +266,52 @@ function cardFolders() {
   return cards;
 }
 
-const ROW_H = 22, CARD_HEAD = 30, NODE_H = 32;
-const MAP_FONT = 'Nunito, system-ui, sans-serif';
+const folderLabel = path => upper(GROUPS.find(g => g.prefix === path)?.label || path.split('/').pop());
+const cardLabel = (folder, count) => `${folderLabel(folder)} (${count})`;
+const HEAD_W = s => textW(s, `700 14px ${HEAD_FONT}`) + 10;
+
+// Shared look of both maps: filled class boxes, dashed folder frames, coloured arrows with their relation name.
+function mapStyle() {
+  return [
+    { selector: 'node', style: { width: 'data(w)', height: 'data(h)', shape: 'round-rectangle', label: 'data(label)',
+      'font-family': MAP_FONT, 'font-weight': 600, 'font-size': 13, color: '#fff', 'text-valign': 'center', 'text-halign': 'center' } },
+    { selector: 'node.type', style: { 'background-color': 'data(color)', 'border-color': '#fff', 'border-width': 1.5, 'border-opacity': 0.7, 'z-index': 20 } },
+    { selector: 'node.row', style: { 'background-opacity': 0, 'border-width': 0 } },
+    { selector: 'node.row.focus', style: { 'background-color': '#fff', 'background-opacity': 1, color: '#24102f' } },
+    { selector: 'node.abstract', style: { 'border-style': 'dashed', 'border-width': 2, 'border-opacity': 1 } },
+    { selector: 'node.folder, node.card', style: { 'font-family': HEAD_FONT, 'font-weight': 700, 'font-size': 14, color: 'data(color)',
+      'text-valign': 'top', 'text-margin-y': 22, 'z-index-compare': 'manual', 'z-index': 'data(z)', events: 'no' } },
+    { selector: 'node.folder', style: { 'background-color': 'data(color)', 'background-opacity': 0.07,
+      'border-color': 'data(color)', 'border-width': 1.5, 'border-style': 'dashed', 'border-opacity': 0.55 } },
+    { selector: 'node.card', style: { 'background-color': '#1c0a2c', 'border-color': 'data(color)', 'border-width': 2.5 } },
+    { selector: 'node.head', style: { 'background-opacity': 0, 'border-width': 0, 'font-family': HEAD_FONT, 'font-weight': 700, 'font-size': 14,
+      color: 'data(color)', events: 'no' } },
+    { selector: 'node.center', style: { 'font-size': 18, 'font-weight': 700, 'border-width': 3, 'border-opacity': 1 } },
+    { selector: 'edge', style: { 'curve-style': 'straight', width: 2, 'line-color': 'data(color)', 'target-arrow-color': 'data(color)',
+      'target-arrow-shape': 'triangle', 'arrow-scale': 1, opacity: 0.9, 'z-index': 10,
+      // Relation name on the line; hidden once it would be too small to read when zoomed out.
+      label: 'data(label)', 'font-family': HEAD_FONT, 'font-weight': 700, 'font-size': 12, color: 'data(color)',
+      'text-background-color': '#1c0a2c', 'text-background-opacity': 1, 'text-background-padding': 3,
+      'text-background-shape': 'roundrectangle', 'text-border-color': 'data(color)', 'text-border-width': 1.2, 'text-border-opacity': 1,
+      'min-zoomed-font-size': 7, 'text-events': 'yes' } },
+    { selector: 'edge.routed', style: { 'source-endpoint': 'data(se)', 'target-endpoint': 'data(te)' } },
+    { selector: 'edge.bent', style: { 'curve-style': 'segments', 'edge-distances': 'endpoints',
+      'segment-distances': 'data(dists)', 'segment-weights': 'data(weights)' } },
+    { selector: 'edge.taxi', style: { 'curve-style': 'taxi', 'taxi-direction': 'horizontal', 'taxi-turn': '50%', label: '' } },
+    ...Object.entries(EDGE_KINDS).map(([kind, k]) => ({ selector: 'edge.' + kind,
+      style: { 'line-style': k.style, width: k.width, 'target-arrow-shape': k.arrow } })),
+    { selector: 'edge.inherits', style: { 'target-arrow-fill': 'hollow' } },
+    { selector: '.faded', style: { opacity: 0.12 } },
+    { selector: 'node.type.focus', style: { 'border-width': 3, 'border-opacity': 1 } },
+    { selector: 'edge.out, edge.in', style: { opacity: 1, 'z-index': 15 } },
+    { selector: 'edge.picked', style: { opacity: 1, width: 5, 'z-index': 30, 'font-size': 15 } },
+    { selector: '.hiddenKind', style: { display: 'none' } },
+  ];
+}
 
 async function buildGraph() {
   const cards = cardFolders();
   const drawnId = id => cards.has(byId.get(id).group) ? 'card:' + byId.get(id).group : id;
-  const measure = document.createElement('canvas').getContext('2d');
-  measure.font = `800 12px ${MAP_FONT}`;
-  const textW = s => Math.ceil(measure.measureText(s).width);
 
   // ELK graph: folders are containers, classes are boxes, list cards are single tall boxes.
   const root = { id: 'root', children: [], edges: [], layoutOptions: {
@@ -250,15 +324,14 @@ async function buildGraph() {
   const container = path => {
     if (containers.has(path)) return containers.get(path);
     const parent = container(path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
-    const node = { id: 'dir:' + path, children: [], layoutOptions: { 'elk.padding': '[top=30,left=16,bottom=16,right=16]' } };
+    const node = { id: 'dir:' + path, children: [], layoutOptions: { 'elk.padding': '[top=34,left=16,bottom=16,right=16]' } };
     parent.children.push(node);
     containers.set(path, node);
     return node;
   };
   for (const [folder, types] of cards) {
     const parent = container(folder.includes('/') ? folder.slice(0, folder.lastIndexOf('/')) : '');
-    const label = cardLabel(folder, types.length);
-    parent.children.push({ id: 'card:' + folder, width: Math.max(textW(label), ...types.map(t => textW(t.name))) + 36,
+    parent.children.push({ id: 'card:' + folder, width: Math.max(HEAD_W(cardLabel(folder, types.length)), ...types.map(t => textW(t.name))) + 36,
       height: CARD_HEAD + types.length * ROW_H + 8 });
   }
   for (const t of data.types) {
@@ -277,8 +350,8 @@ async function buildGraph() {
     drawn.set(key, d);
   }
   // Each edge lives in the deepest folder holding both ends; ELK then gives its route relative to that folder.
-  const parentPath = id => id.startsWith('card:') ? up(id.slice(5)) : byId.get(id).group;
   const up = p => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
+  const parentPath = id => id.startsWith('card:') ? up(id.slice(5)) : byId.get(id).group;
   const lca = (a, b) => { while (a && a !== b && !(b + '/').startsWith(a + '/')) a = up(a); return a; };
   for (const d of drawn.values()) {
     const shared = lca(parentPath(d.s), parentPath(d.t));
@@ -295,13 +368,12 @@ async function buildGraph() {
     for (const e of n.edges || []) routes.push({ e, ox, oy });
     for (const c0 of n.children || []) {
       const c = { ...c0, x: c0.x + ox, y: c0.y + oy };
-      const box = { x: c.x, y: c.y, w: c.width, h: c.height };
-      boxes.set(c.id, box);
+      boxes.set(c.id, { x: c.x, y: c.y, w: c.width, h: c.height });
       const center = { x: c.x + c.width / 2, y: c.y + c.height / 2 };
       if (c.id.startsWith('dir:')) {
         const path = c.id.slice(4);
-        elements.push({ group: 'nodes', data: { id: c.id, label: GROUPS.find(g => g.prefix === path)?.label || path.split('/').pop(),
-          w: c.width, h: c.height, z: depth, color: css(groupOf(path).color) }, position: center, classes: 'folder' });
+        elements.push({ group: 'nodes', data: { id: c.id, label: folderLabel(path), w: c.width, h: c.height, z: depth, color: css(groupOf(path).color) },
+          position: center, classes: 'folder' });
         visit(c0, depth + 1, c.x, c.y);
       } else if (c.id.startsWith('card:')) {
         const folder = c.id.slice(5), types = cards.get(folder), color = css(groupOf(folder).color);
@@ -323,64 +395,24 @@ async function buildGraph() {
     const shift = p => ({ x: p.x + ox, y: p.y + oy });
     const raw = e.sections?.[0];
     const sec = raw && { startPoint: shift(raw.startPoint), endPoint: shift(raw.endPoint), bendPoints: (raw.bendPoints || []).map(shift) };
-    const sb = boxes.get(d.s), tb = boxes.get(d.t);
-    const data_ = { id: e.id, source: d.s, target: d.t, kind: d.kind, pairs: d.pairs, label: EDGE_KINDS[d.kind].short, color: EDGE_KINDS[d.kind].color };
-    if (sec) Object.assign(data_, route(sec, sb, tb));
+    const data_ = { id: e.id, source: d.s, target: d.t, kind: d.kind, pairs: d.pairs, label: EDGE_KINDS[d.kind].label, color: EDGE_KINDS[d.kind].color };
+    if (sec) Object.assign(data_, route(sec, boxes.get(d.s), boxes.get(d.t)));
     elements.push({ group: 'edges', data: data_, classes: d.kind + (sec ? ' routed' : '') + (sec?.bendPoints.length ? ' bent' : '') });
   }
 
-  const fg = css('--text'), muted = css('--muted'), line = css('--line'), soft = css('--soft');
   cy = cytoscape({
     container: document.getElementById('graph'),
     elements,
     layout: { name: 'preset' },
     autoungrabify: true, // arrows are pre-routed, so boxes must stay where the layout put them
     wheelSensitivity: 0.25,
-    style: [
-      { selector: 'node', style: { width: 'data(w)', height: 'data(h)', shape: 'round-rectangle', label: 'data(label)',
-        'font-family': MAP_FONT, 'font-weight': 800, 'font-size': 12, color: fg, 'text-valign': 'center', 'text-halign': 'center' } },
-      { selector: 'node.type', style: { 'background-color': 'data(color)', 'background-opacity': 1, color: '#fff',
-        'border-color': '#fff', 'border-width': 2, 'z-index': 20, 'corner-radius': 12 } },
-      { selector: 'node.row', style: { 'background-opacity': 0, 'border-width': 0, color: fg } },
-      { selector: 'node.row:active, node.row.focus', style: { 'background-opacity': 1, color: '#fff' } },
-      { selector: 'node.abstract', style: { 'border-style': 'dashed', 'border-color': '#2b1d3a' } },
-      { selector: 'node.folder', style: { 'font-family': 'Fredoka, ' + MAP_FONT, 'font-weight': 700, 'font-size': 13, color: 'data(color)',
-        'text-valign': 'top', 'text-margin-y': 20, 'background-color': 'data(color)', 'background-opacity': 0.08,
-        'border-color': 'data(color)', 'border-width': 2, 'border-style': 'dashed', 'border-opacity': 0.5,
-        'z-index-compare': 'manual', 'z-index': 'data(z)', events: 'no' } },
-      { selector: 'node.card', style: { 'font-family': 'Fredoka, ' + MAP_FONT, 'font-weight': 700, 'font-size': 13, color: 'data(color)',
-        'text-valign': 'top', 'text-margin-y': 20, 'background-color': '#fff', 'background-opacity': 1,
-        'border-color': 'data(color)', 'border-width': 3, 'z-index-compare': 'manual', 'z-index': 'data(z)', events: 'no' } },
-      { selector: 'edge', style: { 'curve-style': 'straight', width: 2, 'line-color': 'data(color)', 'target-arrow-color': 'data(color)',
-        'target-arrow-shape': 'triangle', 'arrow-scale': 1, opacity: 0.85, 'z-index': 10,
-        // Relation name on the line; hidden once it would be too small to read when zoomed out.
-        label: 'data(label)', 'font-family': MAP_FONT, 'font-weight': 800, 'font-size': 11, color: 'data(color)',
-        'text-background-color': '#fff', 'text-background-opacity': 1, 'text-background-padding': 3,
-        'text-background-shape': 'roundrectangle', 'text-border-color': 'data(color)', 'text-border-width': 1.5, 'text-border-opacity': 1,
-        'min-zoomed-font-size': 7, 'text-events': 'yes' } },
-      { selector: 'edge.picked', style: { opacity: 1, width: 5, 'z-index': 30, 'font-size': 14 } },
-      { selector: 'edge.routed', style: { 'source-endpoint': 'data(se)', 'target-endpoint': 'data(te)' } },
-      { selector: 'edge.bent', style: { 'curve-style': 'segments', 'edge-distances': 'endpoints',
-        'segment-distances': 'data(dists)', 'segment-weights': 'data(weights)' } },
-      ...Object.entries(EDGE_KINDS).map(([kind, k]) => ({ selector: 'edge.' + kind,
-        style: { 'line-style': k.style, width: k.width + 0.5, 'target-arrow-shape': k.arrow } })),
-      { selector: 'edge.inherits', style: { 'target-arrow-fill': 'hollow' } },
-      { selector: '.faded', style: { opacity: 0.15 } },
-      { selector: 'node.type.focus', style: { 'border-width': 4, 'border-color': '#2b1d3a' } },
-      { selector: 'edge.out, edge.in', style: { opacity: 1, width: 4, 'z-index': 15 } },
-      { selector: '.hiddenKind', style: { display: 'none' } },
-    ],
+    style: mapStyle(),
   });
   cy.fit(undefined, 30);
   applyEdgeFilter();
-  enableMiddleMousePan(document.getElementById('graph'));
   cy.on('tap', 'node.type', e => select(e.target.id()));
   cy.on('tap', 'edge', e => selectEdge(e.target));
   cy.on('tap', e => { if (e.target === cy) clearSelection(); });
-}
-
-function cardLabel(folder, count) {
-  return (GROUPS.find(g => g.prefix === folder)?.label || folder.split('/').pop()) + ` (${count})`;
 }
 
 // Turns ELK's absolute route into cytoscape's form: endpoints relative to box centres,
@@ -398,8 +430,8 @@ function route(sec, sb, tb) {
   return { weights, dists, se: rel(s, sb), te: rel(t, tb) };
 }
 
-// Middle-button drag pans the map (also over a node), like most editors; captured before cytoscape sees it.
-function enableMiddleMousePan(container) {
+// Middle-button drag pans whichever map is showing (also over a node); captured before cytoscape sees it.
+function enableMiddleMousePan(container, current) {
   let last = null;
   container.addEventListener('mousedown', e => {
     if (e.button !== 1) return;
@@ -410,7 +442,7 @@ function enableMiddleMousePan(container) {
   }, true);
   window.addEventListener('mousemove', e => {
     if (!last) return;
-    cy.panBy({ x: e.clientX - last.x, y: e.clientY - last.y });
+    current().panBy({ x: e.clientX - last.x, y: e.clientY - last.y });
     last = { x: e.clientX, y: e.clientY };
   });
   window.addEventListener('mouseup', e => {
@@ -422,6 +454,8 @@ function enableMiddleMousePan(container) {
 }
 
 const touches = (edge, id) => edge.data('pairs').some(([a, b]) => a === id || b === id);
+const focusing = () => document.getElementById('graphWrap').classList.contains('focusing');
+const setFocusing = on => document.getElementById('graphWrap').classList.toggle('focusing', on);
 
 function applyEdgeFilter() {
   cy.edges().forEach(e => e.toggleClass('hiddenKind', hiddenKinds.has(e.data('kind'))
@@ -431,12 +465,14 @@ function applyEdgeFilter() {
 function clearSelection() {
   selected = null;
   selectedEdge = null;
+  setFocusing(false);
   cy.elements().removeClass('faded focus in out picked');
   applyEdgeFilter();
   history.replaceState(null, '', location.pathname);
   buildList(document.getElementById('search').value);
 }
 
+// Selecting a class opens its focus view; the big map is highlighted underneath for "Haritada göster".
 function select(id) {
   const t = byId.get(id);
   if (!t) return;
@@ -454,23 +490,94 @@ function select(id) {
   cy.edges().not(mine).addClass('faded');
   cy.getElementById(id).addClass('focus');
   applyEdgeFilter();
-  const focus = cy.nodes('.type').filter(n => related.has(n.id())).union(mine);
-  cy.animate({ fit: { eles: focus, padding: 60 }, duration: 250 });
   buildList(document.getElementById('search').value);
   renderDetail(t);
+  showFocus(id);
 }
 
-// Class name pill tinted with its folder colour, the same colour as its box on the map.
+function showOnMap() {
+  setFocusing(false);
+  if (!selected) return;
+  const related = cy.nodes('.type').not('.faded');
+  cy.animate({ fit: { eles: related.union(related.connectedEdges().not('.faded')), padding: 60 }, duration: 250 });
+}
+
+// Focus view: the selected class in the middle, who uses it on the left, what it uses on the right,
+// each side grouped by relation so a busy class still reads as two tidy columns.
+function showFocus(id) {
+  const t = byId.get(id);
+  const strongest = (from, to) => data.edges.filter(e => e.from === from && e.to === to).map(e => e.kind)
+    .sort((x, y) => EDGE_KINDS[y].rank - EDGE_KINDS[x].rank)[0];
+  const outs = [...new Set(data.edges.filter(e => e.from === id && e.to !== id).map(e => e.to))].map(n => ({ n, kind: strongest(id, n) }));
+  const ins = [...new Set(data.edges.filter(e => e.to === id && e.from !== id).map(e => e.from))].map(n => ({ n, kind: strongest(n, id) }));
+
+  const GAP = 12, HEAD_GAP = 22, LANE = 110;
+  const centerW = textW(t.name, `700 18px ${MAP_FONT}`) + 40;
+  const elements = [{ group: 'nodes', data: { id: 'c', label: t.name, w: centerW, h: 52,
+    color: css(groupOf(t.group).color), target: id }, position: { x: 0, y: 0 }, classes: 'type center' }];
+  const column = (side, items, sign) => {
+    const title = side === 'in' ? 'BUNU KULLANANLAR' : 'BUNUN KULLANDIKLARI';
+    const rows = [{ head: title, color: '#ffffff', big: true }];
+    for (const kind of KIND_ORDER) {
+      const group = items.filter(i => i.kind === kind).sort((a, b) => byId.get(a.n).name.localeCompare(byId.get(b.n).name));
+      if (!group.length) continue;
+      rows.push({ head: upper(side === 'in' ? SENTENCE[kind].in : 'Bu class ' + SENTENCE[kind].out), color: EDGE_KINDS[kind].color });
+      for (const i of group) rows.push(i);
+    }
+    if (rows.length === 1) rows.push({ head: side === 'in' ? 'KİMSE KULLANMIYOR' : 'HİÇBİR ŞEY KULLANMIYOR', color: css('--muted') });
+    const height = rows.reduce((h, r) => h + (r.head ? HEAD_GAP + 8 : NODE_H + 4 + GAP), 0);
+    // Columns sit just far enough from the centre box for the arrows' bend to fit.
+    const widest = Math.max(...rows.map(r => r.head ? HEAD_W(r.head) : textW(byId.get(r.n).name) + 34));
+    const x = sign * (centerW / 2 + LANE + widest / 2);
+    let y = -height / 2;
+    rows.forEach((r, i) => {
+      if (r.head) {
+        y += 8;
+        elements.push({ group: 'nodes', data: { id: `h:${side}:${i}`, label: r.head, w: HEAD_W(r.head), h: HEAD_GAP, color: r.color },
+          position: { x, y: y + HEAD_GAP / 2 }, classes: 'head' });
+        y += HEAD_GAP;
+        return;
+      }
+      const n = byId.get(r.n), nid = `${side}:${r.n}`, h = NODE_H + 4;
+      elements.push({ group: 'nodes', data: { id: nid, label: n.name, w: textW(n.name) + 34, h, color: css(groupOf(n.group).color), target: r.n },
+        position: { x, y: y + h / 2 }, classes: 'type' + (n.isAbstract ? ' abstract' : '') });
+      const pair = side === 'in' ? [r.n, id] : [id, r.n];
+      elements.push({ group: 'edges', data: { id: 'fe:' + nid, source: side === 'in' ? nid : 'c', target: side === 'in' ? 'c' : nid,
+        kind: r.kind, color: EDGE_KINDS[r.kind].color, pairs: [pair] }, classes: r.kind + ' taxi' });
+      y += h + GAP;
+    });
+  };
+  column('in', ins, -1);
+  column('out', outs, 1);
+
+  setFocusing(true);
+  if (fy) fy.destroy();
+  fy = cytoscape({ container: document.getElementById('focus'), elements, layout: { name: 'preset' },
+    autoungrabify: true, wheelSensitivity: 0.25, style: mapStyle() });
+  fy.fit(undefined, 40);
+  if (fy.zoom() > 1.25) { fy.zoom(1.25); fy.center(); }
+  fy.on('tap', 'node.type', e => e.target.data('target') === id ? renderDetail(t) : select(e.target.data('target')));
+  fy.on('tap', 'edge', e => {
+    fy.edges().removeClass('picked faded');
+    fy.edges().not(e.target).addClass('faded');
+    e.target.addClass('picked');
+    renderEdgeDetail(e.target.data('kind'), e.target.data('pairs'));
+  });
+  fy.on('tap', e => { if (e.target === fy) { fy.edges().removeClass('picked faded'); renderDetail(t); } });
+}
+
+// Class name pill in its folder colour, the same colour as its box on the map.
 function typeChip(id, text) {
   const t = byId.get(id);
   const color = t ? groupOf(t.group).color : '--muted';
-  return el('button', { class: 'chip tinted', type: 'button', style: `--c:var(${color})`, onclick: () => select(id) }, text || (t ? t.name : id));
+  return el('button', { class: 'chip', type: 'button', style: `--c:var(${color})`, onclick: () => select(id) }, text || (t ? t.name : id));
 }
 
-// Clicking an arrow explains it as sentences: who does what to whom, the same thing said backwards, and where in the code.
+// Clicking an arrow on the big map explains it as sentences.
 function selectEdge(edge) {
   selected = null;
   selectedEdge = edge;
+  setFocusing(false);
   cy.elements().removeClass('faded focus in out picked');
   const ends = new Set(edge.data('pairs').flat());
   cy.nodes('.type').filter(n => !ends.has(n.id())).addClass('faded');
@@ -479,10 +586,14 @@ function selectEdge(edge) {
   applyEdgeFilter();
   cy.animate({ fit: { eles: edge.union(edge.connectedNodes()), padding: 80 }, duration: 250 });
   buildList(document.getElementById('search').value);
+  renderEdgeDetail(edge.data('kind'), edge.data('pairs'));
+}
 
-  const kind = edge.data('kind'), k = EDGE_KINDS[kind];
+// Who does what to whom, the same thing said backwards, and where in the code.
+function renderEdgeDetail(kind, pairs) {
+  const k = EDGE_KINDS[kind];
   const seen = new Set();
-  const blocks = edge.data('pairs').filter(([a, b]) => !seen.has(a + '>' + b) && seen.add(a + '>' + b)).map(([a, b]) => {
+  const blocks = pairs.filter(([a, b]) => !seen.has(a + '>' + b) && seen.add(a + '>' + b)).map(([a, b]) => {
     const A = byId.get(a), B = byId.get(b);
     const where = [];
     for (const m of A.members) for (const r of m.refs) {
@@ -494,15 +605,15 @@ function selectEdge(edge) {
       .sort((x, y) => EDGE_KINDS[y].rank - EDGE_KINDS[x].rank)[0] || kind;
     const s = SENTENCE[own];
     return el('div', { class: 'pairBox' },
-      el('div', { class: 'sentence' }, typeChip(a), ' ', el('span', { class: 'verb' }, s.out), ' ', typeChip(b)),
+      el('div', { class: 'sentence' }, typeChip(a), ' ', el('span', { class: 'verb', style: `color:${EDGE_KINDS[own].color}` }, s.out + ':'), ' ', typeChip(b)),
       el('div', { class: 'rel' }, s.back(typeChip(a), typeChip(b))),
       where.length ? el('div', { class: 'where' }, 'Kodda nerede:', where.slice(0, 8),
         where.length > 8 ? el('div', {}, `+${where.length - 8} yer daha`) : null) : null);
   });
 
   document.getElementById('detail').replaceChildren(...[
-    el('div', { class: 'groupHead' }, '🏹 Ok'),
-    el('h3', {}, k.label),
+    el('div', { class: 'groupHead' }, tile(k.icon, k.color), 'Ok'),
+    el('h3', { style: `color:${k.color}` }, upper(k.label)),
     el('p', { class: 'summary' }, k.help),
     blocks.length > 1 ? el('p', { class: 'rel' }, `Bu ok ${blocks.length} ilişkiyi birden gösteriyor (liste kartından çıkıyor):`) : null,
     ...blocks,
@@ -516,39 +627,40 @@ function sourceLink(t, line) {
   return el('a', { href: `https://github.com/${data.repo}/blob/${ref}/${data.sourceRoot}/${t.file}#L${line}`, target: '_blank', rel: 'noopener' }, `${t.file}:${line}`);
 }
 
-function relationList(title, edges, pick, side) {
+function relationList(title, icon, edges, pick, side) {
   if (!edges.length) return null;
-  const byKind = Object.keys(EDGE_KINDS).map(kind => [kind, edges.filter(e => e.kind === kind)]).filter(([, es]) => es.length);
-  return el('div', {}, el('h2', {}, title), ...byKind.map(([kind, es]) =>
-    el('div', { class: 'rel' }, side === 'out' ? ['Bu class ', el('span', { class: 'verb' }, SENTENCE[kind].out)] : el('span', { class: 'verb' }, SENTENCE[kind].in),
+  const byKind = KIND_ORDER.map(kind => [kind, edges.filter(e => e.kind === kind)]).filter(([, es]) => es.length);
+  return el('div', {}, el('h2', {}, tile(icon, '#c9b8db', 'sm'), title), ...byKind.map(([kind, es]) =>
+    el('div', { class: 'rel' },
+      el('span', { class: 'verb', style: `color:${EDGE_KINDS[kind].color}` }, side === 'out' ? 'Bu class ' + SENTENCE[kind].out + ':' : SENTENCE[kind].in + ':'),
       el('div', { class: 'chips' }, es.map(e => typeChip(pick(e)))))));
 }
 
 function renderDetail(t) {
   const box = document.getElementById('detail');
   const g = groupOf(t.group);
-  const badges = [el('span', { class: 'badge' }, KIND_TR[t.kind] || t.kind)];
-  if (t.isAbstract) badges.push(el('span', { class: 'badge abstract' }, '🧩 soyut: tek başına kullanılmaz'));
-  if (t.isStatic) badges.push(el('span', { class: 'badge' }, 'static'));
-  if (t.unityBase) badges.push(el('span', { class: 'badge unity', title: 'Unity tarafından tanınan bir türden geliyor' }, '🎮 Unity: ' + t.unityBase));
+  const badges = [el('span', { class: 'badge plain' }, KIND_TR[t.kind] || t.kind)];
+  if (t.isAbstract) badges.push(el('span', { class: 'badge' }, tile('puzzle-piece', '#c58cff', 'sm'), 'soyut: tek başına kullanılmaz'));
+  if (t.isStatic) badges.push(el('span', { class: 'badge plain' }, 'static'));
+  if (t.unityBase) badges.push(el('span', { class: 'badge', title: 'Unity tarafından tanınan bir türden geliyor' }, tile('cube', '#5aa2f8', 'sm'), 'Unity: ' + t.unityBase));
 
   const outEdges = data.edges.filter(e => e.from === t.id && e.to !== t.id);
   const inEdges = data.edges.filter(e => e.to === t.id && e.from !== t.id);
 
-  const sections = MEMBER_SECTIONS.map(([kind, title]) => {
+  const sections = MEMBER_SECTIONS.map(([kind, title, icon]) => {
     const ms = t.members.filter(m => m.kind === kind);
     if (!ms.length) return null;
-    return el('div', {}, el('h2', {}, `${title} (${ms.length})`), ms.map(m => renderMember(t, m)));
+    return el('div', {}, el('h2', {}, tile(icon, '#c9b8db', 'sm'), `${title} (${ms.length})`), ms.map(m => renderMember(t, m)));
   });
 
   box.replaceChildren(...[
-    el('div', { class: 'groupHead' }, el('span', { class: 'dot', style: `background:var(${g.color})` }), g.label),
+    el('div', { class: 'groupHead' }, tile(g.icon, g.color), g.label),
     el('h3', {}, t.name),
     el('div', {}, badges),
     t.summary ? el('p', { class: 'summary' }, t.summary) : el('p', { class: 'summary nosummary' }, 'Bu class için açıklama notu yazılmamış.'),
     el('div', { class: 'rel' }, 'Dosya: ', sourceLink(t, t.line)),
-    relationList('Bu class neyi kullanıyor', outEdges, e => e.to, 'out'),
-    relationList('Bu class\'ı kim kullanıyor', inEdges, e => e.from, 'in'),
+    relationList('Bu class neyi kullanıyor', 'arrow-circle-right', outEdges, e => e.to, 'out'),
+    relationList('Bu class\'ı kim kullanıyor', 'arrow-circle-left', inEdges, e => e.from, 'in'),
     ...sections,
   ].filter(Boolean));
   box.scrollTop = 0;
@@ -556,18 +668,19 @@ function renderDetail(t) {
 
 function renderMember(t, m) {
   const tags = [];
-  if (m.unityCallback) tags.push(el('span', { class: 'badge unity', title: 'Bu metodu kod çağırmaz, Unity kendisi çağırır' }, '🎮 Unity çağırır'));
-  if (m.isAbstract) tags.push(el('span', { class: 'badge abstract' }, '🧩 alt sınıflar yazar'));
-  if (m.isOverride) tags.push(el('span', { class: 'badge abstract' }, '♻️ üst sınıftakini yeniden yazar'));
-  if (m.isStatic) tags.push(el('span', { class: 'badge' }, 'static'));
-  tags.push(el('span', { class: 'badge' }, ACCESS_TR[m.access] || m.access));
+  if (m.unityCallback) tags.push(el('span', { class: 'badge', title: 'Bu metodu kod çağırmaz, Unity kendisi çağırır' }, tile('game-controller', '#5aa2f8', 'sm'), 'Unity çağırır'));
+  if (m.isAbstract) tags.push(el('span', { class: 'badge' }, tile('puzzle-piece', '#c58cff', 'sm'), 'alt sınıflar yazar'));
+  if (m.isOverride) tags.push(el('span', { class: 'badge' }, tile('arrows-clockwise', '#c58cff', 'sm'), 'üst sınıftakini yeniden yazar'));
+  if (m.isStatic) tags.push(el('span', { class: 'badge plain' }, 'static'));
+  tags.push(el('span', { class: 'badge plain' }, ACCESS_TR[m.access] || m.access));
 
-  const calls = m.refs.filter(r => r.includes('.') && byId.has(r.slice(0, r.lastIndexOf('.'))) && r.slice(0, r.lastIndexOf('.')) !== t.id || byId.has(r) && r !== t.id);
+  const ownerOf = r => r.slice(0, r.lastIndexOf('.'));
+  const calls = m.refs.filter(r => (r.includes('.') && byId.has(ownerOf(r)) && ownerOf(r) !== t.id) || (byId.has(r) && r !== t.id));
   const own = m.refs.filter(r => r.startsWith(t.id + '.') && r !== t.id + '.' + m.name);
   const by = (callers.get(t.id + '.' + m.name) || []).filter(c => !(c.type.id === t.id && c.member.name === m.name));
 
   const refChip = r => {
-    const typeId = byId.has(r) ? r : r.slice(0, r.lastIndexOf('.'));
+    const typeId = byId.has(r) ? r : ownerOf(r);
     const name = byId.has(r) ? byId.get(r).name : byId.get(typeId).name + '.' + r.slice(r.lastIndexOf('.') + 1);
     return typeChip(typeId, name);
   };
