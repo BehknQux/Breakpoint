@@ -30,10 +30,7 @@ header h1 { margin: 0 8px 0 0; font: 700 24px var(--cond); text-transform: upper
 main { display: grid; grid-template-columns: 290px 1fr 440px; gap: 12px; padding: 12px; height: calc(100vh - 58px); }
 aside, #detail { overflow-y: auto; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; backdrop-filter: blur(8px); }
 #graphWrap { position: relative; min-width: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: rgba(10, 3, 20, .35); }
-#graph, #focus { position: absolute; inset: 0; }
-#focus { display: none; background: rgba(18, 6, 30, .94); }
-#graphWrap.focusing #focus { display: block; }
-#graphWrap.focusing #legend, #graphWrap:not(.focusing) #mapBtn { display: none; }
+#graph { position: absolute; inset: 0; }
 .mapBtns { position: absolute; right: 12px; top: 12px; display: flex; gap: 8px; z-index: 5; }
 button, input[type=search] { font: inherit; color: var(--text); background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .28); border-radius: 4px; padding: 6px 12px; }
 button { cursor: pointer; font: 600 14px var(--cond); text-transform: uppercase; letter-spacing: .06em; display: inline-flex; align-items: center; gap: 6px; }
@@ -104,9 +101,7 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
   </aside>
   <div id="graphWrap">
     <div id="graph" role="img" aria-label="Class'lar arasındaki ilişki haritası"></div>
-    <div id="focus" role="img" aria-label="Seçili class'ın ilişkileri"></div>
     <div class="mapBtns">
-      <button id="mapBtn" type="button"><i class="ph-fill ph-map-pin"></i>Haritada göster</button>
       <button id="fitBtn" type="button"><i class="ph-fill ph-arrows-out"></i>Tüm harita</button>
     </div>
     <details id="legend" open><summary><span class="tile sm" style="--c:#c9b8db"><i class="ph-fill ph-compass"></i></span>Oklar ne anlama geliyor</summary><div id="legendBody"></div></details>
@@ -171,7 +166,7 @@ const upper = s => s.toLocaleUpperCase('tr');
 const measureCtx = document.createElement('canvas').getContext('2d');
 const textW = (s, font = `600 13px ${MAP_FONT}`) => { measureCtx.font = font; return Math.ceil(measureCtx.measureText(s).width); };
 
-let data, cy, fy, byId = new Map(), callers = new Map(), selected = null, selectedEdge = null;
+let data, cy, byId = new Map(), callers = new Map(), selected = null, selectedEdge = null;
 // Kinds drawn only for the selected class; drawing every call at once turns the map into spaghetti.
 const hiddenKinds = new Set(['calls', 'uses']);
 
@@ -199,11 +194,10 @@ async function init(d) {
   buildList('');
   await Promise.all([document.fonts.load(`600 13px ${MAP_FONT}`), document.fonts.load(`700 14px ${HEAD_FONT}`)]).catch(() => {});
   await buildGraph();
-  enableMiddleMousePan(document.getElementById('graphWrap'), () => (focusing() ? fy : cy));
+  enableMiddleMousePan(document.getElementById('graphWrap'), () => cy);
   document.getElementById('search').addEventListener('input', e => buildList(e.target.value));
-  document.getElementById('fitBtn').addEventListener('click', () => { clearSelection(); cy.animate({ fit: { eles: cy.elements(), padding: 30 }, duration: 250 }); });
-  document.getElementById('mapBtn').addEventListener('click', showOnMap);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && focusing()) showOnMap(); });
+  document.getElementById('fitBtn').addEventListener('click', clearSelection);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') clearSelection(); });
 
   const fromHash = decodeURIComponent(location.hash.slice(1));
   if (byId.has(fromHash)) select(fromHash);
@@ -274,7 +268,8 @@ const HEAD_W = s => textW(s, `700 14px ${HEAD_FONT}`) + 10;
 function mapStyle() {
   return [
     { selector: 'node', style: { width: 'data(w)', height: 'data(h)', shape: 'round-rectangle', label: 'data(label)',
-      'font-family': MAP_FONT, 'font-weight': 600, 'font-size': 13, color: '#fff', 'text-valign': 'center', 'text-halign': 'center' } },
+      'font-family': MAP_FONT, 'font-weight': 600, 'font-size': 13, color: '#fff', 'text-valign': 'center', 'text-halign': 'center',
+      'transition-property': 'opacity', 'transition-duration': 400 } },
     { selector: 'node.type', style: { 'background-color': 'data(color)', 'border-color': '#fff', 'border-width': 1.5, 'border-opacity': 0.7, 'z-index': 20 } },
     { selector: 'node.row', style: { 'background-opacity': 0, 'border-width': 0 } },
     { selector: 'node.row.focus', style: { 'background-color': '#fff', 'background-opacity': 1, color: '#24102f' } },
@@ -305,7 +300,9 @@ function mapStyle() {
     { selector: 'node.type.focus', style: { 'border-width': 3, 'border-opacity': 1 } },
     { selector: 'edge.out, edge.in', style: { opacity: 1, 'z-index': 15 } },
     { selector: 'edge.picked', style: { opacity: 1, width: 5, 'z-index': 30, 'font-size': 15 } },
-    { selector: '.hiddenKind', style: { display: 'none' } },
+    { selector: '.hiddenKind, .focusHidden', style: { display: 'none' } },
+    { selector: 'node.ghost', style: { opacity: 0 } },
+    { selector: 'node.row.lifted', style: { 'background-opacity': 1, 'border-width': 1.5, 'border-opacity': 0.7 } },
   ];
 }
 
@@ -379,7 +376,7 @@ async function buildGraph() {
         const folder = c.id.slice(5), types = cards.get(folder), color = css(groupOf(folder).color);
         elements.push({ group: 'nodes', data: { id: c.id, label: cardLabel(folder, types.length), w: c.width, h: c.height, color, z: depth },
           position: center, classes: 'card' });
-        types.forEach((t, i) => elements.push({ group: 'nodes', data: { id: t.id, label: t.name, w: c.width - 12, h: ROW_H - 3, color },
+        types.forEach((t, i) => elements.push({ group: 'nodes', data: { id: t.id, label: t.name, w: c.width - 12, h: ROW_H - 3, color, card: c.id },
           position: { x: center.x, y: c.y + CARD_HEAD + i * ROW_H + ROW_H / 2 }, classes: 'type row' + (t.isAbstract ? ' abstract' : '') }));
       } else {
         const t = byId.get(c.id);
@@ -408,10 +405,19 @@ async function buildGraph() {
     wheelSensitivity: 0.25,
     style: mapStyle(),
   });
+  cy.nodes().forEach(n => n.data('home', { ...n.position() }));
   cy.fit(undefined, 30);
   applyEdgeFilter();
-  cy.on('tap', 'node.type', e => select(e.target.id()));
-  cy.on('tap', 'edge', e => selectEdge(e.target));
+  cy.on('tap', 'node.type', e => {
+    const id = e.target.data('target') || e.target.id();
+    id === selected ? renderDetail(byId.get(id)) : select(id);
+  });
+  cy.on('tap', 'edge', e => {
+    if (!e.target.hasClass('fx')) return selectEdge(e.target);
+    cy.edges('.fx').removeClass('picked faded').not(e.target).addClass('faded');
+    e.target.addClass('picked');
+    renderEdgeDetail(e.target.data('kind'), e.target.data('pairs'));
+  });
   cy.on('tap', e => { if (e.target === cy) clearSelection(); });
 }
 
@@ -454,8 +460,6 @@ function enableMiddleMousePan(container, current) {
 }
 
 const touches = (edge, id) => edge.data('pairs').some(([a, b]) => a === id || b === id);
-const focusing = () => document.getElementById('graphWrap').classList.contains('focusing');
-const setFocusing = on => document.getElementById('graphWrap').classList.toggle('focusing', on);
 
 function applyEdgeFilter() {
   cy.edges().forEach(e => e.toggleClass('hiddenKind', hiddenKinds.has(e.data('kind'))
@@ -465,59 +469,54 @@ function applyEdgeFilter() {
 function clearSelection() {
   selected = null;
   selectedEdge = null;
-  setFocusing(false);
-  cy.elements().removeClass('faded focus in out picked');
+  unfocus();
   applyEdgeFilter();
+  fitHome();
   history.replaceState(null, '', location.pathname);
   buildList(document.getElementById('search').value);
 }
 
-// Selecting a class opens its focus view; the big map is highlighted underneath for "Haritada göster".
+// Selecting a class rearranges the big map in place: it stays where it is, the classes it touches slide into
+// two columns beside it (who uses it on the left, what it uses on the right) and everything else moves aside.
 function select(id) {
   const t = byId.get(id);
   if (!t) return;
   selected = id;
   selectedEdge = null;
   history.replaceState(null, '', '#' + encodeURIComponent(id));
-  cy.elements().removeClass('faded focus in out picked');
-  // An arrow on a list card stands for several classes: only the ones this class really touches count.
-  const mine = cy.edges().filter(e => touches(e, id));
-  const related = new Set([id]);
-  mine.forEach(e => e.data('pairs').forEach(([a, b]) => { if (a === id) related.add(b); if (b === id) related.add(a); }));
-  mine.filter(e => e.data('pairs').some(([a]) => a === id)).addClass('out');
-  mine.filter(e => e.data('pairs').some(([, b]) => b === id)).addClass('in');
-  cy.nodes('.type').filter(n => !related.has(n.id())).addClass('faded');
-  cy.edges().not(mine).addClass('faded');
-  cy.getElementById(id).addClass('focus');
-  applyEdgeFilter();
   buildList(document.getElementById('search').value);
   renderDetail(t);
-  showFocus(id);
+  focusOn(id);
 }
 
-function showOnMap() {
-  setFocusing(false);
-  if (!selected) return;
-  const related = cy.nodes('.type').not('.faded');
-  cy.animate({ fit: { eles: related.union(related.connectedEdges().not('.faded')), padding: 60 }, duration: 250 });
-}
+const ANIM = { duration: 550, easing: 'ease-in-out-cubic' };
+let focusToken = 0; // a newer focus cancels a pending "show arrows again" from an older unfocus
 
-// Focus view: the selected class in the middle, who uses it on the left, what it uses on the right,
-// each side grouped by relation so a busy class still reads as two tidy columns.
-function showFocus(id) {
-  const t = byId.get(id);
+function focusOn(id) {
+  focusToken++;
+  cy.stop(true);
+  cy.nodes().stop(true);
+  cy.remove('.fx');
+  cy.elements().removeClass('faded focus in out picked lifted');
+  cy.edges().addClass('focusHidden');
+  cy.nodes('.folder').addClass('ghost');
+
   const strongest = (from, to) => data.edges.filter(e => e.from === from && e.to === to).map(e => e.kind)
     .sort((x, y) => EDGE_KINDS[y].rank - EDGE_KINDS[x].rank)[0];
   const outs = [...new Set(data.edges.filter(e => e.from === id && e.to !== id).map(e => e.to))].map(n => ({ n, kind: strongest(id, n) }));
   const ins = [...new Set(data.edges.filter(e => e.to === id && e.from !== id).map(e => e.from))].map(n => ({ n, kind: strongest(n, id) }));
 
+  const centerNode = cy.getElementById(id);
+  const anchor = centerNode.data('home');
+  const targets = new Map([[id, anchor]]);
+  const extra = [];
   const GAP = 12, HEAD_GAP = 22, LANE = 110;
-  const centerW = textW(t.name, `700 18px ${MAP_FONT}`) + 40;
-  const elements = [{ group: 'nodes', data: { id: 'c', label: t.name, w: centerW, h: 52,
-    color: css(groupOf(t.group).color), target: id }, position: { x: 0, y: 0 }, classes: 'type center' }];
+  const centerW = centerNode.data('w');
+
+  // A class can sit in both columns (it uses us and we use it); the right column then gets a twin box.
   const column = (side, items, sign) => {
     const title = side === 'in' ? 'BUNU KULLANANLAR' : 'BUNUN KULLANDIKLARI';
-    const rows = [{ head: title, color: '#ffffff', big: true }];
+    const rows = [{ head: title, color: '#ffffff' }];
     for (const kind of KIND_ORDER) {
       const group = items.filter(i => i.kind === kind).sort((a, b) => byId.get(a.n).name.localeCompare(byId.get(b.n).name));
       if (!group.length) continue;
@@ -525,45 +524,98 @@ function showFocus(id) {
       for (const i of group) rows.push(i);
     }
     if (rows.length === 1) rows.push({ head: side === 'in' ? 'KİMSE KULLANMIYOR' : 'HİÇBİR ŞEY KULLANMIYOR', color: css('--muted') });
-    const height = rows.reduce((h, r) => h + (r.head ? HEAD_GAP + 8 : NODE_H + 4 + GAP), 0);
-    // Columns sit just far enough from the centre box for the arrows' bend to fit.
-    const widest = Math.max(...rows.map(r => r.head ? HEAD_W(r.head) : textW(byId.get(r.n).name) + 34));
-    const x = sign * (centerW / 2 + LANE + widest / 2);
-    let y = -height / 2;
+    const height = rows.reduce((h, r) => h + (r.head ? HEAD_GAP + 8 : NODE_H + GAP), 0);
+    const widest = Math.max(...rows.map(r => r.head ? HEAD_W(r.head) : textW(byId.get(r.n).name) + 28));
+    const x = anchor.x + sign * (centerW / 2 + LANE + widest / 2);
+    let y = anchor.y - height / 2;
     rows.forEach((r, i) => {
       if (r.head) {
         y += 8;
-        elements.push({ group: 'nodes', data: { id: `h:${side}:${i}`, label: r.head, w: HEAD_W(r.head), h: HEAD_GAP, color: r.color },
-          position: { x, y: y + HEAD_GAP / 2 }, classes: 'head' });
+        extra.push({ group: 'nodes', data: { id: `fx:h:${side}:${i}`, label: r.head, w: HEAD_W(r.head), h: HEAD_GAP, color: r.color },
+          position: { x, y: y + HEAD_GAP / 2 }, classes: 'head fx' });
         y += HEAD_GAP;
         return;
       }
-      const n = byId.get(r.n), nid = `${side}:${r.n}`, h = NODE_H + 4;
-      elements.push({ group: 'nodes', data: { id: nid, label: n.name, w: textW(n.name) + 34, h, color: css(groupOf(n.group).color), target: r.n },
-        position: { x, y: y + h / 2 }, classes: 'type' + (n.isAbstract ? ' abstract' : '') });
+      let nid = r.n;
+      if (targets.has(nid)) { // already placed in the other column: draw a twin that appears with the columns
+        const n = byId.get(r.n);
+        nid = `fx:twin:${r.n}`;
+        extra.push({ group: 'nodes', data: { id: nid, label: n.name, w: textW(n.name) + 28, h: NODE_H, color: css(groupOf(n.group).color), target: r.n },
+          position: { x, y: y + NODE_H / 2 }, classes: 'type fx' });
+      }
+      targets.set(nid, { x, y: y + NODE_H / 2 });
       const pair = side === 'in' ? [r.n, id] : [id, r.n];
-      elements.push({ group: 'edges', data: { id: 'fe:' + nid, source: side === 'in' ? nid : 'c', target: side === 'in' ? 'c' : nid,
-        kind: r.kind, color: EDGE_KINDS[r.kind].color, pairs: [pair] }, classes: r.kind + ' taxi' });
-      y += h + GAP;
+      extra.push({ group: 'edges', data: { id: `fx:e:${side}:${r.n}`, source: side === 'in' ? nid : id, target: side === 'in' ? id : nid,
+        kind: r.kind, color: EDGE_KINDS[r.kind].color, pairs: [pair] }, classes: r.kind + ' taxi fx' });
+      y += NODE_H + GAP;
     });
   };
   column('in', ins, -1);
   column('out', outs, 1);
 
-  setFocusing(true);
-  if (fy) fy.destroy();
-  fy = cytoscape({ container: document.getElementById('focus'), elements, layout: { name: 'preset' },
-    autoungrabify: true, wheelSensitivity: 0.25, style: mapStyle() });
-  fy.fit(undefined, 40);
-  if (fy.zoom() > 1.25) { fy.zoom(1.25); fy.center(); }
-  fy.on('tap', 'node.type', e => e.target.data('target') === id ? renderDetail(t) : select(e.target.data('target')));
-  fy.on('tap', 'edge', e => {
-    fy.edges().removeClass('picked faded');
-    fy.edges().not(e.target).addClass('faded');
-    e.target.addClass('picked');
-    renderEdgeDetail(e.target.data('kind'), e.target.data('pairs'));
+  // Everything else slides straight away from the selected class, far enough to clear both columns.
+  const xs = [...targets.values()].map(p => p.x).concat(extra.filter(e => e.position).map(e => e.position.x));
+  const ys = [...targets.values()].map(p => p.y).concat(extra.filter(e => e.position).map(e => e.position.y));
+  const box = { x1: Math.min(...xs) - 120, x2: Math.max(...xs) + 120, y1: Math.min(...ys) - 60, y2: Math.max(...ys) + 60 };
+  const push = Math.hypot(box.x2 - box.x1, box.y2 - box.y1) / 2;
+  const away = home => {
+    const dx = home.x - anchor.x, dy = home.y - anchor.y, d = Math.hypot(dx, dy) || 1;
+    return { x: home.x + dx / d * push, y: home.y + dy / d * push };
+  };
+  // Rows of a list card move with their card unless they take part in the focus.
+  cy.nodes('.card').forEach(card => {
+    const to = away(card.data('home'));
+    const dx = to.x - card.data('home').x, dy = to.y - card.data('home').y;
+    targets.set(card.id(), to);
+    cy.nodes('.row').filter(r => r.data('card') === card.id() && !targets.has(r.id()))
+      .forEach(r => targets.set(r.id(), { x: r.data('home').x + dx, y: r.data('home').y + dy }));
   });
-  fy.on('tap', e => { if (e.target === fy) { fy.edges().removeClass('picked faded'); renderDetail(t); } });
+  cy.nodes('.type').forEach(n => { if (!targets.has(n.id())) targets.set(n.id(), away(n.data('home'))); });
+
+  const added = cy.add(extra);
+  added.nodes().style('opacity', 0);
+  added.edges().style('opacity', 0);
+  cy.nodes('.type').filter(n => !n.hasClass('fx') && n.id() !== id && !ins.some(i => i.n === n.id()) && !outs.some(o => o.n === n.id())).addClass('faded');
+  cy.nodes('.card').addClass('faded');
+  centerNode.addClass('focus');
+  cy.nodes('.row').filter(n => n.id() === id || ins.some(i => i.n === n.id()) || outs.some(o => o.n === n.id())).addClass('lifted');
+
+  for (const [nid, pos] of targets) {
+    const n = cy.getElementById(nid);
+    if (n.length && !n.hasClass('fx')) n.animate({ position: pos }, ANIM);
+  }
+  added.animate({ style: { opacity: 1 } }, { duration: ANIM.duration, easing: 'ease-in-cubic' });
+
+  // Camera glides to the two columns while the boxes move.
+  const wrap = document.getElementById('graph');
+  const zoom = Math.min(1.3, Math.min(wrap.clientWidth / (box.x2 - box.x1), wrap.clientHeight / (box.y2 - box.y1)));
+  const mid = { x: (box.x1 + box.x2) / 2, y: (box.y1 + box.y2) / 2 };
+  cy.animate({ zoom, pan: { x: wrap.clientWidth / 2 - mid.x * zoom, y: wrap.clientHeight / 2 - mid.y * zoom } }, ANIM);
+}
+
+function fitHome() {
+  const homes = cy.nodes().map(n => n.data('home'));
+  const x1 = Math.min(...homes.map(p => p.x)) - 60, x2 = Math.max(...homes.map(p => p.x)) + 60;
+  const y1 = Math.min(...homes.map(p => p.y)) - 60, y2 = Math.max(...homes.map(p => p.y)) + 60;
+  const wrap = document.getElementById('graph');
+  const zoom = Math.min(wrap.clientWidth / (x2 - x1), wrap.clientHeight / (y2 - y1));
+  cy.animate({ zoom, pan: { x: wrap.clientWidth / 2 - (x1 + x2) / 2 * zoom, y: wrap.clientHeight / 2 - (y1 + y2) / 2 * zoom } }, ANIM);
+}
+
+// Slides every box back to where the layout put it.
+function unfocus() {
+  cy.stop(true);
+  cy.nodes().stop(true);
+  cy.remove('.fx');
+  cy.elements().removeClass('faded focus in out picked lifted');
+  cy.nodes().forEach(n => n.animate({ position: n.data('home') }, ANIM));
+  // The map's arrows are drawn for the home positions, so they come back once the boxes have landed.
+  const token = ++focusToken;
+  setTimeout(() => {
+    if (token !== focusToken) return;
+    cy.edges().removeClass('focusHidden');
+    cy.nodes('.folder').removeClass('ghost');
+  }, ANIM.duration);
 }
 
 // Class name pill in its folder colour, the same colour as its box on the map.
@@ -577,7 +629,6 @@ function typeChip(id, text) {
 function selectEdge(edge) {
   selected = null;
   selectedEdge = edge;
-  setFocusing(false);
   cy.elements().removeClass('faded focus in out picked');
   const ends = new Set(edge.data('pairs').flat());
   cy.nodes('.type').filter(n => !ends.has(n.id())).addClass('faded');
