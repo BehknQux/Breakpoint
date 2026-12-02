@@ -333,7 +333,11 @@ function mapStyle() {
     { selector: 'edge.routed', style: { 'source-endpoint': 'data(se)', 'target-endpoint': 'data(te)' } },
     { selector: 'edge.bent', style: { 'curve-style': 'segments', 'edge-distances': 'endpoints',
       'segment-distances': 'data(dists)', 'segment-weights': 'data(weights)' } },
-    { selector: 'edge.taxi', style: { 'curve-style': 'taxi', 'taxi-direction': 'horizontal', 'taxi-turn': '50%', label: '' } },
+    { selector: 'edge.taxi', style: { 'curve-style': 'taxi', 'taxi-direction': 'horizontal', 'taxi-turn-min-distance': 4, label: '' } },
+    // One vertical lane per relation, counted from the selected class (negative = measured from the target, i.e. the centre box).
+    ...[0, 1, 2, 3].flatMap(i => [
+      { selector: `edge.taxi.lane${i}`, style: { 'taxi-turn': `${22 + i * 18}px` } },
+      { selector: `edge.taxi.lane${i}.fromLeft`, style: { 'taxi-turn': `-${22 + i * 18}px` } }]),
     ...Object.entries(EDGE_KINDS).map(([kind, k]) => ({ selector: 'edge.' + kind,
       style: { 'line-style': k.style, width: k.width, 'target-arrow-shape': k.arrow } })),
     { selector: 'edge.inherits', style: { 'target-arrow-fill': 'hollow' } },
@@ -571,18 +575,23 @@ function focusOn(id) {
     }
     if (rows.length === 1) rows.push({ head: side === 'in' ? 'KİMSE KULLANMIYOR' : 'HİÇBİR ŞEY KULLANMIYOR', color: css('--muted') });
     const height = rows.reduce((h, r) => h + (r.head ? HEAD_GAP + 8 : NODE_H + GAP), 0);
-    const widest = Math.max(...rows.map(r => r.head ? HEAD_W(r.head) : textW(byId.get(r.n).name) + 28));
-    const x = anchor.x + sign * (centerW / 2 + LANE + widest / 2);
+    // Boxes line up on the edge facing the centre so every arrow ends at the same x;
+    // each relation gets its own vertical lane so different colours never run on top of each other.
+    const near = anchor.x + sign * (centerW / 2 + LANE);
+    const kinds = KIND_ORDER.filter(k => items.some(i => i.kind === k));
+    const lane = kind => ` lane${kinds.indexOf(kind)}${sign < 0 ? ' fromLeft' : ''}`;
+    const widthOf = r => r.head ? HEAD_W(r.head) : (!targets.has(r.n) && cy.getElementById(r.n).data('w')) || textW(byId.get(r.n).name) + 28;
     let y = anchor.y - height / 2;
     rows.forEach((r, i) => {
       if (r.head) {
         y += 8;
         extra.push({ group: 'nodes', data: { id: `fx:h:${side}:${i}`, label: r.head, w: HEAD_W(r.head), h: HEAD_GAP, color: r.color },
-          position: { x, y: y + HEAD_GAP / 2 }, classes: 'head fx' });
+          position: { x: near + sign * widthOf(r) / 2, y: y + HEAD_GAP / 2 }, classes: 'head fx' });
         y += HEAD_GAP;
         return;
       }
       let nid = r.n;
+      const x = near + sign * widthOf(r) / 2;
       if (targets.has(nid)) { // already placed in the other column: draw a twin that appears with the columns
         const n = byId.get(r.n);
         nid = `fx:twin:${r.n}`;
@@ -592,7 +601,7 @@ function focusOn(id) {
       targets.set(nid, { x, y: y + NODE_H / 2 });
       const pair = side === 'in' ? [r.n, id] : [id, r.n];
       extra.push({ group: 'edges', data: { id: `fx:e:${side}:${r.n}`, source: side === 'in' ? nid : id, target: side === 'in' ? id : nid,
-        kind: r.kind, color: EDGE_KINDS[r.kind].color, pairs: [pair] }, classes: r.kind + ' taxi fx' });
+        kind: r.kind, color: EDGE_KINDS[r.kind].color, pairs: [pair] }, classes: r.kind + ' taxi fx' + lane(r.kind) });
       y += NODE_H + GAP;
     });
   };
