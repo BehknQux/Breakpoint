@@ -3,16 +3,25 @@ using UnityEngine.InputSystem;
 
 namespace Breakpoint.Watch
 {
+    /// <summary>
+    /// Bot maçlarını izlerken arenada serbestçe uçmayı sağlayan seyirci kamerası: fareyle bakış, WASD/oklarla hareket, Q/E ile alçalıp yükselme ve tekerlekle hız ayarı sunar.
+    /// Simülasyon hızlandırılsa veya duraklatılsa bile kameranın akıcı kalması için Time.unscaledDeltaTime kullanır.
+    /// </summary>
     // Watch-mode fly camera: mouse looks (cursor locked, Esc frees it), WASD move, Q/E down/up,
     // Shift faster, wheel changes speed. Unscaled time so it works when the sim is sped up or paused.
     public sealed class FreeCamera : MonoBehaviour
     {
+        /// <summary>Kameranın temel uçuş hızı (metre/saniye); fare tekerleğiyle 1 ile 200 arasında değiştirilebilir.</summary>
         [SerializeField] float moveSpeed = 15f;
+        /// <summary>Shift tuşuna basılı tutulduğunda temel uçuş hızının kaç katına çıkacağını belirler.</summary>
         [SerializeField] float fastMultiplier = 3f;
+        /// <summary>Fare hareketinin kamera dönüş açısına ne kadar yansıyacağını belirleyen hassasiyet çarpanı.</summary>
         [SerializeField] float lookSensitivity = 0.07f;
 
+        /// <summary>Kameranın yatay (yaw) ve dikey (pitch) bakış açılarını derece cinsinden saklar.</summary>
         float yaw, pitch;
 
+        /// <summary>Kameranın sahnedeki ilk dönüşünden yaw ve pitch açılarını okur; fare bağlıysa imleci ekrana kilitler.</summary>
         void Start()
         {
             var e = transform.eulerAngles;
@@ -21,6 +30,7 @@ namespace Breakpoint.Watch
             if (Mouse.current != null) Cursor.lockState = CursorLockMode.Locked;
         }
 
+        /// <summary>Klavye ve fare girişlerini okuyarak imleç kilidini yönetir, bakış açısını (-89 ile 89 derece arasında) günceller ve kamerayı ölçeklenmemiş zamanla hareket ettirir.</summary>
         void LateUpdate()
         {
             var kb = Keyboard.current;

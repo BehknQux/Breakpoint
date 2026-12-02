@@ -2,11 +2,18 @@ using UnityEngine;
 
 namespace Breakpoint.Game
 {
+    /// <summary>
+    /// Botun gözleri: belirli aralıklarla görüş açısı ve menzili içindeki rakipleri ışın atarak tarar ve en yakın hedefi seçer.
+    /// UtilityBrain her kare Sense metodunu çağırır; tespit edilen hedef ve son görülme konumu BotContext hafızasına yazılır.
+    /// </summary>
     public sealed class BotSenses
     {
+        /// <summary>Hedefin ve son görülme bilgilerinin yazılıp okunduğu bota özel hafıza.</summary>
         readonly BotContext context;
+        /// <summary>Bir sonraki görüş taramasının yapılacağı oyun zamanı.</summary>
         float nextScan;
 
+        /// <summary>Algı sistemini başlatır ve tüm botların aynı karede ışın atıp işlemciyi yormaması için ilk taramayı rastgele geciktirir.</summary>
         public BotSenses(BotContext context)
         {
             this.context = context;
@@ -14,6 +21,7 @@ namespace Breakpoint.Game
             nextScan = Time.time + (float)context.Rng.NextDouble() * context.Settings.scanInterval;
         }
 
+        /// <summary>Tarama aralığı dolduğunda mevcut hedefin canlı ve görünür kalıp kalmadığını kontrol eder, gerekirse en yakın rakibi seçer ve son görülme konumunu günceller.</summary>
         public void Sense(float now)
         {
             if (now < nextScan) return;
@@ -38,6 +46,7 @@ namespace Breakpoint.Game
             }
         }
 
+        /// <summary>Maçtaki tüm karakterleri gezip farklı takımda, canlı ve görüş hattında olan en yakın rakibi bulur.</summary>
         Character FindNearestVisibleEnemy()
         {
             Character self = context.Self;
@@ -52,6 +61,7 @@ namespace Breakpoint.Game
             return best;
         }
 
+        /// <summary>Hedef karakterin menzil ve görüş açısı içinde olup olmadığını denetler, ardından göz hizasından fiziksel ışın atarak arada engel olmadığını doğrular.</summary>
         bool CanSee(Character other)
         {
             Character self = context.Self;

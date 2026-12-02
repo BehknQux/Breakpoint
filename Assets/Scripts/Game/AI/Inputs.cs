@@ -2,8 +2,13 @@ using UnityEngine;
 
 namespace Breakpoint.Game
 {
+    /// <summary>
+    /// BotContext içindeki ham verileri okuyup Consideration eğrilerinin beklediği 0-1 aralığına normalize eden yardımcı sınıf.
+    /// Consideration.Score her değerlendirmede bu sınıfın Read metodunu çağırır.
+    /// </summary>
     public static class Inputs
     {
+        /// <summary>Seçilen InputType değerine göre botun canını, hedef uzaklığını veya son görülmeden beri geçen süreyi 0 ile 1 arasında normalize edilmiş sayı olarak döndürür.</summary>
         public static float Read(InputType input, BotContext c)
         {
             switch (input)

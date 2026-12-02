@@ -3,21 +3,36 @@ using UnityEngine;
 
 namespace Breakpoint.Game
 {
+    /// <summary>
+    /// Botun A* yolunu takip ederek yürümesini ve saldırı sırasında doğrudan bir yöne kaymasını yöneten hareket sınıfı.
+    /// ArenaGrid'den yol ister, hareket komutlarını Character.Move'a iletir; UtilityBrain her kare Tick metodunu çağırır.
+    /// </summary>
     public sealed class BotMover
     {
+        /// <summary>Hareket ettirilecek bot gövdesi.</summary>
         readonly Character self;
+        /// <summary>Yol bulma ve yürünür hücre kontrolü için başvurulan arena ızgarası.</summary>
         readonly ArenaGrid grid;
+        /// <summary>Bot hileliyse hareket hızını artıran isteğe bağlı Cheat profili.</summary>
         readonly Cheat cheat;
+        /// <summary>ArenaGrid.FindPath tarafından doldurulan ara hedef noktaları (waypoint) listesi.</summary>
         readonly List<Vector3> path = new List<Vector3>();
 
+        /// <summary>Yol listesinde botun şu an yürümekte olduğu noktanın sırası.</summary>
         int pathIndex;
+        /// <summary>En son yol hesaplanan hedef konum; hedef aynı hücrede kaldıkça gereksiz yeniden hesaplamayı önler.</summary>
         Vector3? destination;
+        /// <summary>Yeni bir A* yol aramasının yapılabileceği en erken zaman; en fazla 0.5 saniyede bir yol yenilenir.</summary>
         float nextRepath;
 
+        /// <summary>Son yol bulma isteğinin başarısız olup olmadığını bildirir; örneğin PatrolAction bununla ulaşılamaz noktayı iptal eder.</summary>
         public bool Failed { get; private set; }
+        /// <summary>Botun hâlâ takip etmesi gereken bir yol noktası olup olmadığını söyler.</summary>
         public bool HasPath => pathIndex < path.Count;
+        /// <summary>Yol üzerindeki sıradaki hedef noktayı, yol yoksa botun mevcut konumunu döndürür.</summary>
         public Vector3 NextPoint => HasPath ? path[pathIndex] : self.transform.position;
 
+        /// <summary>Botun gövdesi, harita ızgarası ve varsa hile profiliyle hareket denetleyicisini hazırlar.</summary>
         public BotMover(Character self, ArenaGrid grid, Cheat cheat)
         {
             this.self = self;
@@ -25,6 +40,7 @@ namespace Breakpoint.Game
             this.cheat = cheat;
         }
 
+        /// <summary>Hedef başka bir ızgara hücresine geçtiyse veya yol bittiyse (ve 0.5 saniyelik bekleme dolduysa) ArenaGrid üzerinden yeni A* yolu hesaplar.</summary>
         public void MoveTo(Vector3 target)
         {
             float now = Time.time;
@@ -41,6 +57,7 @@ namespace Breakpoint.Game
             pathIndex = 0;
         }
 
+        /// <summary>Mevcut yolu, hedefi ve yeniden yol hesaplama zamanlayıcısını temizleyerek botu hemen durdurur.</summary>
         public void Stop()
         {
             path.Clear();
@@ -50,6 +67,7 @@ namespace Breakpoint.Game
             nextRepath = 0f;
         }
 
+        /// <summary>Her kare botu sıradaki yol noktasına doğru yürütür; 0.15 metreden yakınsa veya adım mesafesi noktayı geçiyorsa sonraki noktaya atlar.</summary>
         public void Tick(float dt)
         {
             if (!HasPath) return;
@@ -74,6 +92,7 @@ namespace Breakpoint.Game
             self.Move(to / dist, dt, scale);
         }
 
+        /// <summary>Yol takibini iptal edip botu verilen yönde doğrudan kaydırır; 0.6 metre ileride engel varsa hareket etmez ve false döndürür.</summary>
         public bool MoveDirection(Vector3 dir, float scale, float dt)
         {
             Stop();
@@ -86,8 +105,10 @@ namespace Breakpoint.Game
             return true;
         }
 
+        /// <summary>Cheat şu an aktifse hız çarpanını, değilse normal hız olan 1 değerini döndürür.</summary>
         float SpeedScale() => cheat != null && cheat.IsOn(Time.time) ? cheat.speedScale : 1f;
 
+        /// <summary>Yüksekliği dikkate almadan iki nokta arasındaki yatay mesafenin karesini hesaplar.</summary>
         static float HorizontalSqrDistance(Vector3 a, Vector3 b)
         {
             float dx = a.x - b.x, dz = a.z - b.z;

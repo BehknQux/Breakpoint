@@ -2,24 +2,40 @@ using UnityEngine;
 
 namespace Breakpoint.Game
 {
+    /// <summary>
+    /// Her botun karar veren yapay zekâ beyni: çevreyi BotSenses ile tarar, uygun BotAction adaylarını puanlayıp en iyisini seçer ve çalıştırır.
+    /// MatchManager botu oluştururken bu bileşeni ekler ve Init ile bağlar; hareketi her kare BotMover.Tick üzerinden sürdürür.
+    /// </summary>
     public sealed class UtilityBrain : MonoBehaviour
     {
+        /// <summary>Botun şu an yürüttüğü eylemin adı; yalnızca Unity Inspector'da çalışma anını izlemek için tutulur.</summary>
         [Header("Runtime (read only)")]
         [SerializeField] string currentAction;
 
+        /// <summary>Bu bota ait hafıza ve çalışma tahtası; algı ve eylemler tüm ortak verileri buradan paylaşır.</summary>
         public BotContext Context { get; private set; }
+        /// <summary>Botun o an aktif olarak çalıştırdığı eylem varlığı; durmuş veya ölü durumdayken null olur.</summary>
         public BotAction Current { get; private set; }
 
+        /// <summary>Botun her karar anında puanlayıp aralarından seçim yapacağı tüm olası eylemler.</summary>
         BotAction[] actions;
+        /// <summary>Botun hangi eylemlere ne kadar yatkın olduğunu ve karar gürültüsünü belirleyen kişilik profili.</summary>
         BotProfile profile;
+        /// <summary>Karar gürültüsü, nişan sapması ve devriye seçimleri için bu bota özel ayrılan rastgele sayı üreteci.</summary>
         System.Random rng;
+        /// <summary>Botun A* yol takibi ve yan kayma hareketlerini yürüten yardımcı sınıf.</summary>
         BotMover mover;
+        /// <summary>Botun dönme, nişan alma ve ateş etme davranışlarını yöneten yardımcı sınıf.</summary>
         BotAim aim;
+        /// <summary>Botun görüş alanındaki rakipleri periyodik olarak tarayan algı sistemi.</summary>
         BotSenses senses;
 
+        /// <summary>Bir sonraki rutin karar değerlendirmesinin yapılacağı oyun zamanı.</summary>
         float nextDecide;
+        /// <summary>Önceki karede görünür bir hedef olup olmadığını tutar; hedef durumu değişince beklemeden yeni karar alınmasını tetikler.</summary>
         bool hadTarget;
 
+        /// <summary>MatchManager tarafından bot oluşturulduğunda çağrılır; tohumla RNG kurup BotMover, BotAim, BotContext ve BotSenses bileşenlerini oluşturur.</summary>
         public void Init(
             Character character,
             MatchManager match,
@@ -40,6 +56,7 @@ namespace Breakpoint.Game
             senses = new BotSenses(Context);
         }
 
+        /// <summary>Her kare algıyı günceller, karar zamanı geldiğinde veya hedef durumu değiştiğinde yeni eylem seçer ve aktif eylemle hareketi yürütür. Bot öldüyse ya da maç durduysa mevcut eylemi sonlandırıp hafızayı temizler.</summary>
         void Update()
         {
             if (Context == null) return;
@@ -70,6 +87,7 @@ namespace Breakpoint.Game
             mover.Tick(dt);
         }
 
+        /// <summary>Çalışabilir tüm eylemlerin puanını eylem ağırlığı, profil ağırlığı, mevcut eylem bonusu ve rastgele gürültüyle hesaplayıp en yüksek puanlıyı seçer. Seçim değiştiyse eski eylemin Exit, yenisinin Enter metodunu çağırır.</summary>
         void Decide(float now)
         {
             nextDecide = now + Context.Settings.decideInterval;

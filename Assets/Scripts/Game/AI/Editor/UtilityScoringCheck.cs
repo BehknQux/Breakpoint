@@ -4,8 +4,13 @@ using UnityEngine;
 
 namespace Breakpoint.Game.EditorTools
 {
+    /// <summary>
+    /// Unity editörü içinden yapay zekâ puanlama matematiğini ve projedeki BotAction varlıklarını doğrulayan hızlı denetim aracı.
+    /// Menüden çalıştırıldığında BotAction, Consideration ve tüm eylem eğrilerinin sağlam olduğunu test eder.
+    /// </summary>
     public static class UtilityScoringCheck
     {
+        /// <summary>Unity üst menüsünden çağrılarak telafi formülünü, son puan hesabını, Consideration eğri değerlendirmesini ve tüm BotAction varlıklarını test eder.</summary>
         [MenuItem("Breakpoint/Check AI Scoring")]
         public static void Run()
         {
@@ -27,6 +32,7 @@ namespace Breakpoint.Game.EditorTools
             Debug.Log("[AI check] OK");
         }
 
+        /// <summary>Geçici bir GameSettings ve BotContext kurarak Consideration.Score metodunun doğrusal eğri hesabını ve 0-1 aralığına sıkıştırmasını doğrular.</summary>
         static void CheckConsiderationEvaluation()
         {
             var settings = ScriptableObject.CreateInstance<GameSettings>();
@@ -52,6 +58,7 @@ namespace Breakpoint.Game.EditorTools
             }
         }
 
+        /// <summary>Projedeki tüm BotAction ScriptableObject varlıklarını bulup yükler ve her kriterin en az 2 anahtar noktalı geçerli bir eğrisi olduğunu kontrol eder.</summary>
         static void CheckActionAssets()
         {
             string[] guids = AssetDatabase.FindAssets("t:BotAction");
@@ -71,11 +78,13 @@ namespace Breakpoint.Game.EditorTools
             }
         }
 
+        /// <summary>Verilen koşul yanlışsa açıklayıcı hata mesajıyla istisna fırlatarak testi durdurur.</summary>
         static void Assert(bool condition, string message)
         {
             if (!condition) throw new Exception($"[AI check] FAIL: {message}");
         }
 
+        /// <summary>İki ondalıklı sayının 0.00001 hata payı içinde eşit olduğunu doğrular; fark büyükse testi başarısız sayar.</summary>
         static void AssertApprox(float actual, float expected, string label)
         {
             if (Mathf.Abs(actual - expected) > 1e-5f)

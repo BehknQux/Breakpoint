@@ -3,31 +3,52 @@ using UnityEngine;
 
 namespace Breakpoint.Game
 {
+    /// <summary>
+    /// Arenayı 1x1 metrelik yürünür/engelli hücrelere bölen harita ızgarası; A* yol bulma, BFS ile siper arama ve 2B görüş hattı testi sunar.
+    /// BotMover yol almak için, FleeAction saklanma noktası bulmak için, PatrolAction rastgele hedef seçmek için ve MatchManager doğuş kontrolleri için bunu kullanır.
+    /// </summary>
     // 1 m walkability grid read from the scene's colliders, plus A* pathfinding (GDD 5.1).
     // Cell (x, z) covers world [x, x+1) x [z, z+1).
     public sealed class ArenaGrid : MonoBehaviour
     {
+        /// <summary>Kare arenanın bir kenarındaki 1 metrelik hücre sayısı (varsayılan 48x48 metre).</summary>
         [SerializeField] int size = 48;
 
+        /// <summary>Her (x, z) hücresinin botların yürüyebileceği açık alan olup olmadığını tutan 2B harita.</summary>
         bool[,] walkable;
+        /// <summary>A* aramasında her hücrenin başlangıçtan gerçek maliyetini (g) ve tahmini toplam maliyetini (fScore) tutan yeniden kullanılabilir diziler.</summary>
         float[] g, fScore;
+        /// <summary>A* aramasında hedefe ulaşıldığında yolu geriye doğru çıkarmak için her hücrenin geldiği önceki hücre indisi.</summary>
         int[] parent;
+        /// <summary>Her A* çağrısında dizileri sıfırlamak yerine damga numarasıyla hangi hücrelerin kapalı veya açık listede olduğunu işaretleyen diziler.</summary>
         int[] closedStamp, openStamp;
+        /// <summary>Her yeni A* aramasında 1 artırılarak eski arama verilerini sıfırlamadan geçersiz kılan sayaç.</summary>
         int stamp;
+        /// <summary>A* aramasında en düşük fScore değerine sahip hücreyi hızlıca çekmek için kullanılan ikili yığın (min-heap).</summary>
         readonly List<int> heap = new List<int>();
+        /// <summary>Saklanma noktası ararken (BFS) ziyaret edilecek hücre indislerini sıraya alan dizi.</summary>
         int[] bfsQueue;
+        /// <summary>Mevcut BFS turunda hangi hücrelerin ziyaret edildiğini bfsRun damgasıyla işaretleyen dizi.</summary>
         int[] bfsStamp;
+        /// <summary>Her TryFindHidingPoint çağrısında 1 artırılan BFS tur sayacı; diziyi temizleme maliyetini ortadan kaldırır.</summary>
         int bfsRun;
+        /// <summary>Rastgele devriye noktası seçerken hızlı çekim yapabilmek için tüm yürünür hücrelerin düzleştirilmiş indisleri.</summary>
         int[] walkableCells;
+        /// <summary>Arenada tespit edilen toplam yürünür hücre sayısı.</summary>
         int walkableCount;
 
+        /// <summary>BFS aramasında 4 ana yöne (sağ, sol, ileri, geri) ilerlemek için X ekseni adımları.</summary>
         static readonly int[] BfsDx = { 1, -1, 0, 0 };
+        /// <summary>BFS aramasında 4 ana yöne ilerlemek için Z ekseni adımları.</summary>
         static readonly int[] BfsDz = { 0, 0, 1, -1 };
 
+        /// <summary>Izgaranın bir kenar uzunluğunu hücre ve metre cinsinden dışarıya verir.</summary>
         public int Size => size;
 
+        /// <summary>Sahne yüklenirken ızgarayı otomatik olarak tarayıp yol bulma tablolarını hazırlar.</summary>
         void Awake() => Build();
 
+        /// <summary>Her hücrede Physics.CheckBox ile engel olup olmadığını tarayarak yürünürlük haritasını ve A*/BFS çalışma dizilerini kurar.</summary>
         public void Build()
         {
             walkable = new bool[size, size];
@@ -46,10 +67,14 @@ namespace Breakpoint.Game
             bfsQueue = new int[n]; bfsStamp = new int[n];
         }
 
+        /// <summary>Verilen (x, z) koordinatının harita sınırları içinde ve engelsiz olup olmadığını döndürür.</summary>
         public bool IsWalkable(int x, int z) => x >= 0 && z >= 0 && x < size && z < size && walkable[x, z];
+        /// <summary>Bir dünya konumunun hangi tam sayı ızgara hücresine düştüğünü hesaplar.</summary>
         public Vector2Int Cell(Vector3 p) => new Vector2Int(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.z));
+        /// <summary>Verilen ızgara hücresinin zemindeki tam orta noktasını dünya koordinatı olarak döndürür.</summary>
         public static Vector3 Center(int x, int z) => new Vector3(x + 0.5f, 0f, z + 0.5f);
 
+        /// <summary>İki nokta arasındaki çizgiyi 0.15 metrelik adımlarla tarayıp arada engelli hücre yoksa açık görüş hattı (true) olduğunu bildirir.</summary>
         // Blocks are full cover, so stepping along the 2D grid is a valid sight test.
         public bool LineOfSight(Vector3 a, Vector3 b)
         {
@@ -66,6 +91,7 @@ namespace Breakpoint.Game
             return true;
         }
 
+        /// <summary>Botun konumundan başlayarak 4 komşulu BFS ile en fazla 700 hücre tarar ve tehdidin görüş hattı dışında kalan en yakın yürünür hücreyi bulur.</summary>
         // 4-neighbour BFS over walkable cells for the nearest cell hidden from threat.
         public bool TryFindHidingPoint(Vector3 from, Vector3 threat, out Vector3 point)
         {
@@ -106,6 +132,7 @@ namespace Breakpoint.Game
             return false;
         }
 
+        /// <summary>Yürünür hücreler listesinden rastgele bir hücre seçip merkezini döndürür; hiç yürünür hücre yoksa arena merkezini verir.</summary>
         public Vector3 RandomWalkablePoint(System.Random rng)
         {
             if (walkableCount == 0) return Center(size / 2, size / 2);
@@ -113,6 +140,7 @@ namespace Breakpoint.Game
             return Center(cell / size, cell % size);
         }
 
+        /// <summary>Köşe kesmeden 8 yönlü A* algoritmasıyla başlangıçtan hedefe en kısa yolu bulur ve hücre merkezlerini path listesine doldurur; hedefe ulaşılamıyorsa false döndürür.</summary>
         // Fills `path` with cell centres from start (exclusive) to goal. Returns false if unreachable.
         public bool FindPath(Vector3 from, Vector3 to, List<Vector3> path)
         {
@@ -153,14 +181,17 @@ namespace Breakpoint.Game
             return true;
         }
 
+        /// <summary>Verilen hücre koordinatının 0 ile size aralığında kalıp kalmadığını kontrol eder.</summary>
         bool InBounds(Vector2Int c) => c.x >= 0 && c.y >= 0 && c.x < size && c.y < size;
 
+        /// <summary>A* için 8 yönlü (oktil) tahmini mesafeyi hesaplar; çapraz adımları 1.4142 maliyetle hesaba katar.</summary>
         static float H(Vector2Int a, Vector2Int b)
         {
             int dx = Mathf.Abs(a.x - b.x), dz = Mathf.Abs(a.y - b.y);
             return Mathf.Max(dx, dz) + 0.4142f * Mathf.Min(dx, dz);
         }
 
+        /// <summary>Bir hücre indisini fScore değerine göre min-heap sırasını koruyarak yığına ekler.</summary>
         // Binary min-heap on fScore (duplicates allowed; stale entries skipped via closedStamp).
         void Push(int i)
         {
@@ -174,6 +205,7 @@ namespace Breakpoint.Game
             }
         }
 
+        /// <summary>Yığındaki en küçük fScore değerine sahip hücre indisini çıkarıp döndürür ve kalan yığını yeniden dengeler.</summary>
         int Pop()
         {
             int top = heap[0], last = heap.Count - 1;

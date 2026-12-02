@@ -3,11 +3,17 @@ using UnityEngine;
 
 namespace Breakpoint.Telemetry
 {
+    /// <summary>
+    /// Confluent.Kafka paketinin Unity içinde kendi kendine bulamadığı yerel librdkafka kütüphanesini platforma göre arayıp yükler.
+    /// TelemetryService, TelemetryClient oluşturmadan önce EnsureLoaded metodunu çağırır.
+    /// </summary>
     // Confluent.Kafka cannot find librdkafka on its own inside Unity, so we point it at the native library explicitly.
     public static class KafkaNativeLoader
     {
+        /// <summary>librdkafka kütüphanesinin bu oturumda başarıyla yüklenip yüklenmediğini önbellekte tutar.</summary>
         static bool loaded;
 
+        /// <summary>Yerel Kafka kütüphanesi henüz yüklü değilse aday yollardan bulup yükler; başarılıysa veya zaten yüklüyse true, bulunamazsa false döndürür.</summary>
         public static bool EnsureLoaded()
         {
             if (loaded || Confluent.Kafka.Library.IsLoaded)
@@ -31,6 +37,7 @@ namespace Breakpoint.Telemetry
             return false;
         }
 
+        /// <summary>Çalışılan platforma göre (Windows editör, Windows veya Linux derlemesi) librdkafka dosyasının aranacağı klasör yollarını döndürür.</summary>
         static string[] CandidatePaths()
         {
             var data = Application.dataPath;

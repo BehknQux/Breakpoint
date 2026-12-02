@@ -2,21 +2,35 @@ using UnityEngine;
 
 namespace Breakpoint.Game
 {
+    /// <summary>
+    /// Botun nişan alma, dönme ve ateş etme merkezi; Character.TurnTowards ile Character.Fire'ı çağıran tek sınıftır.
+    /// UtilityBrain tarafından oluşturulur ve AttackAction, ChaseAction, FleeAction, PatrolAction eylemlerince kullanılır.
+    /// </summary>
     // Sole caller of Character.TurnTowards and Character.Fire.
     public sealed class BotAim
     {
+        /// <summary>Botun 0 ile 1 arasındaki gerçek beceri seviyesi; tepki süresi, dönüş hızı ve nişan hatasını belirler ama telemetriye hiç gönderilmez.</summary>
         public float Skill { get; } // ground truth, never emitted
 
+        /// <summary>Döndürülecek ve ateş ettirilecek bot gövdesi.</summary>
         readonly Character self;
+        /// <summary>Tepki süresi, dönüş hızı, sapma ve ateş aralığı gibi nişan parametrelerini sağlayan ayar varlığı.</summary>
         readonly GameSettings settings;
+        /// <summary>Bot hileliyse nişan ve tepki çarpanlarını uygulamak için kullanılan isteğe bağlı Cheat profili.</summary>
         readonly Cheat cheat;
+        /// <summary>Bot içi küçük sapmalar ve atış dağılımı üretmek için kullanılan bota özel rastgele sayı üreteci.</summary>
         readonly System.Random rng;
+        /// <summary>Botun beceri seviyesi ve %10 kişisel gürültüyle hesaplanmış temel tepki süresi, dönüş hızı ve nişan sapma açısı.</summary>
         readonly float baseReaction, baseTurnSpeed, baseAimError;
 
+        /// <summary>Yeni bir hedef ilk kez görüldüğünde bunu fark edip tepki gürültüsünü yenilemek için tutulan son görülme zamanı.</summary>
         float lastSeenSince = float.NaN;
+        /// <summary>Her yeni hedef tespitinde tepki süresine eklenen ±%15'lik rastgele çarpan; botun hep aynı milisaniyede ateş etmesini önler.</summary>
         float acquisitionNoise = 1f;
+        /// <summary>Bir sonraki atışın yapılabileceği en erken oyun zamanı; ateş hızını sınırlar.</summary>
         float nextFire;
 
+        /// <summary>Botun beceri değerini GameSettings aralıklarına yerleştirir ve her değerin üstüne ±%10 kişisel fark ekleyerek nişan profilini hazırlar.</summary>
         public BotAim(Character self, GameSettings settings, Cheat cheat, float skill, System.Random rng)
         {
             this.self = self;
@@ -31,6 +45,7 @@ namespace Breakpoint.Game
             baseAimError = Mathf.Lerp(settings.aimErrorDeg.x, settings.aimErrorDeg.y, skill) * Noise(0.1f);
         }
 
+        /// <summary>Botu hedefe doğru döndürür; kalan açı 3 dereceden azsa, tepki süresi dolduysa ve silah hazırsa Gauss dağılımlı sapma ekleyerek ateş eder. Aktif bir Cheat varsa dönüş, tepki ve hata çarpanlarını uygular.</summary>
         public void AimAndFire(Character target, float seenSince, float dt)
         {
             float now = Time.time;
@@ -53,6 +68,7 @@ namespace Breakpoint.Game
             }
         }
 
+        /// <summary>Ateş etmeden botun yüzünü verilen dünya noktasına doğru kendi dönüş hızıyla çevirir; 0.05 metreden yakın noktalarda gereksiz dönüşü atlar.</summary>
         public void LookTowards(Vector3 point, float dt)
         {
             Vector3 d = point - self.transform.position;
@@ -62,14 +78,17 @@ namespace Breakpoint.Game
             self.TurnTowards(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, turnSpeed, dt);
         }
 
+        /// <summary>Botun konumundan verilen hedef noktasına yatay düzlemde bakmak için gereken derece cinsinden yaw açısını hesaplar.</summary>
         float YawTo(Vector3 p)
         {
             Vector3 d = p - self.transform.position;
             return Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
         }
 
+        /// <summary>1 etrafında verilen oran kadar aşağı veya yukarı rastgele bir çarpan döndürür.</summary>
         float Noise(float spread) => 1f + (float)(rng.NextDouble() * 2 - 1) * spread;
 
+        /// <summary>Box-Muller yöntemiyle ortalaması 0, standart sapması 1 olan normal dağılımlı sayı üretir; atışların merkeze yakın ama hafif dağınık gitmesini sağlar.</summary>
         float Gaussian()
         {
             double u1 = 1.0 - rng.NextDouble(), u2 = rng.NextDouble();

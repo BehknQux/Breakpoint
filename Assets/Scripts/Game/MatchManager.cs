@@ -5,31 +5,50 @@ using UnityEngine;
 
 namespace Breakpoint.Game
 {
+    /// <summary>
+    /// Tek bir maçın yaşam döngüsünü yönetir: 4 takımdaki botları oluşturup doğuş alanlarına yerleştirir, ölenleri yeniden doğurur ve süre bitince maçı sonlandırır.
+    /// Her bot için Character ve UtilityBrain kurar; BotSenses rakipleri bulmak için buradaki Characters listesini okur.
+    /// </summary>
     // Runs one match: spawns 4 teams of bots at their spawn pads, respawns the dead, ends on time.
     public sealed class MatchManager : MonoBehaviour
     {
+        /// <summary>Maç süresi, takım başı bot sayısı ve silah dengesi gibi kuralları sağlayan ayar varlığı.</summary>
         [SerializeField] GameSettings settings;
+        /// <summary>Doğuş noktalarını hücreye çevirmek ve takımlar arası ulaşılabilirliği doğrulamak için kullanılan harita ızgarası.</summary>
         [SerializeField] ArenaGrid grid;
+        /// <summary>4 takımın 3x3 metrelik doğuş alanlarının merkez konumları; dizi indisi takım numarasıdır.</summary>
         [SerializeField] Transform[] teamSpawns = new Transform[4]; // 3x3 pads, index = team
+        /// <summary>Her takımın botlarını sahnede renkle ayırt etmek için kullanılan materyaller.</summary>
         [SerializeField] Material[] teamMaterials = new Material[4];
+        /// <summary>Oluşturulan tüm botların UtilityBrain bileşenlerine verilecek ortak eylem varlıkları.</summary>
         [SerializeField] BotAction[] actions;
+        /// <summary>Botlara sırayla dağıtılacak kişilik profilleri.</summary>
         [SerializeField] BotProfile[] profiles;
 
+        /// <summary>Atanırsa yalnızca T1-1 botuna verilen hile profili; boş bırakılırsa maçta hileci bulunmaz.</summary>
         [Header("Cheat")]
         [Tooltip("Given to bot T1-1. Empty = no cheater.")]
         [SerializeField] Cheat cheat;
 
+        /// <summary>Maçın bitmesine kalan saniye; Inspector'dan izlenir ve Update içinde geri sayılır.</summary>
         [Header("Runtime (read only)")]
         [SerializeField] float timeLeft;
+        /// <summary>Her takımın maç boyunca rakip takımlardan aldığı toplam öldürme sayısı.</summary>
         [SerializeField] int[] teamKills = new int[4];
 
+        /// <summary>Maçtaki tüm bot karakterlerinin canlı listesi; BotSenses düşman tararken burayı dolaşır.</summary>
         public readonly List<Character> Characters = new List<Character>();
+        /// <summary>Bu maçı diğerlerinden ayıran benzersiz GUID kimliği.</summary>
         public string MatchId { get; private set; }
+        /// <summary>Maçın şu an aktif olarak devam edip etmediğini bildirir; false olunca bot beyinleri durur.</summary>
         public bool Running { get; private set; }
+        /// <summary>Maçın bitmesine kalan süreyi saniye cinsinden dışarıya verir.</summary>
         public float TimeLeft => timeLeft;
 
+        /// <summary>Bot becerileri, tohumları ve doğuş konumları için maç genelinde kullanılan rastgele sayı üreteci.</summary>
         System.Random rng;
 
+        /// <summary>Eylem ve profil atamalarını doğruladıktan sonra maç kimliğini üretir, doğuş alanlarının bağlantısını kontrol eder, tüm botları yaratır ve geri sayımı başlatır.</summary>
         void Start()
         {
             if (actions == null || actions.Length == 0 || profiles == null || profiles.Length == 0)
@@ -47,6 +66,7 @@ namespace Breakpoint.Game
             Running = true;
         }
 
+        /// <summary>Maç sürerken kalan süreyi düşürür; süre sıfırlanınca maçı durdurup takım skorlarını konsola yazar.</summary>
         void Update()
         {
             if (!Running) return;
@@ -59,6 +79,7 @@ namespace Breakpoint.Game
             }
         }
 
+        /// <summary>Kapsül gövdesi, yön gösteren burun küpü, Character ve UtilityBrain bileşenleriyle tek bir bot kurup takım doğuş alanında hayata geçirir. İlk takımın ilk botuna (T1-1) atanmışsa Cheat profilini verir.</summary>
         void CreateBot(int team, int index)
         {
             var root = new GameObject($"Bot T{team + 1}-{index + 1}");
@@ -94,30 +115,35 @@ namespace Breakpoint.Game
             Characters.Add(character);
         }
 
+        /// <summary>Bir karakter öldüğünde rakip takımın skorunu artırır ve kurban için gecikmeli yeniden doğuş başlatır.</summary>
         void OnDied(Character victim, Character killer)
         {
             if (killer != null && killer.Team != victim.Team) teamKills[killer.Team]++;
             StartCoroutine(RespawnLater(victim));
         }
 
+        /// <summary>Ayarlanan yeniden doğuş süresi kadar bekler ve maç hâlâ sürüyorsa botu kendi takımının doğuş alanında tekrar oyuna sokar.</summary>
         IEnumerator RespawnLater(Character c)
         {
             yield return new WaitForSeconds(settings.respawnDelay);
             if (Running) c.Respawn(SpawnPoint(c.Team), FacingCenter(c.Team));
         }
 
+        /// <summary>Takımın doğuş merkezi etrafındaki 3x3 hücrelik alandan rastgele bir hücre merkezi döndürür.</summary>
         Vector3 SpawnPoint(int team)
         {
             Vector2Int cell = grid.Cell(teamSpawns[team].position);
             return ArenaGrid.Center(cell.x + rng.Next(-1, 2), cell.y + rng.Next(-1, 2));
         }
 
+        /// <summary>Verilen takımın doğuş noktasından arena merkezine doğru bakan derece cinsinden yaw açısını hesaplar.</summary>
         float FacingCenter(int team)
         {
             Vector3 d = new Vector3(grid.Size / 2f, 0f, grid.Size / 2f) - teamSpawns[team].position;
             return Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
         }
 
+        /// <summary>Harita düzenlemesiyle bir takımın duvarla kapalı kalıp kalmadığını anlamak için 1. takım doğuşundan diğer takımlara A* yolu arar ve ulaşılamıyorsa hata yazar.</summary>
         // Self-check: a map edit that walls a team in would silently break the match.
         void CheckSpawnsConnected()
         {

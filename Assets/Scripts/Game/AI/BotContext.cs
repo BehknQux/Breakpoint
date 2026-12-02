@@ -2,35 +2,63 @@ using UnityEngine;
 
 namespace Breakpoint.Game
 {
+    /// <summary>
+    /// Tek bir botun hafızası ve çalışma tahtası (blackboard); paylaşılan BotAction varlıkları yerine bota özel tüm veriler burada tutulur.
+    /// UtilityBrain bunu oluşturur; BotSenses algı sonuçlarını buraya yazar, Inputs ve eylemler buradan okuyup günceller.
+    /// </summary>
     // Per-bot blackboard and memory; actions read and write this instead of storing state on shared assets.
     public sealed class BotContext
     {
+        /// <summary>Bu hafızanın ait olduğu bot karakteri.</summary>
         public readonly Character Self;
+        /// <summary>Maçın sürüp sürmediğini ve diğer karakterleri öğrenmek için kullanılan MatchManager referansı.</summary>
         public readonly MatchManager Match;
+        /// <summary>Menzil, can ve hafıza süresi gibi maç ayarlarını sağlayan GameSettings varlığı.</summary>
         public readonly GameSettings Settings;
+        /// <summary>Yol bulma, siper arama ve rastgele devriye noktası seçimi için kullanılan harita ızgarası.</summary>
         public readonly ArenaGrid Grid;
+        /// <summary>Eylemlerin botu yürütmek veya durdurmak için çağırdığı hareket yardımcısı.</summary>
         public readonly BotMover Mover;
+        /// <summary>Eylemlerin nişan alma, bakma ve ateş etme komutlarını ilettiği nişan yardımcısı.</summary>
         public readonly BotAim Aim;
+        /// <summary>Devriye noktası ve yan kayma süresi gibi kararlarda kullanılan bota özel rastgele sayı üreteci.</summary>
         public readonly System.Random Rng;
 
+        /// <summary>Botun şu an doğrudan görebildiği rakip karakter; kimseyi görmüyorsa null olur.</summary>
         public Character Target;
+        /// <summary>Mevcut hedefin ilk kez görüldüğü oyun zamanı; BotAim tepki süresini buradan ölçer.</summary>
         public float SeenSince;
+        /// <summary>Rakibin en son görüldüğü dünya konumu; ChaseAction ve FleeAction burayı tehdit noktası olarak kullanır.</summary>
         public Vector3? LastSeenPosition;
+        /// <summary>Rakibin en son görüldüğü an; hafızanın ne kadar eskidiğini ölçmek için tutulur.</summary>
         public float LastSeenTime;
+        /// <summary>PatrolAction'ın şu an yürümeye çalıştığı rastgele devriye hedefi.</summary>
         public Vector3? PatrolPoint;
+        /// <summary>FleeAction'ın tehditten saklanmak için seçtiği siper noktası.</summary>
         public Vector3? HidePoint;
+        /// <summary>FleeAction'ın bir sonraki saklanma noktası kontrolünü yapacağı en erken oyun zamanı.</summary>
         public float NextHideSearch;
+        /// <summary>AttackAction sırasında botun hedefe göre hangi yana kaydığını belirler (1 sağ, -1 sol).</summary>
         public float StrafeSide = 1f; // 1 or -1
+        /// <summary>Mevcut yan kayma yönünün değiştirileceği oyun zamanı.</summary>
         public float StrafeUntil;
 
+        /// <summary>Botun şu an canlı ve görünür bir hedefe kilitli olup olmadığını bildirir.</summary>
         public bool HasTarget => Target != null && Target.Alive;
+        /// <summary>Hafızada takip edilecek veya kaçılacak son görülmüş bir rakip konumu bulunup bulunmadığını bildirir.</summary>
         public bool HasLastSeen => LastSeenPosition.HasValue;
+        /// <summary>Botun anlık can değerini Character üzerinden okur.</summary>
         public float Health => Self.Health;
+        /// <summary>Botun ulaşabileceği en yüksek can değerini ayarlardan okur.</summary>
         public float MaxHealth => Settings.maxHealth;
+        /// <summary>Görünür hedef varsa ona olan uzaklığı, yoksa silah menzilini döndürerek uzaklık girişinin güvenli hesaplanmasını sağlar.</summary>
         public float TargetDistance => HasTarget ? Vector3.Distance(Self.transform.position, Target.transform.position) : Range;
+        /// <summary>Silahın ve görüşün maksimum menzilini ayarlardan okur.</summary>
         public float Range => Settings.range;
+        /// <summary>Rakip en son görüldüğünden beri geçen süreyi döndürür; hiç görülmediyse 999 saniye kabul eder.</summary>
         public float TimeSinceSeen => HasLastSeen ? Time.time - LastSeenTime : 999f;
 
+        /// <summary>Botun beynine ve eylemlerine gerekli tüm servis referanslarını tek bir bağlam nesnesinde toplar.</summary>
         public BotContext(
             Character self,
             MatchManager match,
@@ -49,6 +77,7 @@ namespace Breakpoint.Game
             Rng = rng;
         }
 
+        /// <summary>Bot öldüğünde veya maç bittiğinde tüm hedef, devriye, siper ve yan kayma hafızasını başlangıç haline sıfırlar.</summary>
         public void ClearMemory()
         {
             Target = null;
