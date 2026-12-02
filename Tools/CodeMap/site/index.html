@@ -83,6 +83,35 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
 .pairBox { border-bottom: 1px solid var(--line); padding: 10px 0; }
 .where { font-size: 13px; color: var(--muted); margin-top: 4px; }
 .rel { font-size: 14px; color: var(--muted); margin-top: 6px; }
+button.tab { cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+button.tab:hover { background: #fff; color: var(--ink); }
+.newTag { display: inline-block; font: 700 11px var(--cond); letter-spacing: .1em; padding: 1px 6px; border-radius: 3px; background: #ffd23f; color: #24102f; margin-left: 6px; vertical-align: 2px; }
+.warnDot { display: inline-block; margin-left: 6px; color: #ff9a3d; font-size: 13px; vertical-align: -1px; }
+.issueRow { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+a.btn { display: inline-flex; align-items: center; gap: 6px; font: 600 14px var(--cond); text-transform: uppercase; letter-spacing: .06em;
+  color: var(--text); background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .28); border-radius: 4px; padding: 6px 12px; }
+a.btn:hover { background: #fff; color: var(--ink); text-decoration: none; }
+.mini { padding: 3px 7px !important; font-size: 13px; }
+.tourBar, .memberActions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+.memberActions { margin: 4px 0 0; }
+.taskForm textarea { width: 100%; font: inherit; color: var(--text); background: rgba(0, 0, 0, .25); border: 1px solid rgba(255, 255, 255, .28); border-radius: 4px; padding: 8px; resize: vertical; }
+.taskForm textarea:focus { outline: none; border-color: #fff; }
+.formError { color: #ff8fb8; font-size: 13px; min-height: 0; }
+.formError:empty { display: none; }
+.stack { display: flex; flex-direction: column; gap: 2px; }
+.stackRow { display: flex; align-items: center; gap: 8px; padding: 4px 8px; font-weight: 600; color: var(--muted); border-left: 3px solid transparent; }
+.stackRow.current { background: #fff; color: var(--ink); border-left-color: var(--accent); }
+.callRow { display: flex; gap: 10px; padding: 7px 8px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.callRow:hover { background: rgba(255, 255, 255, .06); }
+.callRow.current { background: #fff; color: var(--ink); }
+.callRow.current small { color: #6d4c82; }
+.callRow.past { opacity: .55; }
+.callRow small { display: block; color: var(--muted); font-size: 13px; }
+.step { font: 700 16px var(--cond); min-width: 22px; text-align: right; color: var(--accent); }
+.flag { display: inline-block; font: 700 11px var(--cond); text-transform: uppercase; letter-spacing: .08em; padding: 0 5px; border-radius: 3px; margin-left: 4px;
+  background: rgba(60, 196, 255, .2); color: #3cc4ff; }
+.callRow.current .flag { background: #e0f6ff; color: #0a6c94; }
+.choice { border: 1px dashed var(--accent); border-radius: 6px; padding: 8px 10px; margin: 8px 0; }
 @media (max-width: 1100px) {
   main { grid-template-columns: 1fr; height: auto; }
   #graphWrap { height: 75vh; }
@@ -188,6 +217,16 @@ async function init(d) {
   meta.textContent = `${d.types.length} class · ${when}`;
   if (d.repo && d.commit) meta.after(el('span', { class: 'tab' }, el('a', { href: `https://github.com/${d.repo}/commit/${d.commit}` }, 'commit ' + d.commit.slice(0, 7))));
 
+  computeHealth();
+  const tabs = [
+    el('button', { type: 'button', class: 'tab', onclick: renderHealth }, el('i', { class: 'ph-fill ph-heartbeat' }), `Sağlık · ${issues.length}`),
+    el('button', { type: 'button', class: 'tab', onclick: renderTours }, el('i', { class: 'ph-fill ph-path' }), 'Turlar'),
+  ];
+  const newCount = d.types.filter(t => t.isNew).length + d.types.filter(t => !t.isNew).reduce((n, t) => n + t.members.filter(m => m.isNew).length, 0);
+  if (d.change?.compared && newCount)
+    tabs.push(el('button', { type: 'button', class: 'tab', onclick: renderNew }, el('i', { class: 'ph-fill ph-sparkle' }), `Yeni · ${newCount}`));
+  document.querySelector('header').append(...tabs);
+
   buildLegend();
   // The legend covers part of a short map, so it starts folded there.
   document.getElementById('legend').open = document.getElementById('graphWrap').clientHeight > 700;
@@ -236,7 +275,9 @@ function buildList(query) {
     for (const t of types) {
       box.append(el('a', { class: 'typeLink' + (t.id === selected ? ' active' : ''), href: '#' + encodeURIComponent(t.id), style: `--c:var(${g.color})`,
         onclick: e => { e.preventDefault(); select(t.id); } },
-        t.name, el('small', {}, t.summary || 'açıklama yok')));
+        t.name, t.isNew ? newTag() : null,
+        issues.some(i => i.t === t && i.kind !== 'note') ? el('i', { class: 'ph-fill ph-warning warnDot', title: 'Sağlık uyarısı var' }) : null,
+        el('small', {}, t.summary || 'açıklama yok')));
     }
     list.append(box);
   }
@@ -301,6 +342,9 @@ function mapStyle() {
     { selector: 'edge.out, edge.in', style: { opacity: 1, 'z-index': 15 } },
     { selector: 'edge.picked', style: { opacity: 1, width: 5, 'z-index': 30, 'font-size': 15 } },
     { selector: '.hiddenKind, .focusHidden', style: { display: 'none' } },
+    { selector: 'node.isNew', style: { 'underlay-color': '#ffd23f', 'underlay-opacity': 0.6, 'underlay-padding': 6, 'underlay-shape': 'round-rectangle' } },
+    { selector: 'node.hasNew', style: { 'underlay-color': '#ffd23f', 'underlay-opacity': 0.3, 'underlay-padding': 4, 'underlay-shape': 'round-rectangle' } },
+    { selector: 'node.tourNext', style: { 'underlay-color': '#3cc4ff', 'underlay-opacity': 0.75, 'underlay-padding': 8, 'underlay-shape': 'round-rectangle', opacity: 1 } },
     { selector: 'node.ghost', style: { opacity: 0 } },
     { selector: 'node.row.lifted', style: { 'background-opacity': 1, 'border-width': 1.5, 'border-opacity': 0.7 } },
   ];
@@ -377,11 +421,11 @@ async function buildGraph() {
         elements.push({ group: 'nodes', data: { id: c.id, label: cardLabel(folder, types.length), w: c.width, h: c.height, color, z: depth },
           position: center, classes: 'card' });
         types.forEach((t, i) => elements.push({ group: 'nodes', data: { id: t.id, label: t.name, w: c.width - 12, h: ROW_H - 3, color, card: c.id },
-          position: { x: center.x, y: c.y + CARD_HEAD + i * ROW_H + ROW_H / 2 }, classes: 'type row' + (t.isAbstract ? ' abstract' : '') }));
+          position: { x: center.x, y: c.y + CARD_HEAD + i * ROW_H + ROW_H / 2 }, classes: 'type row' + (t.isAbstract ? ' abstract' : '') + newClass(t) }));
       } else {
         const t = byId.get(c.id);
         elements.push({ group: 'nodes', data: { id: c.id, label: t.name, w: c.width, h: c.height, color: css(groupOf(t.group).color) },
-          position: center, classes: 'type' + (t.isAbstract ? ' abstract' : '') });
+          position: center, classes: 'type' + (t.isAbstract ? ' abstract' : '') + newClass(t) });
       }
     }
   };
@@ -694,6 +738,8 @@ function renderDetail(t) {
   if (t.isAbstract) badges.push(el('span', { class: 'badge' }, tile('puzzle-piece', '#c58cff', 'sm'), 'soyut: tek başına kullanılmaz'));
   if (t.isStatic) badges.push(el('span', { class: 'badge plain' }, 'static'));
   if (t.unityBase) badges.push(el('span', { class: 'badge', title: 'Unity tarafından tanınan bir türden geliyor' }, tile('cube', '#5aa2f8', 'sm'), 'Unity: ' + t.unityBase));
+  if (t.isNew) badges.push(newTag());
+  badges.push(...issuesOf(t).map(issueTag));
 
   const outEdges = data.edges.filter(e => e.from === t.id && e.to !== t.id);
   const inEdges = data.edges.filter(e => e.to === t.id && e.from !== t.id);
@@ -710,6 +756,7 @@ function renderDetail(t) {
     el('div', {}, badges),
     t.summary ? el('p', { class: 'summary' }, t.summary) : el('p', { class: 'summary nosummary' }, 'Bu class için açıklama notu yazılmamış.'),
     el('div', { class: 'rel' }, 'Dosya: ', sourceLink(t, t.line)),
+    ...(actionsFor(t) || []),
     relationList('Bu class neyi kullanıyor', 'arrow-circle-right', outEdges, e => e.to, 'out'),
     relationList('Bu class\'ı kim kullanıyor', 'arrow-circle-left', inEdges, e => e.from, 'in'),
     ...sections,
@@ -724,6 +771,8 @@ function renderMember(t, m) {
   if (m.isOverride) tags.push(el('span', { class: 'badge' }, tile('arrows-clockwise', '#c58cff', 'sm'), 'üst sınıftakini yeniden yazar'));
   if (m.isStatic) tags.push(el('span', { class: 'badge plain' }, 'static'));
   tags.push(el('span', { class: 'badge plain' }, ACCESS_TR[m.access] || m.access));
+  if (m.isNew) tags.push(newTag());
+  tags.push(...issuesOf(t, m).map(issueTag));
 
   const ownerOf = r => r.slice(0, r.lastIndexOf('.'));
   const calls = m.refs.filter(r => (r.includes('.') && byId.has(ownerOf(r)) && ownerOf(r) !== t.id) || (byId.has(r) && r !== t.id));
@@ -743,7 +792,259 @@ function renderMember(t, m) {
     own.length ? el('div', { class: 'rel' }, 'Kendi içinden kullandıkları: ' + own.map(r => r.slice(r.lastIndexOf('.') + 1)).join(', ')) : null,
     by.length ? el('div', { class: 'rel' }, 'Bunu kullananlar:', el('div', { class: 'chips' },
       by.map(c => typeChip(c.type.id, c.type.id === t.id ? c.member.name : c.type.name + '.' + c.member.name)))) : null,
+    actionsFor(t, m),
   );
+}
+
+// ---------- Health checks: automatic warnings that refresh on every push ----------
+const LONG_METHOD = 40, MANY_PARAMS = 5, MANY_DEPS = 8;
+const HEALTH = {
+  note:   { label: 'Notu yok', icon: 'note-blank', color: '#c9b8db', help: 'Açıklama notu yazılmamış; haritada ne işe yaradığı görünmüyor.' },
+  long:   { label: 'Uzun metot', icon: 'ruler', color: '#ff9a3d', help: `${LONG_METHOD} satırdan uzun metotlar; bölünürse okumak kolaylaşır.` },
+  params: { label: 'Çok parametre', icon: 'list-plus', color: '#ff9a3d', help: `${MANY_PARAMS}'ten fazla parametre alan metotlar; çağıran tarafı zorlar.` },
+  unused: { label: 'Kullanılmıyor', icon: 'ghost', color: '#a78bfa', help: 'Kodun hiçbir yerinden kullanılmıyor gibi görünenler; silinebilir ya da eksik bağlanmış olabilir.' },
+  deps:   { label: 'Çok bağımlı', icon: 'link', color: '#ff4fa3', help: `${MANY_DEPS}'den fazla class'a bağlı olanlar; biri değişince bu da etkilenir.` },
+};
+let issues = [];
+
+function paramCount(signature) {
+  const open = signature.indexOf('(');
+  if (open < 0) return 0;
+  const inside = signature.slice(open + 1, signature.lastIndexOf(')')).trim();
+  if (!inside) return 0;
+  let depth = 0, count = 1;
+  for (const ch of inside) {
+    if (ch === '<' || ch === '(' || ch === '[') depth++;
+    else if (ch === '>' || ch === ')' || ch === ']') depth--;
+    else if (ch === ',' && depth === 0) count++;
+  }
+  return count;
+}
+
+function computeHealth() {
+  issues = [];
+  const add = (t, m, kind, text) => issues.push({ t, m, kind, text });
+  for (const t of data.types) {
+    if (!t.summary) add(t, null, 'note', 'Açıklama notu yok');
+    const usedBySomeone = data.edges.some(e => e.to === t.id && e.from !== t.id);
+    // Unity creates MonoBehaviours and ScriptableObjects itself (also through a parent class), so "nobody uses it" means nothing for them.
+    if (!usedBySomeone && !unityMade(t) && !t.isStatic) add(t, null, 'unused', 'Hiçbir class bunu kullanmıyor gibi');
+    const deps = new Set(data.edges.filter(e => e.from === t.id && e.to !== t.id).map(e => e.to)).size;
+    if (deps > MANY_DEPS) add(t, null, 'deps', `${deps} class'a bağlı`);
+    for (const m of t.members) {
+      if (!m.summary) add(t, m, 'note', 'Açıklama notu yok');
+      if ((m.kind === 'method' || m.kind === 'constructor') && m.lines > LONG_METHOD) add(t, m, 'long', `${m.lines} satır`);
+      const params = paramCount(m.signature);
+      if (params > MANY_PARAMS) add(t, m, 'params', `${params} parametre`);
+      const usedElsewhere = (callers.get(t.id + '.' + m.name) || []).some(c => !(c.type.id === t.id && c.member.name === m.name));
+      if (m.access === 'private' && !m.unityCallback && (m.kind === 'method' || m.kind === 'field') && !usedElsewhere)
+        add(t, m, 'unused', 'Hiçbir yerden kullanılmıyor');
+    }
+  }
+}
+
+const unityMade = t => !!t.unityBase || t.baseTypes.some(b => byId.has(b) && unityMade(byId.get(b)));
+const issuesOf = (t, m) => issues.filter(i => i.t === t && i.m === (m || null));
+const issueTag = i => el('span', { class: 'badge', title: HEALTH[i.kind].help }, tile(HEALTH[i.kind].icon, HEALTH[i.kind].color, 'sm'), HEALTH[i.kind].label + ' · ' + i.text);
+const newTag = () => el('span', { class: 'newTag' }, 'YENİ');
+
+function renderHealth() {
+  const box = document.getElementById('detail');
+  const kinds = Object.keys(HEALTH).filter(k => issues.some(i => i.kind === k));
+  box.replaceChildren(...[
+    el('div', { class: 'groupHead' }, tile('heartbeat', '#4ade80'), 'Sağlık raporu'),
+    el('h3', {}, issues.length ? `${issues.length} uyarı` : 'Temiz'),
+    el('p', { class: 'summary' }, 'Kodu otomatik tarayan kontroller; her push\'ta yenilenir. Uyarı hata demek değil, "buraya bir bak" demek.'),
+    el('div', { class: 'chips' }, kinds.map(k => el('span', { class: 'badge', title: HEALTH[k].help }, tile(HEALTH[k].icon, HEALTH[k].color, 'sm'),
+      `${HEALTH[k].label}: ${issues.filter(i => i.kind === k).length}`))),
+    ...kinds.map(k => el('div', {}, el('h2', {}, tile(HEALTH[k].icon, HEALTH[k].color, 'sm'), HEALTH[k].label),
+      el('p', { class: 'rel' }, HEALTH[k].help),
+      issues.filter(i => i.kind === k).map(i => el('div', { class: 'issueRow' },
+        typeChip(i.t.id, i.m ? `${i.t.name}.${i.m.name}` : i.t.name), el('span', {}, i.text))))),
+  ]);
+  box.scrollTop = 0;
+}
+
+// ---------- New in the last commit that changed the code ----------
+const newClass = t => (t.isNew ? ' isNew' : '') + (!t.isNew && t.hasNewMembers ? ' hasNew' : '');
+
+function renderNew() {
+  const box = document.getElementById('detail');
+  const newTypes = data.types.filter(t => t.isNew);
+  const newMembers = data.types.filter(t => !t.isNew).flatMap(t => t.members.filter(m => m.isNew).map(m => ({ t, m })));
+  const c = data.change;
+  box.replaceChildren(...[
+    el('div', { class: 'groupHead' }, tile('sparkle', '#ffd23f'), 'Yeni gelenler'),
+    el('h3', {}, c.message || 'Son kod değişikliği'),
+    el('p', { class: 'rel' }, [c.date ? new Date(c.date).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }) + ' · ' : '',
+      data.repo && c.sha ? el('a', { href: `https://github.com/${data.repo}/commit/${c.sha}`, target: '_blank', rel: 'noopener' }, 'commit ' + c.sha.slice(0, 7)) : null]),
+    el('p', { class: 'summary' }, 'Kodu değiştiren son commit\'te eklenen class\'lar ve metotlar. Haritada sarı parıltıyla görünürler.'),
+    newTypes.length ? el('div', {}, el('h2', {}, tile('cube', '#ffd23f', 'sm'), `Yeni class'lar (${newTypes.length})`),
+      el('div', { class: 'chips' }, newTypes.map(t => typeChip(t.id)))) : null,
+    newMembers.length ? el('div', {}, el('h2', {}, tile('gear-six', '#ffd23f', 'sm'), `Yeni metot ve alanlar (${newMembers.length})`),
+      el('div', { class: 'chips' }, newMembers.map(({ t, m }) => typeChip(t.id, `${t.name}.${m.name}`)))) : null,
+    !newTypes.length && !newMembers.length ? el('p', { class: 'empty' }, 'Son kod değişikliğinde yeni class ya da metot eklenmemiş; var olanlar değişmiş.') : null,
+  ].filter(Boolean));
+  box.scrollTop = 0;
+}
+
+// ---------- Tours: step through what a method runs, in order, like a debugger ----------
+let tour = null;
+
+const methodById = id => {
+  const typeId = id.slice(0, id.lastIndexOf('.')), name = id.slice(id.lastIndexOf('.') + 1), t = byId.get(typeId);
+  if (!t) return null;
+  const options = t.members.filter(m => m.name === name && m.kind === 'method');
+  const m = options.find(o => o.calls.length) || options[0];
+  return m ? { t, m } : null;
+};
+// Classes that write their own version of an abstract or virtual method (e.g. every action's Tick).
+const overridesOf = (t, m) => data.types.filter(x => x.baseTypes.includes(t.id))
+  .map(x => ({ t: x, m: x.members.find(y => y.name === m.name && y.isOverride) })).filter(o => o.m);
+
+function renderTours() {
+  const box = document.getElementById('detail');
+  const entries = data.types.flatMap(t => t.members.filter(m => m.unityCallback && m.calls.length).map(m => ({ t, m })))
+    .sort((a, b) => a.t.name.localeCompare(b.t.name));
+  box.replaceChildren(...[
+    el('div', { class: 'groupHead' }, tile('path', '#3cc4ff'), 'Turlar'),
+    el('h3', {}, 'Kod nasıl akıyor?'),
+    el('p', { class: 'summary' }, 'Unity\'nin kendisinin çağırdığı metotlardan başlayıp kodun sırayla neleri çalıştırdığını adım adım gez. Turlar koddan otomatik çıkarılır.'),
+    tour ? el('button', { type: 'button', onclick: renderTour }, el('i', { class: 'ph-fill ph-play' }), 'Yarım kalan tura dön') : null,
+    el('h2', {}, tile('play', '#3cc4ff', 'sm'), 'Başlangıç noktaları'),
+    entries.map(({ t, m }) => el('div', { class: 'issueRow' },
+      el('button', { type: 'button', class: 'mini', title: 'Turu başlat', 'aria-label': `${t.name}.${m.name} turunu başlat`, onclick: () => startTour(t, m) }, el('i', { class: 'ph-fill ph-play' })),
+      typeChip(t.id, `${t.name}.${m.name}`), el('span', {}, `${m.calls.length} adım`))),
+  ].filter(Boolean));
+  box.scrollTop = 0;
+}
+
+function startTour(t, m) {
+  tour = { title: `${t.name}.${m.name}`, entry: { t, m }, stack: [{ t, m, idx: 0 }], choice: null, done: false };
+  renderTour();
+}
+
+function tourStep(action) {
+  if (!tour || tour.done) return;
+  tour.choice = null;
+  const f = tour.stack[tour.stack.length - 1];
+  if (action === 'into') {
+    const call = f.m.calls[f.idx];
+    const target = call && methodById(call.to);
+    if (!target) return tourStep('over');
+    const options = [...(target.m.isAbstract ? [] : [target]), ...overridesOf(target.t, target.m)];
+    if (options.length > 1) { tour.choice = options; return renderTour(); }
+    tour.stack.push({ ...options[0], idx: 0 });
+  } else if (action === 'over') {
+    if (f.idx < f.m.calls.length) f.idx++;
+    else return tourStep('out');
+  } else if (action === 'out') {
+    tour.stack.pop();
+    if (!tour.stack.length) tour.done = true;
+    else tour.stack[tour.stack.length - 1].idx++;
+  }
+  renderTour();
+}
+
+function pickOverride(option) {
+  tour.choice = null;
+  tour.stack.push({ ...option, idx: 0 });
+  renderTour();
+}
+
+const callTags = c => [c.cond ? el('span', { class: 'flag', title: 'if, switch ya da ?: içinde: her seferinde çalışmayabilir' }, 'bazen') : null,
+  c.loop ? el('span', { class: 'flag', title: 'Döngü içinde: tekrar tekrar çalışabilir' }, 'döngüde') : null,
+  c.later ? el('span', { class: 'flag', title: 'Lambda içinde: hemen değil, daha sonra çalışır' }, 'sonra') : null];
+
+function renderTour() {
+  const box = document.getElementById('detail');
+  if (!tour) return renderTours();
+  const f = tour.stack[tour.stack.length - 1];
+  const controls = el('div', { class: 'tourBar' },
+    el('button', { type: 'button', onclick: () => tourStep('into'), title: 'Seçili çağrının içine gir (Step Into)' }, el('i', { class: 'ph-fill ph-arrow-elbow-down-right' }), 'İçine gir'),
+    el('button', { type: 'button', onclick: () => tourStep('over'), title: 'Bu çağrıyı geç, sıradakine bak (Step Over)' }, el('i', { class: 'ph-fill ph-skip-forward' }), 'Sonraki'),
+    el('button', { type: 'button', onclick: () => tourStep('out'), title: 'Bu metottan çık, çağırana dön (Step Out)' }, el('i', { class: 'ph-fill ph-arrow-elbow-left-up' }), 'Dışarı çık'),
+    el('button', { type: 'button', onclick: () => { tour = null; clearSelection(); renderTours(); }, title: 'Turu bitir' }, el('i', { class: 'ph-fill ph-stop' }), 'Bitir'));
+
+  if (tour.done) {
+    box.replaceChildren(el('div', { class: 'groupHead' }, tile('path', '#3cc4ff'), 'Tur'), el('h3', {}, 'Tur bitti'),
+      el('p', { class: 'summary' }, `${tour.title} baştan sona gezildi. Unity bunu her karede ya da olay olduğunda yeniden çalıştırır.`),
+      el('button', { type: 'button', onclick: () => startTour(tour.entry.t, tour.entry.m) }, el('i', { class: 'ph-fill ph-arrow-counter-clockwise' }), 'Baştan'),
+      el('button', { type: 'button', onclick: renderTours }, el('i', { class: 'ph-fill ph-list' }), 'Diğer turlar'));
+    return;
+  }
+
+  const stack = el('div', { class: 'stack' }, [...tour.stack].reverse().map((s, i) =>
+    el('div', { class: 'stackRow' + (i === 0 ? ' current' : '') }, tile(groupOf(s.t.group).icon, groupOf(s.t.group).color, 'sm'), `${s.t.name}.${s.m.name}`)));
+
+  const rows = f.m.calls.map((c, i) => {
+    const target = methodById(c.to);
+    const name = target ? `${target.t.name}.${target.m.name}` : c.to.split('.').slice(-2).join('.');
+    return el('div', { class: 'callRow' + (i === f.idx ? ' current' : '') + (i < f.idx ? ' past' : ''),
+      onclick: () => { f.idx = i; tour.choice = null; renderTour(); } },
+      el('span', { class: 'step' }, String(i + 1)), el('div', {},
+        el('div', {}, el('b', {}, name), ' ', ...callTags(c)),
+        target?.m.summary ? el('small', {}, target.m.summary) : null));
+  });
+  rows.push(el('div', { class: 'callRow' + (f.idx >= f.m.calls.length ? ' current' : ''), onclick: () => { f.idx = f.m.calls.length; renderTour(); } },
+    el('span', { class: 'step' }, '■'), el('div', {}, el('b', {}, f.m.calls.length ? 'Metot biter, çağırana döner' : 'Bu metot başka metot çağırmıyor'))));
+
+  box.replaceChildren(...[
+    el('div', { class: 'groupHead' }, tile('path', '#3cc4ff'), 'Tur · ' + tour.title),
+    controls,
+    el('h2', {}, tile('stack', '#c9b8db', 'sm'), 'Çağrı yığını'),
+    stack,
+    el('h2', {}, tile(groupOf(f.t.group).icon, groupOf(f.t.group).color, 'sm'), `${f.t.name}.${f.m.name}`),
+    f.m.summary ? el('p', { class: 'summary' }, f.m.summary) : null,
+    tour.choice ? el('div', { class: 'choice' }, el('p', {}, 'Bu metodu alt sınıflar kendine göre yazıyor. Hangisinin içine girelim?'),
+      el('div', { class: 'chips' }, tour.choice.map(o => el('button', { type: 'button', class: 'chip', style: `--c:var(${groupOf(o.t.group).color})`,
+        onclick: () => pickOverride(o) }, `${o.t.name}.${o.m.name}`)))) : null,
+    el('div', { class: 'calls' }, rows),
+    el('p', { class: 'rel' }, '"bazen": if içinde, her seferinde çalışmayabilir · "döngüde": tekrar tekrar çalışabilir · "sonra": hemen değil, daha sonra çalışır'),
+  ].filter(Boolean));
+
+  // Map follows the tour: the current class takes the stage, the class being called glows.
+  if (selected !== f.t.id) { selected = f.t.id; buildList(document.getElementById('search').value); focusOn(f.t.id); }
+  cy.nodes().removeClass('tourNext');
+  const next = f.m.calls[f.idx] && methodById(f.m.calls[f.idx].to);
+  if (next && next.t.id !== f.t.id) cy.nodes().filter(n => (n.data('target') || n.id()) === next.t.id).addClass('tourNext');
+}
+
+// ---------- Edit on GitHub and hand out tasks ----------
+const editUrl = t => `https://github.com/${data.repo}/edit/main/${data.sourceRoot}/${t.file}`;
+
+function actionsFor(t, m) {
+  if (!data.repo) return null;
+  const label = m ? `${t.name}.${m.name}` : t.name;
+  const form = el('div', { class: 'taskForm', hidden: '' });
+  const area = el('textarea', { rows: '3', placeholder: m ? `Örn. "${m.name} içine şunu ekle…"` : `Örn. "${t.name} için şunu değiştir…"`, 'aria-label': 'Görev metni' });
+  const error = el('div', { class: 'formError', role: 'alert' });
+  area.addEventListener('input', () => { error.textContent = ''; });
+  form.append(area, error,
+    el('div', { class: 'tourBar' },
+      el('button', { type: 'button', onclick: () => {
+        const text = area.value.trim();
+        if (!text) { error.textContent = 'Önce ne yapılmasını istediğini yaz.'; area.focus(); return; }
+        const line = m ? m.line : t.line;
+        const where = `${data.sourceRoot}/${t.file}`;
+        const body = [`**Hedef:** \`${label}\`${m ? ` (${m.kind})` : ''}`,
+          `**Dosya:** [${t.file}:${line}](https://github.com/${data.repo}/blob/main/${where}#L${line})`, '', '**İstek:**', text, '', '_Kod haritasından açıldı._'].join('\n');
+        const title = `[Görev] ${label}: ${text.split('\n')[0].slice(0, 60)}`;
+        window.open(`https://github.com/${data.repo}/issues/new?labels=gorev&title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`, '_blank', 'noopener');
+      } }, el('i', { class: 'ph-fill ph-paper-plane-tilt' }), 'GitHub\'da görev aç'),
+      el('span', { class: 'rel' }, 'Repo herkese açık; görev kaydı da herkese açık olur.')));
+  const toggle = () => { form.hidden = !form.hidden; if (!form.hidden) area.focus(); };
+  const line = m ? m.line : t.line;
+  const bar = el('div', { class: m ? 'memberActions' : 'tourBar' },
+    el('a', { class: 'btn' + (m ? ' mini' : ''), href: `https://github.com/${data.repo}/blob/main/${data.sourceRoot}/${t.file}#L${line}`, target: '_blank', rel: 'noopener', title: 'Kaynağı GitHub\'da gör', 'aria-label': 'Kaynağı gör' },
+      el('i', { class: 'ph-fill ph-eye' }), m ? null : 'Kaynak'),
+    el('a', { class: 'btn' + (m ? ' mini' : ''), href: editUrl(t), target: '_blank', rel: 'noopener', title: 'GitHub\'da düzenle', 'aria-label': 'GitHub\'da düzenle' },
+      el('i', { class: 'ph-fill ph-pencil-simple' }), m ? null : 'Düzenle'),
+    el('button', { type: 'button', class: m ? 'mini' : '', onclick: toggle, title: 'Görev ver', 'aria-label': 'Görev ver' },
+      el('i', { class: 'ph-fill ph-clipboard-text' }), m ? null : 'Görev ver'),
+    m && m.calls?.length ? el('button', { type: 'button', class: 'mini', onclick: () => startTour(t, m), title: 'Buradan tur başlat', 'aria-label': 'Buradan tur başlat' },
+      el('i', { class: 'ph-fill ph-play' })) : null);
+  return [bar, form];
 }
 </script>
 </body>

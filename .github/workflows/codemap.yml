@@ -26,14 +26,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: false
+          fetch-depth: 0 # full history: "new" compares the last code-changing commit with its parent
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
       - name: Scan code
         run: |
-          mkdir -p _site
+          mkdir -p _site _prev
           cp Tools/CodeMap/site/* _site/
-          dotnet run --project Tools/CodeMap -c Release -- Assets/Scripts _site/codemap.json
+          export CHANGE_SHA="$(git log -1 --format=%H -- Assets/Scripts)"
+          export CHANGE_MSG="$(git log -1 --format=%s "$CHANGE_SHA")"
+          export CHANGE_DATE="$(git log -1 --format=%cI "$CHANGE_SHA")"
+          git archive "$CHANGE_SHA^" Assets/Scripts 2>/dev/null | tar -x -C _prev || true
+          dotnet run --project Tools/CodeMap -c Release -- Assets/Scripts _site/codemap.json _prev/Assets/Scripts
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

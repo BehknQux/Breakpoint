@@ -1,5 +1,6 @@
 // Reads the project's C# code with the compiler's own parser and writes codemap.json for the site.
-// Usage: dotnet run --project Tools/CodeMap -- <sourceDir> <outputJson>
+// Usage: dotnet run --project Tools/CodeMap -- <sourceDir> <outputJson> [previousSourceDir]
+// With a previous copy of the code, classes and members that did not exist there are marked isNew.
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -9,6 +10,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 var sourceDir = Path.GetFullPath(args.Length > 0 ? args[0] : "Assets/Scripts");
 var outputPath = Path.GetFullPath(args.Length > 1 ? args[1] : "codemap.json");
+var previousDir = args.Length > 2 && Directory.Exists(args[2]) ? Path.GetFullPath(args[2]) : null;
 
 var parseOptions = new CSharpParseOptions(LanguageVersion.Latest, DocumentationMode.Parse,
     preprocessorSymbols: new[] { "UNITY_EDITOR" });
@@ -61,6 +63,7 @@ var unityCallbacks = new HashSet<string> {
     "Awake", "Start", "Update", "FixedUpdate", "LateUpdate", "OnEnable", "OnDisable", "OnDestroy",
     "OnDrawGizmos", "OnDrawGizmosSelected", "OnValidate", "OnGUI", "OnApplicationQuit", "Reset" };
 
+var (oldTypes, oldMembers) = previousDir != null ? SyntaxKeys(previousDir, parseOptions) : (null, null);
 var types = new List<object>();
 var edges = new Dictionary<(string from, string to, string kind), int>();
 
@@ -89,6 +92,7 @@ foreach (var tree in trees)
         }
 
         var members = new List<object>();
+        var hasNewMembers = false;
         IEnumerable<MemberDeclarationSyntax> memberDecls = decl switch
         {
             TypeDeclarationSyntax t => t.Members.Where(m => m is not BaseTypeDeclarationSyntax),
@@ -101,6 +105,8 @@ foreach (var tree in trees)
             var refs = new SortedSet<string>();
             foreach (var node in m.DescendantNodes())
                 Collect(node, model, typeId, refs);
+            var calls = Calls(m, model);
+            var span = m.GetLocation().GetLineSpan();
 
             foreach (var symbol in DeclaredSymbols(m, model))
             {
@@ -116,9 +122,13 @@ foreach (var tree in trees)
                     foreach (var used in TypeAndArgs(valueType).Where(IsOurs))
                         if (Id(used) != typeId) Edge(typeId, Id(used), "uses");
 
+                var memberName = symbol is IMethodSymbol { MethodKind: MethodKind.Constructor } ? type.Name : symbol.Name;
+                var memberIsNew = oldMembers != null && oldTypes.Contains(typeId)
+                    && !oldMembers.Contains(MemberKey(typeId, memberName, symbol is IMethodSymbol pm ? pm.Parameters.Length : -1));
+                hasNewMembers |= memberIsNew;
                 members.Add(new
                 {
-                    name = symbol is IMethodSymbol { MethodKind: MethodKind.Constructor } ? type.Name : symbol.Name,
+                    name = memberName,
                     kind,
                     signature = Signature(symbol),
                     access = symbol.DeclaredAccessibility.ToString().ToLowerInvariant(),
@@ -126,9 +136,12 @@ foreach (var tree in trees)
                     isAbstract = symbol.IsAbstract,
                     isOverride = symbol.IsOverride,
                     unityCallback = symbol is IMethodSymbol && unityCallbacks.Contains(symbol.Name),
-                    line = m.GetLocation().GetLineSpan().StartLinePosition.Line + 1,
+                    line = span.StartLinePosition.Line + 1,
+                    lines = span.EndLinePosition.Line - span.StartLinePosition.Line + 1,
                     summary = Summary(symbol),
                     refs = refs.ToList(),
+                    calls,
+                    isNew = memberIsNew,
                 });
             }
         }
@@ -156,6 +169,8 @@ foreach (var tree in trees)
             unityBase = type.BaseType != null && !IsOurs(type.BaseType) && type.BaseType.SpecialType == SpecialType.None
                 ? type.BaseType.Name : null,
             summary = Summary(type),
+            isNew = oldTypes != null && !oldTypes.Contains(typeId),
+            hasNewMembers,
             members,
         });
     }
@@ -167,6 +182,14 @@ var json = JsonSerializer.Serialize(new
     commit = Environment.GetEnvironmentVariable("GITHUB_SHA") ?? "",
     repo = Environment.GetEnvironmentVariable("GITHUB_REPOSITORY") ?? "",
     sourceRoot = (args.Length > 0 ? args[0] : "Assets/Scripts").Replace('\\', '/').TrimEnd('/'),
+    // The commit that last changed the code; "new" means new in that commit.
+    change = new
+    {
+        sha = Environment.GetEnvironmentVariable("CHANGE_SHA") ?? "",
+        message = Environment.GetEnvironmentVariable("CHANGE_MSG") ?? "",
+        date = Environment.GetEnvironmentVariable("CHANGE_DATE") ?? "",
+        compared = previousDir != null,
+    },
     types,
     edges = edges.Select(e => new { from = e.Key.from, to = e.Key.to, kind = e.Key.kind, count = e.Value }),
 }, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
@@ -215,6 +238,100 @@ void Collect(SyntaxNode node, SemanticModel model, string typeId, SortedSet<stri
             Edge(typeId, Id(t), "uses");
             break;
     }
+}
+
+// Calls to our own methods in the order they run (inner calls before the call that uses their result),
+// flagged when they only run sometimes (if/switch/?:/&&/?.), repeat (loops) or run later (lambdas).
+List<object> Calls(MemberDeclarationSyntax member, SemanticModel model)
+{
+    var list = new List<object>();
+    foreach (var inv in member.DescendantNodes().OfType<InvocationExpressionSyntax>().OrderBy(i => i.Span.End))
+    {
+        var info = model.GetSymbolInfo(inv);
+        if ((info.Symbol ?? info.CandidateSymbols.FirstOrDefault()) is not IMethodSymbol ms) continue;
+        var target = ms.ReducedFrom ?? ms;
+        var owner = target.ContainingType;
+        if (owner == null || !IsOurs(owner) || target.MethodKind != MethodKind.Ordinary) continue;
+
+        bool cond = false, loop = false, later = false;
+        SyntaxNode child = inv;
+        for (var p = inv.Parent; p != null && p != member; child = p, p = p.Parent)
+        {
+            switch (p)
+            {
+                case IfStatementSyntax i when child != i.Condition:
+                case ElseClauseSyntax:
+                case SwitchSectionSyntax:
+                case SwitchExpressionArmSyntax:
+                case CatchClauseSyntax:
+                case ConditionalExpressionSyntax c when child != c.Condition:
+                case ConditionalAccessExpressionSyntax ca when child == ca.WhenNotNull:
+                case BinaryExpressionSyntax b when child == b.Right && (b.IsKind(SyntaxKind.LogicalAndExpression)
+                    || b.IsKind(SyntaxKind.LogicalOrExpression) || b.IsKind(SyntaxKind.CoalesceExpression)):
+                    cond = true;
+                    break;
+                case ForStatementSyntax:
+                case ForEachStatementSyntax:
+                case WhileStatementSyntax:
+                case DoStatementSyntax:
+                    loop = true;
+                    break;
+                case AnonymousFunctionExpressionSyntax:
+                case LocalFunctionStatementSyntax:
+                    later = true;
+                    break;
+            }
+        }
+        list.Add(new { to = $"{Id(owner)}.{target.Name}", cond, loop, later, line = inv.GetLocation().GetLineSpan().StartLinePosition.Line + 1 });
+    }
+    return list;
+}
+
+static string MemberKey(string typeId, string name, int parameterCount) => $"{typeId}.{name}/{parameterCount}";
+
+// Class and member names of an older copy of the code, read from syntax alone (no compile needed).
+static (HashSet<string> types, HashSet<string> members) SyntaxKeys(string dir, CSharpParseOptions options)
+{
+    var typeKeys = new HashSet<string>();
+    var memberKeys = new HashSet<string>();
+    foreach (var path in Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories))
+    {
+        var root = CSharpSyntaxTree.ParseText(File.ReadAllText(path), options).GetRoot();
+        foreach (var decl in root.DescendantNodes().OfType<BaseTypeDeclarationSyntax>())
+        {
+            var parts = new List<string>();
+            for (SyntaxNode n = decl; n != null; n = n.Parent)
+            {
+                if (n is BaseTypeDeclarationSyntax t)
+                    parts.Insert(0, t.Identifier.Text + ((t as TypeDeclarationSyntax)?.TypeParameterList?.ToString() ?? ""));
+                else if (n is BaseNamespaceDeclarationSyntax ns)
+                    parts.Insert(0, ns.Name.ToString());
+            }
+            var id = string.Join(".", parts);
+            typeKeys.Add(id);
+            IEnumerable<MemberDeclarationSyntax> members = decl switch
+            {
+                TypeDeclarationSyntax t => t.Members,
+                EnumDeclarationSyntax e => e.Members,
+                _ => Enumerable.Empty<MemberDeclarationSyntax>()
+            };
+            foreach (var m in members)
+            {
+                switch (m)
+                {
+                    case MethodDeclarationSyntax md: memberKeys.Add(MemberKey(id, md.Identifier.Text, md.ParameterList.Parameters.Count)); break;
+                    case ConstructorDeclarationSyntax cd: memberKeys.Add(MemberKey(id, decl.Identifier.Text, cd.ParameterList.Parameters.Count)); break;
+                    case PropertyDeclarationSyntax pd: memberKeys.Add(MemberKey(id, pd.Identifier.Text, -1)); break;
+                    case EventDeclarationSyntax ed: memberKeys.Add(MemberKey(id, ed.Identifier.Text, -1)); break;
+                    case EnumMemberDeclarationSyntax em: memberKeys.Add(MemberKey(id, em.Identifier.Text, -1)); break;
+                    case BaseFieldDeclarationSyntax fd:
+                        foreach (var v in fd.Declaration.Variables) memberKeys.Add(MemberKey(id, v.Identifier.Text, -1));
+                        break;
+                }
+            }
+        }
+    }
+    return (typeKeys, memberKeys);
 }
 
 void Edge(string from, string to, string kind)
