@@ -17,6 +17,8 @@ namespace Breakpoint.Game
         public float respawnDelay = 3f;
         /// <summary>Arenadaki her takımda oluşturulacak bot sayısı.</summary>
         public int botsPerTeam = 3;
+        /// <summary>Bot başına saniyede gönderilen konum olayı (E1) sayısı; hacmin ~%40'ı buradan gelir.</summary>
+        [Min(0.1f)] public float positionEventsPerSecond = 5f;
         /// <summary>Maçın rastgeleliğini tekrarlanabilir kılan tohum değeri; 0 bırakılırsa her çalışmada rastgele seçilir.</summary>
         [Tooltip("0 = random every run")] public int seed;
 

@@ -64,6 +64,80 @@ namespace Breakpoint.Telemetry
         public PositionEvent() : base(EventTypes.Position) { }
     }
 
+    /// <summary>E2: Bir botun yeni bir rakibi görüş alanına aldığı an.</summary>
+    [Serializable]
+    public class TargetSpottedEvent : TelemetryEvent
+    {
+        public string target_id;
+        public float distance;
+        public TargetSpottedEvent() : base(EventTypes.TargetSpotted) { }
+    }
+
+    /// <summary>E3: Her atış. turn_angle_200ms, atıştan önceki 200 ms'de namlunun kaç derece döndüğüdür (aimbot izi).</summary>
+    [Serializable]
+    public class ShotEvent : TelemetryEvent
+    {
+        public string weapon;
+        public float x, y, yaw;
+        public float turn_angle_200ms;
+        public string target_id;
+        public float distance;
+        public bool hit;
+        public ShotEvent() : base(EventTypes.Shot) { }
+    }
+
+    /// <summary>E4: Her isabet; hasarı alan oyuncu adına gönderilir.</summary>
+    [Serializable]
+    public class DamageEvent : TelemetryEvent
+    {
+        public string attacker_id;
+        public string target_id;
+        public float amount;
+        public string weapon;
+        public DamageEvent() : base(EventTypes.Damage) { }
+    }
+
+    /// <summary>E5: Her ölüm; ölen oyuncu adına gönderilir.</summary>
+    [Serializable]
+    public class DeathEvent : TelemetryEvent
+    {
+        public string killer_id;
+        public string victim_id;
+        public string weapon;
+        public float x, y;
+        public DeathEvent() : base(EventTypes.Death) { }
+    }
+
+    /// <summary>E6: Yeniden doğuş (maç başındaki ilk doğuş dahil).</summary>
+    [Serializable]
+    public class RespawnEvent : TelemetryEvent
+    {
+        public float x, y;
+        public RespawnEvent() : base(EventTypes.Respawn) { }
+    }
+
+    /// <summary>E12: Maç başı. player_id boş, team_id -1: oyuncuya değil maça ait.</summary>
+    [Serializable]
+    public class MatchStartEvent : TelemetryEvent
+    {
+        public string map;
+        public int teams;
+        public string[] players;
+        public string[] loadouts; // players ile aynı sırada
+        public string ab_group;
+        public MatchStartEvent() : base(EventTypes.MatchStart) { }
+    }
+
+    /// <summary>E13: Maç sonu. scores dizi indisi takım numarasıdır.</summary>
+    [Serializable]
+    public class MatchEndEvent : TelemetryEvent
+    {
+        public int winner_team;
+        public int[] scores;
+        public float duration;
+        public MatchEndEvent() : base(EventTypes.MatchEnd) { }
+    }
+
     /// <summary>
     /// Telemetri olaylarının event_type alanında kullanılan standart metin sabitlerini tek yerde toplar.
     /// PositionEvent ve gelecekteki diğer TelemetryEvent alt sınıfları yazım hatasını önlemek için buradaki sabitleri kullanır.

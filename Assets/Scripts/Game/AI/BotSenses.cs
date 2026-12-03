@@ -36,7 +36,15 @@ namespace Breakpoint.Game
             if (context.Target == null || !CanSee(context.Target))
             {
                 context.Target = FindNearestVisibleEnemy();
-                if (context.Target != null) context.SeenSince = now;
+                if (context.Target != null)
+                {
+                    context.SeenSince = now;
+                    context.Self.Emit(new Breakpoint.Telemetry.TargetSpottedEvent
+                    {
+                        target_id = context.Target.PlayerId,
+                        distance = Vector3.Distance(context.Self.transform.position, context.Target.transform.position),
+                    });
+                }
             }
 
             if (context.Target != null)

@@ -1,4 +1,5 @@
 using System;
+using Breakpoint.Telemetry;
 using UnityEngine;
 
 namespace Breakpoint.Game
@@ -13,6 +14,8 @@ namespace Breakpoint.Game
     {
         /// <summary>Karakterin göz ve namlu yüksekliği (0.8 m); 1 metrelik blokların altında kaldığı için duvarlar tam siper sağlar.</summary>
         public const float EyeHeight = 0.8f; // below 1 m block tops, so blocks are full cover
+        /// <summary>Telemetride yazılan silah adı; şimdilik tek silah var.</summary>
+        const string Weapon = "rifle";
 
         /// <summary>Karakterin ait olduğu takım numarası (0 ile 3 arası); dost ve düşman ayrımında kullanılır.</summary>
         public int Team { get; private set; }
@@ -45,10 +48,22 @@ namespace Breakpoint.Game
         /// <summary>Karakterin en son hasar aldığı an; can yenilenmesi için bekleme süresini ölçer.</summary>
         float lastHitAt;
 
+        /// <summary>Telemetri zarfına yazılan maç ve oturum kimlikleri.</summary>
+        string matchId, sessionId;
+        /// <summary>Bir sonraki konum olayının zamanı; hız hesabı için son örneğin konumu ve zamanı.</summary>
+        float nextPositionAt, lastSampleTime;
+        Vector3 lastSamplePos;
+        /// <summary>50 ms'de bir alınan son 4 yaw örneği; en eskisi ~200 ms öncesini verir (shot.turn_angle_200ms).</summary>
+        readonly float[] yawHistory = new float[4];
+        int yawIndex;
+        float nextYawSample;
+
         /// <summary>MatchManager botu kurarken çağrılır; takım, kimlik ve canı atar, görsellerle çarpıştırıcıyı önbelleğe alır ve ekranlı modda mermi izini ekler.</summary>
-        public void Init(int team, string playerId, GameSettings s)
+        public void Init(int team, string playerId, GameSettings s, string matchId)
         {
             Team = team; PlayerId = playerId; settings = s;
+            this.matchId = matchId;
+            sessionId = $"s_{playerId}_1"; // shortcut: one session per bot until sessions exist (GDD 8.7)
             Health = s.maxHealth;
             renderers = GetComponentsInChildren<Renderer>();
             body = GetComponent<Collider>();
@@ -68,6 +83,31 @@ namespace Breakpoint.Game
             if (tracer != null && tracer.enabled && Time.time >= tracerUntil) tracer.enabled = false;
             if (Alive && settings.regenRate > 0f && Time.time - lastHitAt > settings.regenDelay)
                 Health = Mathf.Min(settings.maxHealth, Health + settings.regenRate * Time.deltaTime);
+
+            if (!Alive) return;
+            float now = Time.time;
+            if (now >= nextYawSample)
+            {
+                nextYawSample = now + 0.05f;
+                yawHistory[yawIndex] = Yaw;
+                yawIndex = (yawIndex + 1) % yawHistory.Length;
+            }
+            if (now >= nextPositionAt)
+            {
+                nextPositionAt = now + 1f / settings.positionEventsPerSecond;
+                Vector3 p = transform.position;
+                float speed = now > lastSampleTime ? Vector3.Distance(p, lastSamplePos) / (now - lastSampleTime) : 0f;
+                lastSamplePos = p; lastSampleTime = now;
+                Emit(new PositionEvent { x = p.x, y = p.z, yaw = Yaw, speed = speed, health = Health });
+            }
+        }
+
+        /// <summary>Olayın ortak zarfını (maç, oturum, oyuncu, takım, zaman) doldurup Kafka'ya gönderir.</summary>
+        public void Emit(TelemetryEvent e)
+        {
+            e.match_id = matchId; e.session_id = sessionId; e.player_id = PlayerId; e.team_id = Team;
+            e.sim_time = Time.timeAsDouble;
+            TelemetryService.Emit(e);
         }
 
         /// <summary>Karakteri yatay düzlemde verilen yöne doğru temel hız ve hız çarpanıyla hareket ettirir; yön vektörünü en fazla 1 uzunluğa kırpar.</summary>
@@ -88,8 +128,9 @@ namespace Breakpoint.Game
 
         /// <summary>Göz hizasından verilen yaw açısı yönünde menzil boyunca ışın atar, 0.05 saniyelik mermi izi çizer ve canlı bir karakter vurulursa hasar verip onu döndürür.</summary>
         // Fires along the given yaw. Returns the character hit, or null.
-        public Character Fire(float yaw)
+        public Character Fire(float yaw, Character aimedAt = null)
         {
+            float turned = Mathf.Abs(Mathf.DeltaAngle(yawHistory[yawIndex], Yaw)); // oldest sample
             Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
             Vector3 end = Eye + dir * settings.range;
             Character hit = null;
@@ -104,6 +145,15 @@ namespace Breakpoint.Game
                 tracer.SetPosition(0, Eye); tracer.SetPosition(1, end);
                 tracer.enabled = true; tracerUntil = Time.time + 0.05f;
             }
+            Character target = hit != null ? hit : aimedAt;
+            Emit(new ShotEvent
+            {
+                weapon = Weapon, x = transform.position.x, y = transform.position.z, yaw = Mathf.Repeat(yaw, 360f),
+                turn_angle_200ms = turned,
+                target_id = target != null ? target.PlayerId : "",
+                distance = target != null ? Vector3.Distance(transform.position, target.transform.position) : 0f,
+                hit = hit != null,
+            });
             if (hit != null) hit.TakeDamage(settings.damage, this);
             return hit;
         }
@@ -114,8 +164,15 @@ namespace Breakpoint.Game
             if (!Alive) return;
             lastHitAt = Time.time;
             Health = Mathf.Max(0f, Health - amount);
+            string attackerId = attacker != null ? attacker.PlayerId : "";
+            Emit(new DamageEvent { attacker_id = attackerId, target_id = PlayerId, amount = amount, weapon = Weapon });
             if (!Alive)
             {
+                Emit(new DeathEvent
+                {
+                    killer_id = attackerId, victim_id = PlayerId, weapon = Weapon,
+                    x = transform.position.x, y = transform.position.z,
+                });
                 SetVisible(false);
                 Died?.Invoke(this, attacker);
             }
@@ -127,6 +184,9 @@ namespace Breakpoint.Game
             transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
             Health = settings.maxHealth;
             SetVisible(true);
+            lastSamplePos = position; lastSampleTime = Time.time; // teleport must not read as speed
+            for (int i = 0; i < yawHistory.Length; i++) yawHistory[i] = yaw;
+            Emit(new RespawnEvent { x = position.x, y = position.z });
         }
 
         /// <summary>Karakterin çarpıştırıcısını, tüm görsellerini ve kapanırken mermi izini topluca açıp kapatır.</summary>
