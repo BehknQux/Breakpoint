@@ -64,7 +64,7 @@ namespace Breakpoint.Game
             if (remaining < 3f && now >= seenSince + reaction * acquisitionNoise && now >= nextFire)
             {
                 nextFire = now + settings.fireInterval;
-                self.Fire(self.Yaw + Gaussian() * aimError);
+                self.Fire(self.Yaw + Gaussian() * aimError, target);
             }
         }
 

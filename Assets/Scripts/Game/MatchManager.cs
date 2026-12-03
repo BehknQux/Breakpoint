@@ -1,6 +1,8 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
+using Breakpoint.Telemetry;
 using UnityEngine;
 
 namespace Breakpoint.Game
@@ -58,10 +60,21 @@ namespace Breakpoint.Game
             }
             MatchId = Guid.NewGuid().ToString();
             rng = new System.Random(settings.seed != 0 ? settings.seed : Environment.TickCount);
+            // The Arena scene has no TelemetryService object; create one so every match streams to Kafka.
+            if (TelemetryService.Instance == null) new GameObject("Telemetry").AddComponent<TelemetryService>();
             CheckSpawnsConnected();
             for (int team = 0; team < teamSpawns.Length; team++)
             for (int i = 0; i < settings.botsPerTeam; i++)
                 CreateBot(team, i);
+            EmitMatchEvent(new MatchStartEvent
+            {
+                map = gameObject.scene.name,
+                teams = teamSpawns.Length,
+                players = Characters.Select(c => c.PlayerId).ToArray(),
+                loadouts = Characters.Select(_ => "rifle").ToArray(),
+                ab_group = "",
+            });
+            foreach (var c in Characters) c.Respawn(SpawnPoint(c.Team), FacingCenter(c.Team)); // after match_start
             timeLeft = settings.matchDuration;
             Running = true;
         }
@@ -75,6 +88,13 @@ namespace Breakpoint.Game
             {
                 timeLeft = 0f;
                 Running = false;
+                int best = teamKills.Max();
+                EmitMatchEvent(new MatchEndEvent
+                {
+                    winner_team = best > 0 && teamKills.Count(k => k == best) == 1 ? Array.IndexOf(teamKills, best) : -1, // -1 = draw
+                    scores = (int[])teamKills.Clone(),
+                    duration = settings.matchDuration,
+                });
                 Debug.Log($"[Match] {MatchId} ended. Kills per team: {string.Join(", ", teamKills)}");
             }
         }
@@ -101,7 +121,7 @@ namespace Breakpoint.Game
             nose.GetComponent<Renderer>().sharedMaterial = teamMaterials[team];
 
             var character = root.AddComponent<Character>();
-            character.Init(team, $"bot-{team + 1}-{index + 1}", settings);
+            character.Init(team, $"bot-{team + 1}-{index + 1}", settings, MatchId);
             character.Died += OnDied;
 
             var profile = profiles[(team * settings.botsPerTeam + index) % profiles.Length];
@@ -110,9 +130,15 @@ namespace Breakpoint.Game
             int seed = rng.Next();
             var brain = root.AddComponent<UtilityBrain>();
             brain.Init(character, this, grid, settings, actions, profile, cheatOrNull, skill, seed);
-
-            character.Respawn(SpawnPoint(team), FacingCenter(team));
             Characters.Add(character);
+        }
+
+        /// <summary>Maça ait (oyuncuya ait olmayan) olayı gönderir: player_id boş, team_id -1.</summary>
+        void EmitMatchEvent(TelemetryEvent e)
+        {
+            e.match_id = MatchId; e.session_id = ""; e.player_id = ""; e.team_id = -1;
+            e.sim_time = Time.timeAsDouble;
+            TelemetryService.Emit(e);
         }
 
         /// <summary>Bir karakter öldüğünde rakip takımın skorunu artırır ve kurban için gecikmeli yeniden doğuş başlatır.</summary>
