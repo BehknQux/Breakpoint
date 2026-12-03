@@ -527,10 +527,11 @@ function enableMiddleMousePan(container, current) {
 
 const touches = (edge, id) => edge.data('pairs').some(([a, b]) => a === id || b === id);
 
-// Switched-off kinds stay hidden, except on the selected class and for what a line-less box itself uses.
+// Switched-off kinds stay hidden, except on the selected class and on a box that would otherwise have no line:
+// that box shows every relation it has, both ways.
 function applyEdgeFilter() {
   const linked = new Set(cy.edges().filter(e => !hiddenKinds.has(e.data('kind'))).flatMap(e => [e.data('source'), e.data('target')]));
-  const lonely = e => !linked.has(e.data('source'));
+  const lonely = e => !linked.has(e.data('source')) || !linked.has(e.data('target'));
   cy.edges().forEach(e => {
     const off = hiddenKinds.has(e.data('kind')), mine = (selected && touches(e, selected)) || e === selectedEdge;
     e.toggleClass('hiddenKind', off && !lonely(e) && !mine);
