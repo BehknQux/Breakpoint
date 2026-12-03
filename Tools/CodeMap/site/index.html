@@ -306,23 +306,29 @@ function buildList(query) {
 
 // Folders whose classes all derive from the same project class (e.g. every action derives from BotAction)
 // are drawn as one list card, so adding more of them grows the card downwards instead of the map sideways.
+// List cards: one tall box whose rows are classes, so arrows to any of them collapse into one.
+// A folder whose classes all share a base becomes a card in its parent; in a mixed folder,
+// 3+ siblings of one of our base classes get their own card inside it.
 function cardFolders() {
-  const byFolder = new Map();
-  for (const t of data.types) {
-    if (!byFolder.has(t.group)) byFolder.set(t.group, []);
-    byFolder.get(t.group).push(t);
-  }
+  const byKey = (list, key) => list.reduce((m, t) => m.set(key(t), [...(m.get(key(t)) || []), t]), new Map());
+  const byName = (a, b) => a.name.localeCompare(b.name);
   const cards = new Map();
-  for (const [folder, types] of byFolder) {
+  for (const [folder, types] of byKey(data.types, t => t.group)) {
     const base = types[0].baseTypes[0];
-    if (types.length >= 2 && base && types.every(t => t.baseTypes[0] === base))
-      cards.set(folder, types.sort((a, b) => a.name.localeCompare(b.name)));
+    if (types.length >= 2 && base && types.every(t => t.baseTypes[0] === base)) {
+      cards.set(folder, { types: types.sort(byName), folder, parent: upPath(folder), label: folderLabel(folder) });
+      continue;
+    }
+    for (const [b, kids] of byKey(types.filter(t => byId.has(t.baseTypes[0])), t => t.baseTypes[0]))
+      if (kids.length >= 3)
+        cards.set(folder + '#' + b, { types: kids.sort(byName), folder, parent: folder, label: upper(byId.get(b).name + ' türleri') });
   }
   return cards;
 }
 
+const upPath = p => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
 const folderLabel = path => upper(GROUPS.find(g => g.prefix === path)?.label || path.split('/').pop());
-const cardLabel = (folder, count) => `${folderLabel(folder)} (${count})`;
+const cardLabel = card => `${card.label} (${card.types.length})`;
 const HEAD_W = s => textW(s, `700 14px ${HEAD_FONT}`) + 10;
 
 // Shared look of both maps: filled class boxes, dashed folder frames, coloured arrows with their relation name.
@@ -377,7 +383,8 @@ function mapStyle() {
 
 async function buildGraph() {
   const cards = cardFolders();
-  const drawnId = id => cards.has(byId.get(id).group) ? 'card:' + byId.get(id).group : id;
+  const cardOf = new Map([...cards].flatMap(([key, c]) => c.types.map(t => [t.id, key])));
+  const drawnId = id => cardOf.has(id) ? 'card:' + cardOf.get(id) : id;
 
   // ELK graph: folders are containers, classes are boxes, list cards are single tall boxes.
   const root = { id: 'root', children: [], edges: [], layoutOptions: {
@@ -395,13 +402,12 @@ async function buildGraph() {
     containers.set(path, node);
     return node;
   };
-  for (const [folder, types] of cards) {
-    const parent = container(folder.includes('/') ? folder.slice(0, folder.lastIndexOf('/')) : '');
-    parent.children.push({ id: 'card:' + folder, width: Math.max(HEAD_W(cardLabel(folder, types.length)), ...types.map(t => textW(t.name))) + 36,
-      height: CARD_HEAD + types.length * ROW_H + 8 });
+  for (const [key, card] of cards) {
+    container(card.parent).children.push({ id: 'card:' + key, width: Math.max(HEAD_W(cardLabel(card)), ...card.types.map(t => textW(t.name))) + 36,
+      height: CARD_HEAD + card.types.length * ROW_H + 8 });
   }
   for (const t of data.types) {
-    if (!cards.has(t.group)) container(t.group).children.push({ id: t.id, width: textW(t.name) + 28, height: NODE_H });
+    if (!cardOf.has(t.id)) container(t.group).children.push({ id: t.id, width: textW(t.name) + 28, height: NODE_H });
   }
 
   // One arrow per drawn pair: the strongest relation wins; `pairs` remembers which classes it stands for.
@@ -416,8 +422,8 @@ async function buildGraph() {
     drawn.set(key, d);
   }
   // Each edge lives in the deepest folder holding both ends; ELK then gives its route relative to that folder.
-  const up = p => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
-  const parentPath = id => id.startsWith('card:') ? up(id.slice(5)) : byId.get(id).group;
+  const up = upPath;
+  const parentPath = id => id.startsWith('card:') ? cards.get(id.slice(5)).parent : byId.get(id).group;
   const lca = (a, b) => { while (a && a !== b && !(b + '/').startsWith(a + '/')) a = up(a); return a; };
   for (const d of drawn.values()) {
     const shared = lca(parentPath(d.s), parentPath(d.t));
@@ -442,8 +448,8 @@ async function buildGraph() {
           position: center, classes: 'folder' });
         visit(c0, depth + 1, c.x, c.y);
       } else if (c.id.startsWith('card:')) {
-        const folder = c.id.slice(5), types = cards.get(folder), color = css(groupOf(folder).color);
-        elements.push({ group: 'nodes', data: { id: c.id, label: cardLabel(folder, types.length), w: c.width, h: c.height, color, z: depth },
+        const card = cards.get(c.id.slice(5)), types = card.types, color = css(groupOf(card.folder).color);
+        elements.push({ group: 'nodes', data: { id: c.id, label: cardLabel(card), w: c.width, h: c.height, color, z: depth },
           position: center, classes: 'card' });
         types.forEach((t, i) => elements.push({ group: 'nodes', data: { id: t.id, label: t.name, w: c.width - 12, h: ROW_H - 3, color, card: c.id },
           position: { x: center.x, y: c.y + CARD_HEAD + i * ROW_H + ROW_H / 2 }, classes: 'type row' + (t.isAbstract ? ' abstract' : '') + newClass(t) }));
