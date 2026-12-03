@@ -25,7 +25,7 @@ namespace Breakpoint.Game
         /// <summary>Yeni bir A* yol aramasının yapılabileceği en erken zaman; en fazla 0.5 saniyede bir yol yenilenir.</summary>
         float nextRepath;
 
-        /// <summary>Son yol bulma isteğinin başarısız olup olmadığını bildirir; örneğin PatrolAction bununla ulaşılamaz noktayı iptal eder.</summary>
+        /// <summary>Son yol bulma isteğinin başarısız olup olmadığını bildirir; örneğin DoObjectiveAction bununla ulaşılamaz noktayı iptal eder.</summary>
         public bool Failed { get; private set; }
         /// <summary>Botun hâlâ takip etmesi gereken bir yol noktası olup olmadığını söyler.</summary>
         public bool HasPath => pathIndex < path.Count;

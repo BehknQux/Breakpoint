@@ -5,7 +5,7 @@ namespace Breakpoint.Game
 {
     /// <summary>
     /// Arenayı 1x1 metrelik yürünür/engelli hücrelere bölen harita ızgarası; A* yol bulma, BFS ile siper arama ve 2B görüş hattı testi sunar.
-    /// BotMover yol almak için, FleeAction saklanma noktası bulmak için, PatrolAction rastgele hedef seçmek için ve MatchManager doğuş kontrolleri için bunu kullanır.
+    /// BotMover yol almak için, FleeAction saklanma noktası bulmak için, DoObjectiveAction rastgele hedef seçmek için ve MatchManager doğuş kontrolleri için bunu kullanır.
     /// </summary>
     // 1 m walkability grid read from the scene's colliders, plus A* pathfinding (GDD 5.1).
     // Cell (x, z) covers world [x, x+1) x [z, z+1).
@@ -32,7 +32,7 @@ namespace Breakpoint.Game
         int[] bfsStamp;
         /// <summary>Her TryFindHidingPoint çağrısında 1 artırılan BFS tur sayacı; diziyi temizleme maliyetini ortadan kaldırır.</summary>
         int bfsRun;
-        /// <summary>Rastgele devriye noktası seçerken hızlı çekim yapabilmek için tüm yürünür hücrelerin düzleştirilmiş indisleri.</summary>
+        /// <summary>Rastgele görev noktası seçerken hızlı çekim yapabilmek için tüm yürünür hücrelerin düzleştirilmiş indisleri.</summary>
         int[] walkableCells;
         /// <summary>Arenada tespit edilen toplam yürünür hücre sayısı.</summary>
         int walkableCount;

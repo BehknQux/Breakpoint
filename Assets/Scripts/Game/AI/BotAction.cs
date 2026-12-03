@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Breakpoint.Game
 {
     /// <summary>
-    /// Tüm bot eylemlerinin (saldır, kovala, kaç, devriye) ortak ScriptableObject taban sınıfı; tüm botlar tarafından paylaşıldığı için kendi içinde bot durumu tutmaz.
+    /// Tüm bot eylemlerinin (saldır, kovala, kaç, görev) ortak ScriptableObject taban sınıfı; tüm botlar tarafından paylaşıldığı için kendi içinde bot durumu tutmaz.
     /// UtilityBrain her karar anında buradaki Consideration puanlarını hesaplar ve kazanan eylemin Enter, Tick, Exit metotlarını çağırır.
     /// </summary>
     // Shared ScriptableObject asset; must hold no per-bot state.

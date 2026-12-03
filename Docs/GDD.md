@@ -167,7 +167,7 @@ Model bunların hiçbirini doğrudan görmez, sadece davranışın izlerini gör
 | `Novice` | Kararları rastgele ve verimsiz | Yüksek karar gürültüsü, düşük beceri |
 
 - Hepsi aynı karar yapısını kullanır, sadece parametreler farklıdır.
-- **Karar:** Karar yapısı fayda tabanlı (utility AI): her olası eylem bir puan alır, en yüksek puanlı seçilir, puanlara gürültü eklenir. Kod: `Assets/Scripts/Game/AI`, veri: `Assets/Data/AI`. Eylemler şimdilik `Attack`, `Chase`, `Flee`, `Patrol`; botlar yalnızca gördüklerini bilir.
+- **Karar:** Karar yapısı fayda tabanlı (utility AI): her olası eylem bir puan alır, en yüksek puanlı seçilir, puanlara gürültü eklenir. Kod: `Assets/Scripts/Game/AI`, veri: `Assets/Data/AI`. Eylemler şimdilik `Attack`, `Chase`, `Flee`, `DoObjective`. `DoObjective` genel görev eylemidir: botun ana görevini profiline göre seçer (çekirdek, kule, rakip arama). Görev mekaniği gelene kadar rastgele yürür; botlar yalnızca gördüklerini bilir.
 - Demo için tek profil yeterli.
 
 ### 8.4 Nişan modeli — **Karar**
@@ -417,3 +417,4 @@ Aşağıdakiler kodda sabit değil, ayar dosyalarında (ScriptableObject) durur.
 | 2026-11-28 | Oyunun adı **Breakpoint**. Unity 6 + URP |
 | 2026-11-28 | Tüm isimlendirmeler İngilizce |
 | 2026-11-28 | Harita 48×48. Tema önemsiz. Çekirdek/kule = "al, koy, süre dolana kadar koru" (hocaya para kutusu + ATM diye anlatıldı) |
+| 2026-12-03 | `Patrol` kaldırıldı, yerine genel `DoObjective` eylemi geldi. Online oyunda amaçsız devriye yok; botun ana görevini profili belirler |

@@ -15,13 +15,13 @@ namespace Breakpoint.Game
         public readonly MatchManager Match;
         /// <summary>Menzil, can ve hafıza süresi gibi maç ayarlarını sağlayan GameSettings varlığı.</summary>
         public readonly GameSettings Settings;
-        /// <summary>Yol bulma, siper arama ve rastgele devriye noktası seçimi için kullanılan harita ızgarası.</summary>
+        /// <summary>Yol bulma, siper arama ve rastgele görev noktası seçimi için kullanılan harita ızgarası.</summary>
         public readonly ArenaGrid Grid;
         /// <summary>Eylemlerin botu yürütmek veya durdurmak için çağırdığı hareket yardımcısı.</summary>
         public readonly BotMover Mover;
         /// <summary>Eylemlerin nişan alma, bakma ve ateş etme komutlarını ilettiği nişan yardımcısı.</summary>
         public readonly BotAim Aim;
-        /// <summary>Devriye noktası ve yan kayma süresi gibi kararlarda kullanılan bota özel rastgele sayı üreteci.</summary>
+        /// <summary>Görev noktası ve yan kayma süresi gibi kararlarda kullanılan bota özel rastgele sayı üreteci.</summary>
         public readonly System.Random Rng;
 
         /// <summary>Botun şu an doğrudan görebildiği rakip karakter; kimseyi görmüyorsa null olur.</summary>
@@ -32,8 +32,8 @@ namespace Breakpoint.Game
         public Vector3? LastSeenPosition;
         /// <summary>Rakibin en son görüldüğü an; hafızanın ne kadar eskidiğini ölçmek için tutulur.</summary>
         public float LastSeenTime;
-        /// <summary>PatrolAction'ın şu an yürümeye çalıştığı rastgele devriye hedefi.</summary>
-        public Vector3? PatrolPoint;
+        /// <summary>DoObjectiveAction'ın şu an yürümeye çalıştığı görev noktası.</summary>
+        public Vector3? ObjectivePoint;
         /// <summary>FleeAction'ın tehditten saklanmak için seçtiği siper noktası.</summary>
         public Vector3? HidePoint;
         /// <summary>FleeAction'ın bir sonraki saklanma noktası kontrolünü yapacağı en erken oyun zamanı.</summary>
@@ -77,14 +77,14 @@ namespace Breakpoint.Game
             Rng = rng;
         }
 
-        /// <summary>Bot öldüğünde veya maç bittiğinde tüm hedef, devriye, siper ve yan kayma hafızasını başlangıç haline sıfırlar.</summary>
+        /// <summary>Bot öldüğünde veya maç bittiğinde tüm hedef, görev noktası, siper ve yan kayma hafızasını başlangıç haline sıfırlar.</summary>
         public void ClearMemory()
         {
             Target = null;
             SeenSince = 0f;
             LastSeenPosition = null;
             LastSeenTime = 0f;
-            PatrolPoint = null;
+            ObjectivePoint = null;
             HidePoint = null;
             NextHideSearch = 0f;
             StrafeSide = 1f;

@@ -21,7 +21,7 @@ namespace Breakpoint.Game
         BotAction[] actions;
         /// <summary>Botun hangi eylemlere ne kadar yatkın olduğunu ve karar gürültüsünü belirleyen kişilik profili.</summary>
         BotProfile profile;
-        /// <summary>Karar gürültüsü, nişan sapması ve devriye seçimleri için bu bota özel ayrılan rastgele sayı üreteci.</summary>
+        /// <summary>Karar gürültüsü, nişan sapması ve görev noktası seçimleri için bu bota özel ayrılan rastgele sayı üreteci.</summary>
         System.Random rng;
         /// <summary>Botun A* yol takibi ve yan kayma hareketlerini yürüten yardımcı sınıf.</summary>
         BotMover mover;

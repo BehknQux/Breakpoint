@@ -4,7 +4,7 @@ namespace Breakpoint.Game
 {
     /// <summary>
     /// Botun nişan alma, dönme ve ateş etme merkezi; Character.TurnTowards ile Character.Fire'ı çağıran tek sınıftır.
-    /// UtilityBrain tarafından oluşturulur ve AttackAction, ChaseAction, FleeAction, PatrolAction eylemlerince kullanılır.
+    /// UtilityBrain tarafından oluşturulur ve AttackAction, ChaseAction, FleeAction, DoObjectiveAction eylemlerince kullanılır.
     /// </summary>
     // Sole caller of Character.TurnTowards and Character.Fire.
     public sealed class BotAim

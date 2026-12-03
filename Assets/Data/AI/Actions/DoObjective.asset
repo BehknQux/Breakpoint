@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fc5d645c5939b0b4fa2eb7b9129d1037, type: 3}
-  m_Name: Patrol
-  m_EditorClassIdentifier: Assembly-CSharp::Breakpoint.Game.PatrolAction
+  m_Name: DoObjective
+  m_EditorClassIdentifier: Assembly-CSharp::Breakpoint.Game.DoObjectiveAction
   weight: 0.2
   considerations: []
