@@ -46,6 +46,8 @@ namespace Breakpoint.Game
         public bool Running { get; private set; }
         /// <summary>Maçın bitmesine kalan süreyi saniye cinsinden dışarıya verir.</summary>
         public float TimeLeft => timeLeft;
+        /// <summary>Takımların öldürme sayıları (indeks = takım); geliştirici paneli skor göstermek için okur.</summary>
+        public int[] TeamKills => teamKills;
 
         /// <summary>Bot becerileri, tohumları ve doğuş konumları için maç genelinde kullanılan rastgele sayı üreteci.</summary>
         System.Random rng;

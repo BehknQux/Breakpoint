@@ -3479,6 +3479,8 @@ GameObject:
   - component: {fileID: 330006397}
   - component: {fileID: 330006396}
   - component: {fileID: 330006399}
+  - component: {fileID: 330006401}
+  - component: {fileID: 330006400}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -3575,6 +3577,30 @@ MonoBehaviour:
   moveSpeed: 15
   fastMultiplier: 3
   lookSensitivity: 0.07
+--- !u!114 &330006400
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 330006395}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6af81e73be4596948aac8c806499b971, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Breakpoint.Watch.DevPanel
+--- !u!114 &330006401
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 330006395}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 93898ff6172ec1040a766c0fd437b728, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Breakpoint.Watch.BotCamera
 --- !u!1001 &332234577
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -12150,6 +12176,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 67b4d2f17e5573c4a856664d4b6775f3, type: 2}
   profiles:
   - {fileID: 11400000, guid: 50f8ea2d50a29154595a4be9fc93ad41, type: 2}
+  - {fileID: 11400000, guid: e00d0f5ec6b1ac54aa3957baa8f4c203, type: 2}
+  - {fileID: 11400000, guid: 9da3a8febf04f0c42ba69dd1e32ae0a9, type: 2}
+  - {fileID: 11400000, guid: 6bd45c775f7d7b647a28b208dac96189, type: 2}
   cheat: {fileID: 0}
   timeLeft: 0
   teamKills: 00000000000000000000000000000000i

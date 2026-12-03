@@ -39,7 +39,7 @@ namespace Breakpoint.Watch
 
             // Esc frees the cursor, a click grabs it again.
             if (kb.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
-            else if (mouse.leftButton.wasPressedThisFrame) Cursor.lockState = CursorLockMode.Locked;
+            else if (mouse.leftButton.wasPressedThisFrame && !DevPanel.PointerOverPanel) Cursor.lockState = CursorLockMode.Locked;
 
             if (Cursor.lockState == CursorLockMode.Locked)
             {

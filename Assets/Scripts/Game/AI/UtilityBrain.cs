@@ -17,6 +17,13 @@ namespace Breakpoint.Game
         /// <summary>Botun o an aktif olarak çalıştırdığı eylem varlığı; durmuş veya ölü durumdayken null olur.</summary>
         public BotAction Current { get; private set; }
 
+        /// <summary>Botun kişilik profili; geliştirici paneli botları buna göre süzer.</summary>
+        public BotProfile Profile => profile;
+        /// <summary>Botun gerçek beceri değeri (0-1); sadece geliştirici paneli içindir, telemetriye gitmez.</summary>
+        public float Skill => aim != null ? aim.Skill : 0f;
+        /// <summary>Bota verilen hile; hilesizse null.</summary>
+        public Cheat Cheat { get; private set; }
+
         /// <summary>Botun her karar anında puanlayıp aralarından seçim yapacağı tüm olası eylemler.</summary>
         BotAction[] actions;
         /// <summary>Botun hangi eylemlere ne kadar yatkın olduğunu ve karar gürültüsünü belirleyen kişilik profili.</summary>
@@ -49,6 +56,7 @@ namespace Breakpoint.Game
         {
             this.actions = actions;
             this.profile = profile;
+            Cheat = cheat;
             rng = new System.Random(seed);
             mover = new BotMover(character, grid, cheat);
             aim = new BotAim(character, settings, cheat, skill, rng);
