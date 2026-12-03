@@ -135,7 +135,7 @@ a.btn:hover { background: #fff; color: var(--ink); text-decoration: none; }
     <div class="mapBtns">
       <button id="fitBtn" type="button"><i class="ph-fill ph-arrows-out"></i>Tüm harita</button>
     </div>
-    <details id="legend" open><summary><span class="tile sm" style="--c:#c9b8db"><i class="ph-fill ph-compass"></i></span>Oklar ne anlama geliyor</summary><div id="legendBody"></div></details>
+    <details id="legend"><summary><span class="tile sm" style="--c:#c9b8db"><i class="ph-fill ph-compass"></i></span>Oklar ne anlama geliyor</summary><div id="legendBody"></div></details>
   </div>
   <section id="detail" aria-live="polite">
     <p class="empty"><span class="tile" style="--c:var(--accent)"><i class="ph-fill ph-hand-pointing"></i></span>Bir class'a ya da bir oka tıkla: ne işe yaradığı, metotları, kimi çağırdığı ve kimin onu çağırdığı burada görünür.</p>
@@ -248,8 +248,6 @@ async function init(d) {
   document.querySelector('header').append(...tabs);
 
   buildLegend();
-  // The legend covers part of a short map, so it starts folded there.
-  document.getElementById('legend').open = document.getElementById('graphWrap').clientHeight > 700;
   buildList('');
   await Promise.all([document.fonts.load(`600 13px ${MAP_FONT}`), document.fonts.load(`700 14px ${HEAD_FONT}`)]).catch(() => {});
   await buildGraph();
