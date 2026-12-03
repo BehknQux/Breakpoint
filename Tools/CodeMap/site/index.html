@@ -374,6 +374,8 @@ function mapStyle() {
     { selector: '.hiddenKind, .focusHidden', style: { display: 'none' } },
     { selector: 'node.isNew', style: { 'underlay-color': '#ffd23f', 'underlay-opacity': 0.6, 'underlay-padding': 6, 'underlay-shape': 'round-rectangle' } },
     { selector: 'node.hasNew', style: { 'underlay-color': '#ffd23f', 'underlay-opacity': 0.3, 'underlay-padding': 4, 'underlay-shape': 'round-rectangle' } },
+    // Card rows sit 3px apart, so their glow stays inside the row instead of overlapping the neighbours.
+    { selector: 'node.row.isNew, node.row.hasNew', style: { 'underlay-padding': 1 } },
     { selector: 'node.tourNext', style: { 'underlay-color': '#3cc4ff', 'underlay-opacity': 0.75, 'underlay-padding': 8, 'underlay-shape': 'round-rectangle', opacity: 1 } },
     { selector: '.dim', style: { opacity: 0.35 } },
     { selector: 'node.folder.dim', style: { opacity: 0.25 } },
