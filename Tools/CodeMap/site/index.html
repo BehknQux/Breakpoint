@@ -253,7 +253,7 @@ async function init(d) {
   await buildGraph();
   enableMiddleMousePan(document.getElementById('graphWrap'), () => cy);
   document.getElementById('search').addEventListener('input', e => buildList(e.target.value));
-  document.getElementById('fitBtn').addEventListener('click', clearSelection);
+  document.getElementById('fitBtn').addEventListener('click', () => { clearSelection(); fitHome(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') clearSelection(); });
 
   const fromHash = decodeURIComponent(location.hash.slice(1));
@@ -365,7 +365,7 @@ function mapStyle() {
     { selector: 'edge.out, edge.in', style: { opacity: 1, 'z-index': 15 } },
     { selector: 'edge.picked', style: { opacity: 1, width: 5, 'z-index': 30, 'font-size': 15 } },
     { selector: '.hiddenKind', style: { display: 'none' } },
-    { selector: 'edge.quiet', style: { label: '', width: 1.2, opacity: 0.5 } },
+    { selector: 'edge.quiet', style: { label: '' } },
     { selector: 'node.isNew', style: { 'underlay-color': '#ffd23f', 'underlay-opacity': 0.6, 'underlay-padding': 6, 'underlay-shape': 'round-rectangle' } },
     { selector: 'node.hasNew', style: { 'underlay-color': '#ffd23f', 'underlay-opacity': 0.3, 'underlay-padding': 4, 'underlay-shape': 'round-rectangle' } },
     // Card rows sit 3px apart, so their glow stays inside the row instead of overlapping the neighbours.
@@ -542,9 +542,8 @@ function clearSelection() {
   selected = null;
   selectedEdge = null;
   unfocus();
-  applyEdgeFilter();
-  fitHome();
-  history.replaceState(null, '', location.pathname);
+  applyEdgeFilter(); // camera stays put; only the "Tüm harita" button zooms out
+  history.replaceState(null, '', location.pathname + location.search);
   buildList(document.getElementById('search').value);
 }
 
