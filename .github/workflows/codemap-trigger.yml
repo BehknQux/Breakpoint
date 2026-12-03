@@ -1,0 +1,15 @@
+# Pages deploys only from main, so a push to another branch just pings "Code map",
+# which then runs from main and rebuilds the maps of all branches.
+name: Code map trigger
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - "Assets/Scripts/**"
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Branch ${{ github.ref_name }} changed code; Code map will rebuild."
