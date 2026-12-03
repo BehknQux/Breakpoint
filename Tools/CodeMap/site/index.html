@@ -359,11 +359,6 @@ function mapStyle() {
     { selector: 'edge.routed', style: { 'source-endpoint': 'data(se)', 'target-endpoint': 'data(te)' } },
     { selector: 'edge.bent', style: { 'curve-style': 'segments', 'edge-distances': 'endpoints',
       'segment-distances': 'data(dists)', 'segment-weights': 'data(weights)' } },
-    { selector: 'edge.taxi', style: { 'curve-style': 'taxi', 'taxi-direction': 'horizontal', 'taxi-turn-min-distance': 4, label: '' } },
-    // One vertical lane per relation, counted from the selected class (negative = measured from the target, i.e. the centre box).
-    ...[0, 1, 2, 3].flatMap(i => [
-      { selector: `edge.taxi.lane${i}`, style: { 'taxi-turn': `${22 + i * 18}px` } },
-      { selector: `edge.taxi.lane${i}.fromLeft`, style: { 'taxi-turn': `-${22 + i * 18}px` } }]),
     ...Object.entries(EDGE_KINDS).map(([kind, k]) => ({ selector: 'edge.' + kind,
       style: { 'line-style': k.style, width: k.width, 'target-arrow-shape': k.arrow } })),
     { selector: 'edge.inherits', style: { 'target-arrow-fill': 'hollow' } },
@@ -371,7 +366,8 @@ function mapStyle() {
     { selector: 'node.type.focus', style: { 'border-width': 3, 'border-opacity': 1 } },
     { selector: 'edge.out, edge.in', style: { opacity: 1, 'z-index': 15 } },
     { selector: 'edge.picked', style: { opacity: 1, width: 5, 'z-index': 30, 'font-size': 15 } },
-    { selector: '.hiddenKind, .focusHidden', style: { display: 'none' } },
+    { selector: '.hiddenKind', style: { display: 'none' } },
+    { selector: 'edge.quiet', style: { label: '', width: 1.2, opacity: 0.5 } },
     { selector: 'node.isNew', style: { 'underlay-color': '#ffd23f', 'underlay-opacity': 0.6, 'underlay-padding': 6, 'underlay-shape': 'round-rectangle' } },
     { selector: 'node.hasNew', style: { 'underlay-color': '#ffd23f', 'underlay-opacity': 0.3, 'underlay-padding': 4, 'underlay-shape': 'round-rectangle' } },
     // Card rows sit 3px apart, so their glow stays inside the row instead of overlapping the neighbours.
@@ -489,12 +485,7 @@ async function buildGraph() {
     const id = e.target.data('target') || e.target.id();
     id === selected ? renderDetail(byId.get(id)) : select(id);
   });
-  cy.on('tap', 'edge', e => {
-    if (!e.target.hasClass('fx')) return selectEdge(e.target);
-    cy.edges('.fx').removeClass('picked faded').not(e.target).addClass('faded');
-    e.target.addClass('picked');
-    renderEdgeDetail(e.target.data('kind'), e.target.data('pairs'));
-  });
+  cy.on('tap', 'edge', e => selectEdge(e.target));
   cy.on('tap', e => { if (e.target === cy) clearSelection(); });
 }
 
@@ -538,9 +529,15 @@ function enableMiddleMousePan(container, current) {
 
 const touches = (edge, id) => edge.data('pairs').some(([a, b]) => a === id || b === id);
 
+// Switched-off kinds stay hidden, except on the selected class and on boxes that would otherwise have no line at all.
 function applyEdgeFilter() {
-  cy.edges().forEach(e => e.toggleClass('hiddenKind', hiddenKinds.has(e.data('kind'))
-    && !(selected && touches(e, selected)) && e !== selectedEdge));
+  const linked = new Set(cy.edges().filter(e => !hiddenKinds.has(e.data('kind'))).flatMap(e => [e.data('source'), e.data('target')]));
+  const lonely = e => !linked.has(e.data('source')) || !linked.has(e.data('target'));
+  cy.edges().forEach(e => {
+    const off = hiddenKinds.has(e.data('kind')), mine = (selected && touches(e, selected)) || e === selectedEdge;
+    e.toggleClass('hiddenKind', off && !lonely(e) && !mine);
+    e.toggleClass('quiet', off && lonely(e) && !mine); // thin and unlabelled, just enough to see where it goes
+  });
 }
 
 function clearSelection() {
@@ -553,8 +550,8 @@ function clearSelection() {
   buildList(document.getElementById('search').value);
 }
 
-// Selecting a class rearranges the big map in place: it stays where it is, the classes it touches slide into
-// two columns beside it (who uses it on the left, what it uses on the right) and everything else moves aside.
+// Selecting a class keeps the map exactly as it is: its own arrows light up, everything unrelated fades,
+// and the camera zooms in on it and its neighbours.
 function select(id) {
   const t = byId.get(id);
   if (!t) return;
@@ -566,147 +563,33 @@ function select(id) {
   focusOn(id);
 }
 
-const ANIM = { duration: 550, easing: 'ease-in-out-cubic' };
-let focusToken = 0; // a newer focus cancels a pending "show arrows again" from an older unfocus
+const ANIM = { duration: 450, easing: 'ease-in-out-cubic' };
 
 function focusOn(id) {
-  focusToken++;
   cy.stop(true);
-  cy.nodes().stop(true);
-  cy.remove('.fx');
   cy.elements().removeClass('faded dim focus in out picked lifted');
-  cy.nodes('.type, .card').removeClass('dim');
-  cy.edges().addClass('focusHidden');
+  applyEdgeFilter();
+  const mine = cy.edges().filter(e => touches(e, id));
+  // On a card arrow only the pairs with this class count, not every row of the card.
+  const near = new Set([id, ...mine.flatMap(e => e.data('pairs').filter(p => p.includes(id)).flat())]);
+  cy.edges().not(mine).addClass('faded');
+  mine.addClass('out');
+  cy.nodes('.type').filter(n => !near.has(n.id())).addClass('dim');
+  cy.nodes('.row').filter(n => near.has(n.id())).addClass('lifted');
+  cy.nodes('.card').filter(c => !cy.nodes('.row').some(r => r.data('card') === c.id() && near.has(r.id()))).addClass('dim');
   cy.nodes('.folder').addClass('dim');
-
-  const strongest = (from, to) => data.edges.filter(e => e.from === from && e.to === to).map(e => e.kind)
-    .sort((x, y) => EDGE_KINDS[y].rank - EDGE_KINDS[x].rank)[0];
-  const outs = [...new Set(data.edges.filter(e => e.from === id && e.to !== id).map(e => e.to))].map(n => ({ n, kind: strongest(id, n) }));
-  const ins = [...new Set(data.edges.filter(e => e.to === id && e.from !== id).map(e => e.from))].map(n => ({ n, kind: strongest(n, id) }));
-
-  const centerNode = cy.getElementById(id);
-  const anchor = centerNode.data('home');
-  const targets = new Map([[id, anchor]]);
-  const extra = [];
-  const GAP = 12, HEAD_GAP = 22, LANE = 110;
-  const centerW = centerNode.data('w');
-
-  // A class can sit in both columns (it uses us and we use it); the right column then gets a twin box.
-  const column = (side, items, sign) => {
-    const title = side === 'in' ? 'BUNU KULLANANLAR' : 'BUNUN KULLANDIKLARI';
-    const rows = [{ head: title, color: '#ffffff' }];
-    for (const kind of KIND_ORDER) {
-      const group = items.filter(i => i.kind === kind).sort((a, b) => byId.get(a.n).name.localeCompare(byId.get(b.n).name));
-      if (!group.length) continue;
-      rows.push({ head: upper(side === 'in' ? SENTENCE[kind].in : 'Bu class ' + SENTENCE[kind].out), color: EDGE_KINDS[kind].color });
-      for (const i of group) rows.push(i);
-    }
-    if (rows.length === 1) rows.push({ head: side === 'in' ? 'KİMSE KULLANMIYOR' : 'HİÇBİR ŞEY KULLANMIYOR', color: css('--muted') });
-    const height = rows.reduce((h, r) => h + (r.head ? HEAD_GAP + 8 : NODE_H + GAP), 0);
-    // Boxes line up on the edge facing the centre so every arrow ends at the same x;
-    // each relation gets its own vertical lane so different colours never run on top of each other.
-    const near = anchor.x + sign * (centerW / 2 + LANE);
-    const kinds = KIND_ORDER.filter(k => items.some(i => i.kind === k));
-    const lane = kind => ` lane${kinds.indexOf(kind)}${sign < 0 ? ' fromLeft' : ''}`;
-    const widthOf = r => r.head ? HEAD_W(r.head) : (!targets.has(r.n) && cy.getElementById(r.n).data('w')) || textW(byId.get(r.n).name) + 28;
-    let y = anchor.y - height / 2;
-    rows.forEach((r, i) => {
-      if (r.head) {
-        y += 8;
-        extra.push({ group: 'nodes', data: { id: `fx:h:${side}:${i}`, label: r.head, w: HEAD_W(r.head), h: HEAD_GAP, color: r.color },
-          position: { x: near + sign * widthOf(r) / 2, y: y + HEAD_GAP / 2 }, classes: 'head fx' });
-        y += HEAD_GAP;
-        return;
-      }
-      let nid = r.n;
-      const x = near + sign * widthOf(r) / 2;
-      if (targets.has(nid)) { // already placed in the other column: draw a twin that appears with the columns
-        const n = byId.get(r.n);
-        nid = `fx:twin:${r.n}`;
-        extra.push({ group: 'nodes', data: { id: nid, label: n.name, w: textW(n.name) + 28, h: NODE_H, color: css(groupOf(n.group).color), target: r.n },
-          position: { x, y: y + NODE_H / 2 }, classes: 'type fx' });
-      }
-      targets.set(nid, { x, y: y + NODE_H / 2 });
-      const pair = side === 'in' ? [r.n, id] : [id, r.n];
-      extra.push({ group: 'edges', data: { id: `fx:e:${side}:${r.n}`, source: side === 'in' ? nid : id, target: side === 'in' ? id : nid,
-        kind: r.kind, color: EDGE_KINDS[r.kind].color, pairs: [pair] }, classes: r.kind + ' taxi fx' + lane(r.kind) });
-      y += NODE_H + GAP;
-    });
-  };
-  column('in', ins, -1);
-  column('out', outs, 1);
-
-  // Everything else slides straight away from the selected class: boxes in the way just clear the columns,
-  // far ones barely move, so the rest of the map stays recognisable around the focus.
-  const xs = [...targets.values()].map(p => p.x).concat(extra.filter(e => e.position).map(e => e.position.x));
-  const ys = [...targets.values()].map(p => p.y).concat(extra.filter(e => e.position).map(e => e.position.y));
-  const box = { x1: Math.min(...xs) - 120, x2: Math.max(...xs) + 120, y1: Math.min(...ys) - 60, y2: Math.max(...ys) + 60 };
-  const MARGIN = 50;
-  const away = home => {
-    let dx = home.x - anchor.x, dy = home.y - anchor.y;
-    if (!dx && !dy) dy = 1;
-    const d = Math.hypot(dx, dy), ux = dx / d, uy = dy / d;
-    // Distance from the selected class to the edge of the focus area in this direction.
-    const exit = Math.min(ux ? (ux > 0 ? box.x2 - anchor.x : anchor.x - box.x1) / Math.abs(ux) : Infinity,
-                          uy ? (uy > 0 ? box.y2 - anchor.y : anchor.y - box.y1) / Math.abs(uy) : Infinity);
-    const to = Math.hypot(d, exit + MARGIN);
-    return { x: anchor.x + ux * to, y: anchor.y + uy * to };
-  };
-  // Rows of a list card move with their card unless they take part in the focus.
-  cy.nodes('.card').forEach(card => {
-    const to = away(card.data('home'));
-    const dx = to.x - card.data('home').x, dy = to.y - card.data('home').y;
-    targets.set(card.id(), to);
-    cy.nodes('.row').filter(r => r.data('card') === card.id() && !targets.has(r.id()))
-      .forEach(r => targets.set(r.id(), { x: r.data('home').x + dx, y: r.data('home').y + dy }));
-  });
-  cy.nodes('.type').forEach(n => { if (!targets.has(n.id())) targets.set(n.id(), away(n.data('home'))); });
-
-  const added = cy.add(extra);
-  added.nodes().style('opacity', 0);
-  added.edges().style('opacity', 0);
-  cy.nodes('.type').filter(n => !n.hasClass('fx') && n.id() !== id && !ins.some(i => i.n === n.id()) && !outs.some(o => o.n === n.id())).addClass('dim');
-  cy.nodes('.card').addClass('dim');
-  centerNode.addClass('focus');
-  cy.nodes('.row').filter(n => n.id() === id || ins.some(i => i.n === n.id()) || outs.some(o => o.n === n.id())).addClass('lifted');
-
-  for (const [nid, pos] of targets) {
-    const n = cy.getElementById(nid);
-    if (n.length && !n.hasClass('fx')) n.animate({ position: pos }, ANIM);
-  }
-  added.animate({ style: { opacity: 1 } }, { duration: ANIM.duration, easing: 'ease-in-cubic' });
-
-  // Camera glides to the two columns while the boxes move, keeping a ring of the surrounding map in view.
-  const wrap = document.getElementById('graph');
-  const zoom = Math.min(1.1, 0.7 * Math.min(wrap.clientWidth / (box.x2 - box.x1), wrap.clientHeight / (box.y2 - box.y1)));
-  const mid = { x: (box.x1 + box.x2) / 2, y: (box.y1 + box.y2) / 2 };
-  cy.animate({ zoom, pan: { x: wrap.clientWidth / 2 - mid.x * zoom, y: wrap.clientHeight / 2 - mid.y * zoom } }, ANIM);
+  cy.getElementById(id).addClass('focus');
+  const shown = cy.nodes().filter(n => near.has(n.id())).union(mine);
+  cy.animate({ fit: { eles: shown, padding: 90 }, ...ANIM });
 }
 
 function fitHome() {
-  const homes = cy.nodes().map(n => n.data('home'));
-  const x1 = Math.min(...homes.map(p => p.x)) - 60, x2 = Math.max(...homes.map(p => p.x)) + 60;
-  const y1 = Math.min(...homes.map(p => p.y)) - 60, y2 = Math.max(...homes.map(p => p.y)) + 60;
-  const wrap = document.getElementById('graph');
-  const zoom = Math.min(wrap.clientWidth / (x2 - x1), wrap.clientHeight / (y2 - y1));
-  cy.animate({ zoom, pan: { x: wrap.clientWidth / 2 - (x1 + x2) / 2 * zoom, y: wrap.clientHeight / 2 - (y1 + y2) / 2 * zoom } }, ANIM);
+  cy.animate({ fit: { eles: cy.elements(), padding: 30 }, ...ANIM });
 }
 
-// Slides every box back to where the layout put it.
 function unfocus() {
   cy.stop(true);
-  cy.nodes().stop(true);
-  cy.remove('.fx');
-  cy.elements().removeClass('faded focus in out picked lifted');
-  cy.nodes('.type, .card').removeClass('dim');
-  cy.nodes().forEach(n => n.animate({ position: n.data('home') }, ANIM));
-  // The map's arrows are drawn for the home positions, so they come back once the boxes have landed.
-  const token = ++focusToken;
-  setTimeout(() => {
-    if (token !== focusToken) return;
-    cy.edges().removeClass('focusHidden');
-    cy.nodes('.folder').removeClass('dim');
-  }, ANIM.duration);
+  cy.elements().removeClass('faded dim focus in out picked lifted');
 }
 
 // Class name pill in its folder colour, the same colour as its box on the map.
@@ -720,7 +603,7 @@ function typeChip(id, text) {
 function selectEdge(edge) {
   selected = null;
   selectedEdge = edge;
-  cy.elements().removeClass('faded focus in out picked');
+  cy.elements().removeClass('faded dim focus in out picked lifted');
   const ends = new Set(edge.data('pairs').flat());
   cy.nodes('.type').filter(n => !ends.has(n.id())).addClass('faded');
   cy.edges().not(edge).addClass('faded');
