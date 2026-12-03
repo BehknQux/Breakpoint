@@ -27,6 +27,8 @@ header h1 { margin: 0 8px 0 0; font: 700 24px var(--cond); text-transform: upper
 .tab { font: 600 12px var(--cond); text-transform: uppercase; letter-spacing: .08em; padding: 2px 8px; border: 1px solid rgba(255, 255, 255, .35);
   border-radius: 3px; background: rgba(255, 255, 255, .08); color: var(--text); }
 .tab a { color: inherit; }
+select.tab { cursor: pointer; }
+select.tab option { background: #2b0a3d; color: var(--text); text-transform: none; }
 main { display: grid; grid-template-columns: 290px 1fr 440px; gap: 12px; padding: 12px; height: calc(100vh - 58px); }
 aside, #detail { overflow-y: auto; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; backdrop-filter: blur(8px); }
 #graphWrap { position: relative; min-width: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: rgba(10, 3, 20, .35); }
@@ -199,10 +201,28 @@ let data, cy, byId = new Map(), callers = new Map(), selected = null, selectedEd
 // Kinds drawn only for the selected class; drawing every call at once turns the map into spaghetti.
 const hiddenKinds = new Set(['calls', 'uses']);
 
-fetch('codemap.json', { cache: 'no-store' })
-  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+// Every branch has its own map; branches.json lists them. ?branch= picks one, main by default.
+const BRANCH = new URLSearchParams(location.search).get('branch') || 'main';
+const getJson = url => fetch(url, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); });
+getJson('branches.json').catch(() => [])
+  .then(branches => {
+    const entry = branches.find(b => b.name === BRANCH);
+    if (branches.length) buildBranchPicker(branches, entry ? BRANCH : null);
+    if (!entry && BRANCH !== 'main') throw new Error(`"${BRANCH}" dalının haritası yok`);
+    return getJson(entry ? entry.file : 'codemap.json');
+  })
   .then(init)
-  .catch(err => { document.getElementById('meta').textContent = 'codemap.json okunamadı (' + err.message + ')'; });
+  .catch(err => { document.getElementById('meta').textContent = 'Harita okunamadı (' + err.message + ')'; });
+
+function buildBranchPicker(branches, current) {
+  const pick = el('select', { class: 'tab', 'aria-label': 'Dal seç', title: 'Hangi dalın kodu gösterilsin',
+    onchange: e => { const u = new URL(location.href); u.searchParams.set('branch', e.target.value); u.hash = ''; location.href = u; } },
+    branches.map(b => el('option', { value: b.name }, b.name)));
+  if (!current) pick.prepend(el('option', { value: '', disabled: '' }, BRANCH));
+  pick.value = current ?? '';
+  document.querySelector('header h1').after(el('label', { class: 'tab', style: 'display:inline-flex;gap:6px;align-items:center;padding:0 0 0 8px' },
+    el('i', { class: 'ph-fill ph-git-branch' }), pick));
+}
 
 async function init(d) {
   data = d;
@@ -1030,7 +1050,7 @@ function renderTour() {
 }
 
 // ---------- Edit on GitHub and hand out tasks ----------
-const editUrl = t => `https://github.com/${data.repo}/edit/main/${data.sourceRoot}/${t.file}`;
+const editUrl = t => `https://github.com/${data.repo}/edit/${BRANCH}/${data.sourceRoot}/${t.file}`;
 
 function actionsFor(t, m) {
   if (!data.repo) return null;
@@ -1047,7 +1067,7 @@ function actionsFor(t, m) {
         const line = m ? m.line : t.line;
         const where = `${data.sourceRoot}/${t.file}`;
         const body = [`**Hedef:** \`${label}\`${m ? ` (${m.kind})` : ''}`,
-          `**Dosya:** [${t.file}:${line}](https://github.com/${data.repo}/blob/main/${where}#L${line})`, '', '**İstek:**', text, '', '_Kod haritasından açıldı._'].join('\n');
+          `**Dosya:** [${t.file}:${line}](https://github.com/${data.repo}/blob/${BRANCH}/${where}#L${line})`, '', '**İstek:**', text, '', '_Kod haritasından açıldı._'].join('\n');
         const title = `[Görev] ${label}: ${text.split('\n')[0].slice(0, 60)}`;
         window.open(`https://github.com/${data.repo}/issues/new?labels=gorev&title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`, '_blank', 'noopener');
       } }, el('i', { class: 'ph-fill ph-paper-plane-tilt' }), 'GitHub\'da görev aç'),
@@ -1055,7 +1075,7 @@ function actionsFor(t, m) {
   const toggle = () => { form.hidden = !form.hidden; if (!form.hidden) area.focus(); };
   const line = m ? m.line : t.line;
   const bar = el('div', { class: m ? 'memberActions' : 'tourBar' },
-    el('a', { class: 'btn' + (m ? ' mini' : ''), href: `https://github.com/${data.repo}/blob/main/${data.sourceRoot}/${t.file}#L${line}`, target: '_blank', rel: 'noopener', title: 'Kaynağı GitHub\'da gör', 'aria-label': 'Kaynağı gör' },
+    el('a', { class: 'btn' + (m ? ' mini' : ''), href: `https://github.com/${data.repo}/blob/${BRANCH}/${data.sourceRoot}/${t.file}#L${line}`, target: '_blank', rel: 'noopener', title: 'Kaynağı GitHub\'da gör', 'aria-label': 'Kaynağı gör' },
       el('i', { class: 'ph-fill ph-eye' }), m ? null : 'Kaynak'),
     el('a', { class: 'btn' + (m ? ' mini' : ''), href: editUrl(t), target: '_blank', rel: 'noopener', title: 'GitHub\'da düzenle', 'aria-label': 'GitHub\'da düzenle' },
       el('i', { class: 'ph-fill ph-pencil-simple' }), m ? null : 'Düzenle'),
