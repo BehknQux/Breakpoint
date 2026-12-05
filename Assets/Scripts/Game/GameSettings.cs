@@ -22,6 +22,28 @@ namespace Breakpoint.Game
         /// <summary>Maçın rastgeleliğini tekrarlanabilir kılan tohum değeri; 0 bırakılırsa her çalışmada rastgele seçilir.</summary>
         [Tooltip("0 = random every run")] public int seed;
 
+        /// <summary>Maçta aynı anda bulunan kule sayısı.</summary>
+        [Header("Objective (GDD 5.3)")]
+        public int towerCount = 4;
+        /// <summary>Maç başında haritaya düşen çekirdek sayısı.</summary>
+        public int coreCount = 2;
+        /// <summary>Bir çekirdeğin toplam puan değeri.</summary>
+        public float coreValue = 1000f;
+        /// <summary>Boş kuleye çekirdek yatırmak için gereken saniye.</summary>
+        public float depositTime = 3f;
+        /// <summary>Rakip kuleyi çalmak için gereken saniye.</summary>
+        public float stealTime = 5f;
+        /// <summary>Çekirdek yatırılınca başlayan geri sayımın süresi.</summary>
+        public float cashoutTime = 60f;
+        /// <summary>Süre dolunca kule sahibine giden pay; kalanı geri sayım boyunca akar.</summary>
+        public float finalShare = 0.65f;
+        /// <summary>Kuleye yatırma veya çalma yapılabilen yatay mesafe.</summary>
+        public float towerRadius = 2f;
+        /// <summary>Yerdeki çekirdeğin alınabildiği yatay mesafe.</summary>
+        public float pickupRadius = 1f;
+        /// <summary>Yeni görev noktalarının takım doğuşlarından ve kulelerden uzaklığı.</summary>
+        public float minSpawnDistance = 8f;
+
         /// <summary>Her karakterin başlangıç ve maksimum can puanı.</summary>
         [Header("Character")]
         public float maxHealth = 100f;

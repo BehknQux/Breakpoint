@@ -94,12 +94,18 @@ flowchart LR
 - Her yıkım bir `block_destroyed` olayı üretir.
 
 ### 5.3 Çekirdek ve kule — **Karar** (demodan sonra)
-- Haritaya belli aralıklarla **enerji çekirdekleri** (`Core`) düşer.
-- Botlar çekirdeği alıp bir **kuleye** (`Tower`) taşır. Takılınca geri sayım başlar, takım kuleyi **süre dolana kadar korursa** puanı alır.
 - Önemli olan mekanik: "bir şeyi al, bir yere koy, süre dolana kadar koru". Nesnenin adı ve görünüşü önemsiz (hocaya para kutusu + ATM olarak anlatıldı, aynı şey).
-- Rakipler kuleye saldırıp çekirdeği düşürebilir. Çekirdek taşıyan bot ölürse çekirdek yere düşer.
-- Maçı en çok puanı toplayan takım kazanır.
-- Çekirdeğin düşme sıklığı, puan oranı ve kule canı ayar değeri.
+- **Kuleler** (`Tower`) kimseye ait başlamaz, haritada rastgele yerlerde açılır. Şu anki haritada aynı anda **4 kule**.
+- **Çekirdekler** (`Core`) haritada rastgele yürünebilir noktalara düşer. Şu anki haritada aynı anda **2 çekirdek**.
+- Bir bot aynı anda tek çekirdek taşır. Taşıyan ölürse çekirdek olduğu yere düşer, herkes alabilir.
+- **Yatırma:** çekirdek boş bir kuleye yatırılır. Yatırma birkaç saniye sürer, bot vurulursa kesilir. Bitince kule o takımın olur ve geri sayım başlar.
+- **Çalma:** rakip takım kulenin başında birkaç saniye durarak kuleyi çalar (vurulursa kesilir). Kule çalanın olur, geri sayım kaldığı yerden devam eder. Kulenin canı yok, kule yıkılmaz.
+- **Puan:** her çekirdeğin bir değeri var.
+  - Geri sayım boyunca değerin **%35'i** saniye saniye, o an kuleyi elinde tutan takıma yazılır.
+  - Süre dolunca değerin **%65'i** o an kuleyi elinde tutan takıma gider. Son saniyede çalmak büyük ödül getirir.
+- Süre dolunca kule kapanır, rastgele başka bir yerde yeni kule açılır, yeni bir çekirdek düşer. Haritadaki kule ve çekirdek sayısı hep aynı kalır.
+- Maçı en çok puanı toplayan takım kazanır. Öldürmeler puan vermez.
+- Çekirdek değeri, yatırma, çalma ve geri sayım süreleri ve kule/çekirdek sayıları ayar değeridir.
 
 ---
 
@@ -162,7 +168,7 @@ Model bunların hiçbirini doğrudan görmez, sadece davranışın izlerini gör
 | Profil | Davranış | Ana parametreler |
 |---|---|---|
 | `Aggressive` | Çatışma arar, rakip kulelere saldırır | Yüksek saldırganlık, yüksek risk alma |
-| `Defensive` | Kendi kulesinin yanında kalır | Yüksek savunma önceliği, dar hareket alanı |
+| `Defensive` | Takımının yatırdığı kulenin yanında kalır | Yüksek savunma önceliği, dar hareket alanı |
 | `Collector` | Çekirdeklere koşar, çatışmadan kaçar | Yüksek çekirdek önceliği, düşük saldırganlık |
 | `Novice` | Kararları rastgele ve verimsiz | Yüksek karar gürültüsü, düşük beceri |
 
@@ -269,8 +275,8 @@ Her bot için gerçek değerleri tutan, sınavdaki cevap anahtarı gibi bir tabl
 | E6 | `respawn` | `x`, `y` | Yeniden doğuş | ✅ |
 | E7 | `block_destroyed` | `cell_x`, `cell_y`, `destroyer_id` | Blok yıkılınca | |
 | E8 | `build` | `cell_x`, `cell_y` | Blok koyulunca (Öneri) | |
-| E9 | `core_event` | `action` (picked/dropped/inserted), `core_id` | Çekirdek olayları | |
-| E10 | `tower_event` | `action` (captured/destroyed/defended), `tower_id` | Kule olayları | |
+| E9 | `core_event` | `action` (picked/dropped/deposited), `core_id` | Çekirdek olayları | |
+| E10 | `tower_event` | `action` (stolen/cashed_out), `tower_id`, `points` | Kule olayları | |
 | E11 | `ability_used` | `ability` | Yetenek kullanımı | |
 
 **Maç ve oturum**
@@ -383,7 +389,7 @@ Aşağıdakiler kodda sabit değil, ayar dosyalarında (ScriptableObject) durur.
 | Harita | Boyut, blok yoğunluğu, blok canı |
 | Silahlar | Hasar, menzil, atış hızı, saçılma |
 | Hareket | Bot hızı, dönüş hızı sınırı |
-| Çekirdek/kule | Düşme sıklığı, puan oranı, kule canı |
+| Çekirdek/kule | Kule ve çekirdek sayısı, çekirdek değeri, yatırma/çalma/geri sayım süreleri, %65/%35 paylaşımı |
 | Maç | Süre, yeniden doğma süresi |
 | Botlar | Profil ağırlıkları, beceri dağılımı, nişan parametreleri |
 | Hileler | Hileci oranı, şiddet değerleri, aralıklı hilenin açık kalma süresi |
@@ -418,3 +424,4 @@ Aşağıdakiler kodda sabit değil, ayar dosyalarında (ScriptableObject) durur.
 | 2026-11-28 | Tüm isimlendirmeler İngilizce |
 | 2026-11-28 | Harita 48×48. Tema önemsiz. Çekirdek/kule = "al, koy, süre dolana kadar koru" (hocaya para kutusu + ATM diye anlatıldı) |
 | 2026-12-03 | `Patrol` kaldırıldı, yerine genel `DoObjective` eylemi geldi. Online oyunda amaçsız devriye yok; botun ana görevini profili belirler |
+| 2026-12-05 | Kuleler ortak ve rastgele yerde; yatıran takımın olur, çalınabilir. Geri sayımda %35 tutana akar, süre dolunca %65 o an tutana. Haritada 4 kule, 2 çekirdek. Puan yalnızca görevden |

@@ -68,27 +68,36 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Her kare botu sıradaki yol noktasına doğru yürütür; 0.15 metreden yakınsa veya adım mesafesi noktayı geçiyorsa sonraki noktaya atlar.</summary>
+        /// <akış>Yolda yürü</akış>
         public void Tick(float dt)
         {
+            // akış soru: İzlenecek yol var mı?
             if (!HasPath) return;
             float scale = SpeedScale();
+            // akış: Sıradaki yol noktasına mesafeyi ölç
             Vector3 to = path[pathIndex] - self.transform.position;
             to.y = 0f;
             float dist = to.magnitude;
+            // akış soru: Noktaya yeterince yaklaştı mı?
             if (dist < 0.15f)
             {
+                // akış: Sonraki noktaya geç
                 pathIndex++;
                 return;
             }
             float step = self.MoveSpeed * scale * dt;
+            // akış soru: Bu karede hareket edebilir mi?
             if (step <= 0f) return;
+            // akış soru: Tek adımda noktayı geçer mi?
             if (dist <= step)
             {
                 // Land directly on the waypoint so high speed or low frame rate cannot overshoot it.
+                // akış: Tam noktanın üstüne bas, sıradakine geç
                 self.Move(to / step, dt, scale);
                 pathIndex++;
                 return;
             }
+            // akış: Noktaya doğru bir adım yürü
             self.Move(to / dist, dt, scale);
         }
 

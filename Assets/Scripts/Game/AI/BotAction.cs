@@ -20,15 +20,20 @@ namespace Breakpoint.Game
         public Consideration[] Considerations => considerations;
 
         /// <summary>Tüm Consideration puanlarını telafi formülünden geçirip çarparak eylemin ham uygunluk skorunu üretir; herhangi biri 0 ise erken çıkarak 0 döndürür.</summary>
+        /// <akış>İşi puanla</akış>
         public float Product(BotContext c)
         {
             float prod = 1f;
+            // akış soru: Ölçüt listesi boş mu? | Boşsa tam puanla başla
             if (considerations == null || considerations.Length == 0) return prod;
             int n = considerations.Length;
+            // akış tekrar: Her ölçüt için
             for (int i = 0; i < n; i++)
             {
+                // akış: Ölçütü puanla, dengeli çarpıma kat
                 float s = considerations[i].Score(c);
                 prod *= Compensate(s, n);
+                // akış soru: Puan sıfıra düştü mü?
                 if (prod <= 0f) return 0f;
             }
             return prod;

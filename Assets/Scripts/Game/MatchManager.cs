@@ -12,6 +12,8 @@ namespace Breakpoint.Game
     /// Her bot için Character ve UtilityBrain kurar; BotSenses rakipleri bulmak için buradaki Characters listesini okur.
     /// </summary>
     // Runs one match: spawns 4 teams of bots at their spawn pads, respawns the dead, ends on time.
+    // Maçı kapatmadan önce görev puanının son karesini işle.
+    [DefaultExecutionOrder(200)]
     public sealed class MatchManager : MonoBehaviour
     {
         /// <summary>Maç süresi, takım başı bot sayısı ve silah dengesi gibi kuralları sağlayan ayar varlığı.</summary>
@@ -48,6 +50,8 @@ namespace Breakpoint.Game
         public float TimeLeft => timeLeft;
         /// <summary>Takımların öldürme sayıları (indeks = takım); geliştirici paneli skor göstermek için okur.</summary>
         public int[] TeamKills => teamKills;
+        /// <summary>Maçın kulelerini, çekirdeklerini ve görev puanlarını yönetir.</summary>
+        public ObjectiveManager Objective { get; private set; }
 
         /// <summary>Bot becerileri, tohumları ve doğuş konumları için maç genelinde kullanılan rastgele sayı üreteci.</summary>
         System.Random rng;
@@ -73,6 +77,10 @@ namespace Breakpoint.Game
             for (int i = 0; i < settings.botsPerTeam; i++)
                 // akış: Botu yarat | Gövde, beyin ve kişilik takılır
                 CreateBot(team, i);
+            // akış: Kuleleri ve çekirdekleri yerleştir
+            Objective = new GameObject("Objective").AddComponent<ObjectiveManager>();
+            Objective.transform.SetParent(transform, true);
+            Objective.Init(this, grid, settings, rng, teamSpawns.Select(spawn => spawn.position).ToArray(), teamMaterials);
             EmitMatchEvent(new MatchStartEvent
             {
                 map = gameObject.scene.name,
@@ -99,17 +107,18 @@ namespace Breakpoint.Game
             // akış soru: Süre bitti mi?
             if (timeLeft <= 0f)
             {
-                // akış: Maçı bitir, kazananı seç | En çok öldüren takım kazanır, eşitse berabere
+                // akış: Maçı bitir, kazananı seç | En çok puanı alan takım kazanır
                 timeLeft = 0f;
                 Running = false;
-                int best = teamKills.Max();
+                int[] scores = Objective.TeamPoints.Select(Mathf.RoundToInt).ToArray();
+                int best = scores.Max();
                 EmitMatchEvent(new MatchEndEvent
                 {
-                    winner_team = best > 0 && teamKills.Count(k => k == best) == 1 ? Array.IndexOf(teamKills, best) : -1, // -1 = draw
-                    scores = (int[])teamKills.Clone(),
+                    winner_team = best > 0 && scores.Count(score => score == best) == 1 ? Array.IndexOf(scores, best) : -1, // -1 = draw
+                    scores = scores,
                     duration = settings.matchDuration,
                 });
-                Debug.Log($"[Match] {MatchId} ended. Kills per team: {string.Join(", ", teamKills)}");
+                Debug.Log($"[Match] {MatchId} ended. Kills per team: {string.Join(", ", teamKills)}. Points per team: {string.Join(", ", scores)}");
             }
         }
 
@@ -156,9 +165,12 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Bir karakter öldüğünde rakip takımın skorunu artırır ve kurban için gecikmeli yeniden doğuş başlatır.</summary>
+        /// <akış>Ölüm ve yeniden doğuş</akış>
         void OnDied(Character victim, Character killer)
         {
+            // akış soru: Rakip takım mı öldürdü? | Öyleyse öldüren takımın skoru artar
             if (killer != null && killer.Team != victim.Team) teamKills[killer.Team]++;
+            // akış: Gecikmeli yeniden doğuşu başlat | Süre dolunca kendi doğuş alanına döner
             StartCoroutine(RespawnLater(victim));
         }
 

@@ -1,0 +1,265 @@
+using System.Collections.Generic;
+using System.Linq;
+using Breakpoint.Telemetry;
+using UnityEngine;
+
+namespace Breakpoint.Game
+{
+    /// <summary>Çekirdekleri, kuleleri ve takımların görev puanlarını yönetir.</summary>
+    // Botların hareketi ve hasarı işlendikten sonra kanalları kontrol et.
+    [DefaultExecutionOrder(100)]
+    public sealed class ObjectiveManager : MonoBehaviour
+    {
+        /// <summary>Haritadaki kuleler.</summary>
+        public IReadOnlyList<Tower> Towers => towers;
+        /// <summary>Yerdeki ve taşınan çekirdekler.</summary>
+        public IReadOnlyList<Core> Cores => cores;
+        /// <summary>Takımların görev puanları; dizi indisi takım numarasıdır.</summary>
+        public float[] TeamPoints { get; private set; }
+
+        /// <summary>Maç boyunca yer değiştirebilen kulelerin listesi.</summary>
+        readonly List<Tower> towers = new List<Tower>();
+        /// <summary>Kuleye yatırılana kadar haritada kalan çekirdekler.</summary>
+        readonly List<Core> cores = new List<Core>();
+        /// <summary>Karakterleri ve maç saatini sağlayan yönetici.</summary>
+        MatchManager match;
+        /// <summary>Yeni görev noktalarının seçildiği arena ızgarası.</summary>
+        ArenaGrid grid;
+        /// <summary>Görev süreleri, puanları ve mesafeleri.</summary>
+        GameSettings settings;
+        /// <summary>Yeni kule ve çekirdek yerlerini seçen sayı üreteci.</summary>
+        System.Random rng;
+        /// <summary>Görev nesnelerinin uzağında doğacağı takım merkezleri.</summary>
+        Vector3[] avoid;
+        /// <summary>Kule sahibinin rengini belirleyen takım materyalleri.</summary>
+        Material[] teamMaterials;
+        /// <summary>Sıradaki çekirdeğe verilecek kimlik.</summary>
+        int nextCoreId;
+
+        /// <summary>Karakterin taşıdığı çekirdeği, eli boşsa null döndürür.</summary>
+        public Core CarriedBy(Character c)
+        {
+            if (c == null) return null;
+            foreach (var core in cores)
+                if (core.Carrier == c) return core;
+            return null;
+        }
+
+        /// <summary>Maçın görev puanlarını sıfırlar, kuleleri ve ilk çekirdekleri yerleştirir.</summary>
+        public void Init(MatchManager match, ArenaGrid grid, GameSettings settings, System.Random rng, Vector3[] avoid, Material[] teamMaterials)
+        {
+            this.match = match;
+            this.grid = grid;
+            this.settings = settings;
+            this.rng = rng;
+            this.avoid = avoid;
+            this.teamMaterials = teamMaterials;
+            TeamPoints = new float[avoid.Length];
+
+            for (int i = 0; i < settings.towerCount; i++)
+            {
+                var root = new GameObject($"Tower {i}");
+                root.transform.SetParent(transform, false);
+                root.transform.position = SpawnPoint();
+                var body = CreateVisual(root.transform, PrimitiveType.Cylinder, 1f, new Vector3(1.5f, 1f, 1.5f));
+                var tower = root.AddComponent<Tower>();
+                tower.Init(i, settings.towerRadius, body);
+                towers.Add(tower);
+            }
+
+            for (int i = 0; i < settings.coreCount; i++) SpawnCore();
+        }
+
+        /// <summary>Maç sürerken çekirdekleri, kule kanallarını ve geri sayımı ilerletir.</summary>
+        /// <akış>Görev saati</akış>
+        void Update()
+        {
+            // akış soru: Maç durdu mu?
+            if (!match.Running) return;
+
+            // akış tekrar: Haritadaki her çekirdek için
+            foreach (var core in cores) UpdateCore(core);
+
+            float now = Time.time;
+            float dt = Mathf.Min(Time.deltaTime, match.TimeLeft);
+            // akış tekrar: Her kule için
+            foreach (var tower in towers)
+            {
+                bool wasOccupied = !tower.IsEmpty;
+                // akış: Yatırmayı veya çalmayı ilerlet
+                UpdateChannel(tower, now);
+                // akış soru: Kulenin sahibi var mı?
+                if (!tower.IsEmpty) ScoreTower(tower, wasOccupied ? dt : 0f);
+            }
+        }
+
+        /// <summary>Yerdeki çekirdeği uygun bir karaktere verir veya taşıyan ölünce yere bırakır.</summary>
+        /// <akış>Çekirdek al ya da düşür</akış>
+        void UpdateCore(Core core)
+        {
+            // akış soru: Çekirdek yerde mi?
+            if (core.OnGround)
+            {
+                // akış tekrar: Çekirdeği alabilecek birini bulana kadar karakterlere bak
+                foreach (var character in match.Characters)
+                {
+                    if (!character.Alive || !Within(character.transform.position, core.Position, settings.pickupRadius) || CarriedBy(character) != null)
+                        continue;
+
+                    // akış: Çekirdeği al
+                    core.PickUp(character);
+                    character.Emit(new CoreEvent { action = "picked", core_id = $"core-{core.Id}" });
+                    break;
+                }
+                return;
+            }
+
+            var carrier = core.Carrier;
+            // akış soru: Taşıyan hâlâ hayatta mı?
+            if (carrier.Alive)
+            {
+                core.FollowCarrier();
+                return;
+            }
+
+            // akış: Çekirdeği ölüm yerine bırak
+            core.Drop();
+            carrier.Emit(new CoreEvent { action = "dropped", core_id = $"core-{core.Id}" });
+        }
+
+        /// <summary>Yatırma veya çalma kanalını başlatır, keser ya da tamamlar.</summary>
+        /// <akış>Yatır ya da çal</akış>
+        void UpdateChannel(Tower tower, float now)
+        {
+            var character = tower.Channeler;
+            // akış soru: Kulede kanal açan biri var mı?
+            if (character == null)
+            {
+                // akış: Kulede yatırabilecek ya da çalabilecek birini ara
+                character = match.Characters.Find(c => CanChannel(c, tower) && c.LastHitAt < now);
+                if (character == null) return;
+                // akış: Kanalı başlat
+                tower.Channeler = character;
+                tower.ChannelStartedAt = now;
+            }
+            // akış soru: Karakter kanalı sürdürebiliyor mu?
+            else if (!CanChannel(character, tower) || character.LastHitAt >= tower.ChannelStartedAt)
+            {
+                tower.Channeler = null;
+                return;
+            }
+
+            float duration = tower.IsEmpty ? settings.depositTime : settings.stealTime;
+            // akış soru: Kanalın süresi doldu mu?
+            if (now - tower.ChannelStartedAt < duration) return;
+
+            int team = character.Team;
+            // akış soru: Çekirdek boş kuleye mi yatırılıyor?
+            if (tower.IsEmpty)
+            {
+                // akış: Çekirdeği kuleye koy, geri sayımı başlat
+                var core = CarriedBy(character);
+                cores.Remove(core);
+                Destroy(core.gameObject);
+                tower.SetOwner(team, teamMaterials[team], settings.cashoutTime);
+                character.Emit(new CoreEvent { action = "deposited", core_id = $"core-{core.Id}" });
+                return;
+            }
+
+            // akış: Geri sayımı koruyup kuleyi rakibe ver
+            tower.SetOwner(team, teamMaterials[team], tower.TimeLeft);
+            character.Emit(new TowerEvent { action = "stolen", tower_id = $"tower-{tower.Id}", points = 0f });
+        }
+
+        /// <summary>Karakterin kule yarıçapında olup kuleye yatırabileceğini veya kuleyi çalabileceğini kontrol eder.</summary>
+        bool CanChannel(Character character, Tower tower)
+        {
+            return character.Alive && Within(character.transform.position, tower.Position, tower.Radius)
+                && (tower.IsEmpty ? CarriedBy(character) != null : character.Team != tower.OwnerTeam);
+        }
+
+        /// <summary>Kule sahibine geçen sürenin puanını verir ve süre bitince kuleyi yeniler.</summary>
+        /// <akış>Kule puanı</akış>
+        void ScoreTower(Tower tower, float dt)
+        {
+            int owner = tower.OwnerTeam;
+            // akış: Geri sayım puanını kule sahibine yaz
+            if (tower.TimeLeft > 0f)
+            {
+                float elapsed = Mathf.Min(dt, tower.TimeLeft);
+                TeamPoints[owner] += settings.coreValue * (1f - settings.finalShare) / settings.cashoutTime * elapsed;
+                tower.Advance(elapsed);
+            }
+
+            // akış soru: Geri sayım bitti mi?
+            if (tower.TimeLeft > 0f) return;
+
+            // akış: Son ödülü ver, kuleyi taşı ve yeni çekirdek bırak
+            float points = settings.coreValue * settings.finalShare;
+            TeamPoints[owner] += points;
+            TelemetryService.Emit(new TowerEvent
+            {
+                action = "cashed_out",
+                tower_id = $"tower-{tower.Id}",
+                points = points,
+                match_id = match.MatchId,
+                session_id = "",
+                player_id = "",
+                team_id = owner,
+                sim_time = Time.timeAsDouble,
+            });
+            tower.SetOwner(-1, null, 0f);
+            tower.transform.position = SpawnPoint(tower);
+            SpawnCore();
+        }
+
+        /// <summary>Yürünebilir bir noktaya yeni bir çekirdek bırakır.</summary>
+        void SpawnCore()
+        {
+            int id = nextCoreId++;
+            var root = new GameObject($"Core {id}");
+            root.transform.SetParent(transform, false);
+            root.transform.position = SpawnPoint();
+            CreateVisual(root.transform, PrimitiveType.Cube, 0.2f, Vector3.one * 0.4f);
+            var core = root.AddComponent<Core>();
+            core.Init(id);
+            cores.Add(core);
+        }
+
+        /// <summary>Doğuşlardan ve kulelerden uzak yürünebilir bir yer arar; 50 denemede bulamazsa son yeri verir.</summary>
+        Vector3 SpawnPoint(Tower movingTower = null)
+        {
+            Vector3 point = default;
+            float minimum = settings.minSpawnDistance;
+            for (int attempt = 0; attempt < 50; attempt++)
+            {
+                point = grid.RandomWalkablePoint(rng);
+                if (avoid.Any(spawn => Within(spawn, point, minimum))) continue;
+                if (towers.Any(tower => tower == movingTower ? tower.Position == point : Within(tower.Position, point, minimum))) continue;
+                break;
+            }
+            return point;
+        }
+
+        /// <summary>İki konumun yatay mesafesinin yarıçapı aşıp aşmadığını kontrol eder.</summary>
+        static bool Within(Vector3 a, Vector3 b, float radius)
+        {
+            var offset = a - b;
+            offset.y = 0f;
+            return offset.sqrMagnitude <= radius * radius;
+        }
+
+        /// <summary>Görev nesnesine fiziksel engel oluşturmayan bir gövde ekler.</summary>
+        static Renderer CreateVisual(Transform parent, PrimitiveType shape, float height, Vector3 scale)
+        {
+            var visual = GameObject.CreatePrimitive(shape);
+            var collider = visual.GetComponent<Collider>();
+            collider.enabled = false;
+            Destroy(collider);
+            visual.transform.SetParent(parent, false);
+            visual.transform.localPosition = Vector3.up * height;
+            visual.transform.localScale = scale;
+            return visual.GetComponent<Renderer>();
+        }
+    }
+}

@@ -116,6 +116,32 @@ namespace Breakpoint.Telemetry
         public RespawnEvent() : base(EventTypes.Respawn) { }
     }
 
+    /// <summary>Bir çekirdeğin alındığını, düştüğünü veya kuleye yatırıldığını kaydeder.</summary>
+    [Serializable]
+    public class CoreEvent : TelemetryEvent
+    {
+        /// <summary>Çekirdeğe ne olduğunu belirtir: picked, dropped veya deposited.</summary>
+        public string action;
+        /// <summary>Olayın ilgili olduğu çekirdeğin kimliği.</summary>
+        public string core_id;
+        /// <summary>Yeni bir çekirdek olayı oluşturur.</summary>
+        public CoreEvent() : base(EventTypes.CoreEvent) { }
+    }
+
+    /// <summary>Bir kulenin çalındığını veya geri sayımının bittiğini kaydeder.</summary>
+    [Serializable]
+    public class TowerEvent : TelemetryEvent
+    {
+        /// <summary>Kuleye ne olduğunu belirtir: stolen veya cashed_out.</summary>
+        public string action;
+        /// <summary>Olayın ilgili olduğu kulenin kimliği.</summary>
+        public string tower_id;
+        /// <summary>Bu olayda kule sahibine verilen puan.</summary>
+        public float points;
+        /// <summary>Yeni bir kule olayı oluşturur.</summary>
+        public TowerEvent() : base(EventTypes.TowerEvent) { }
+    }
+
     /// <summary>E12: Maç başı. player_id boş, team_id -1: oyuncuya değil maça ait.</summary>
     [Serializable]
     public class MatchStartEvent : TelemetryEvent

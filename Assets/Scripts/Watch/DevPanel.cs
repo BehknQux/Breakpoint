@@ -146,6 +146,8 @@ namespace Breakpoint.Watch
             if (match == null) return;
             float t = match.TimeLeft;
             GUILayout.Label($"Kalan süre: {(int)t / 60:00}:{(int)t % 60:00}", Bold);
+            if (match.Objective != null)
+                GUILayout.Label("Puan: " + string.Join("  ", match.Objective.TeamPoints.Select((p, i) => $"T{i + 1}: {p:0}")), Bold);
             var kills = match.TeamKills;
             GUILayout.Label("Öldürme: " + string.Join("  ", kills.Select((k, i) => $"T{i + 1}: {k}")));
         }

@@ -92,36 +92,45 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Botun konumundan başlayarak 4 komşulu BFS ile en fazla 700 hücre tarar ve tehdidin görüş hattı dışında kalan en yakın yürünür hücreyi bulur.</summary>
+        /// <akış>Saklanacak yer bul</akış>
         // 4-neighbour BFS over walkable cells for the nearest cell hidden from threat.
         public bool TryFindHidingPoint(Vector3 from, Vector3 threat, out Vector3 point)
         {
             point = default;
             Vector2Int s = Cell(from);
+            // akış soru: Başlangıç noktası harita içinde mi?
             if (!InBounds(s)) return false;
 
+            // akış: Bulunduğun kareden aramayı başlat
             bfsRun++;
             int head = 0, tail = 0, visited = 0;
             int start = s.x * size + s.y;
             bfsStamp[start] = bfsRun;
             bfsQueue[tail++] = start;
 
+            // akış tekrar: Bakılacak kare ve limit bitene kadar | En fazla 700 kare taranır
             while (head < tail && visited < 700)
             {
+                // akış: Sıradaki kareyi al
                 int cur = bfsQueue[head++];
                 visited++;
                 int cx = cur / size, cz = cur % size;
+                // akış soru: Kare yürünebilir ve tehditten gizli mi?
                 if (walkable[cx, cz])
                 {
                     Vector3 c = Center(cx, cz);
                     if (!LineOfSight(c, threat))
                     {
+                        // akış: Saklanacak yeri buldun, dön
                         point = c;
                         return true;
                     }
                 }
+                // akış tekrar: Dört yöndeki komşu kareler için
                 for (int i = 0; i < 4; i++)
                 {
                     int nx = cx + BfsDx[i], nz = cz + BfsDz[i];
+                    // akış: Yürünebilir ve yeni komşuyu sıraya ekle
                     if (!IsWalkable(nx, nz)) continue;
                     int ni = nx * size + nz;
                     if (bfsStamp[ni] == bfsRun) continue;
@@ -141,41 +150,52 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Köşe kesmeden 8 yönlü A* algoritmasıyla başlangıçtan hedefe en kısa yolu bulur ve hücre merkezlerini path listesine doldurur; hedefe ulaşılamıyorsa false döndürür.</summary>
+        /// <akış>Yol bul</akış>
         // Fills `path` with cell centres from start (exclusive) to goal. Returns false if unreachable.
         public bool FindPath(Vector3 from, Vector3 to, List<Vector3> path)
         {
             path.Clear();
             Vector2Int s = Cell(from), t = Cell(to);
+            // akış soru: Başlangıç ve hedef yürünebilir alanda mı?
             if (!InBounds(s) || !InBounds(t) || !walkable[t.x, t.y]) return false;
+            // akış: Başlangıç karesiyle aramayı başlat
             stamp++;
             heap.Clear();
             int start = s.x * size + s.y, goal = t.x * size + t.y;
             g[start] = 0f; parent[start] = -1; fScore[start] = H(s, t);
             Push(start);
+            // akış tekrar: Bakılacak kare kaldığı sürece
             while (heap.Count > 0)
             {
+                // akış: En umut verici kareyi al
                 int cur = Pop();
+                // akış soru: Hedefe vardı mı?
                 if (cur == goal) break;
                 if (closedStamp[cur] == stamp) continue;
                 closedStamp[cur] = stamp;
                 int cx = cur / size, cz = cur % size;
+                // akış tekrar: Komşu kareler için
                 for (int dx = -1; dx <= 1; dx++)
                 for (int dz = -1; dz <= 1; dz++)
                 {
                     if (dx == 0 && dz == 0) continue;
                     int nx = cx + dx, nz = cz + dz;
+                    // akış soru: Bu komşuya geçilebilir mi? | Duvar değilse ve köşe kesmiyorsa
                     if (!IsWalkable(nx, nz)) continue;
                     if (dx != 0 && dz != 0 && (!IsWalkable(cx + dx, cz) || !IsWalkable(cx, cz + dz))) continue; // no corner cutting
                     int ni = nx * size + nz;
                     if (closedStamp[ni] == stamp) continue;
                     float ng = g[cur] + (dx != 0 && dz != 0 ? 1.4142f : 1f);
+                    // akış soru: Buradan gitmek daha kısa mı?
                     if (openStamp[ni] == stamp && ng >= g[ni]) continue;
                     openStamp[ni] = stamp; g[ni] = ng; parent[ni] = cur;
                     fScore[ni] = ng + H(new Vector2Int(nx, nz), t);
                     Push(ni);
                 }
             }
+            // akış soru: Hedefe giden bir yol bulundu mu?
             if (start != goal && (openStamp[goal] != stamp)) return false;
+            // akış: Bulunan yolu baştan sona sırala
             for (int i = goal; i != start && i != -1; i = parent[i]) path.Add(Center(i / size, i % size));
             path.Reverse();
             return true;

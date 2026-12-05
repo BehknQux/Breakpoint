@@ -25,6 +25,8 @@ namespace Breakpoint.Game
         public float Health { get; private set; }
         /// <summary>Karakterin hayatta olup olmadığını (canı 0'dan büyük mü) bildirir.</summary>
         public bool Alive => Health > 0f;
+        /// <summary>Karakterin en son hasar aldığı oyun zamanı.</summary>
+        public float LastHitAt => lastHitAt;
         /// <summary>Karakterin yatay düzlemde baktığı derece cinsinden yön açısı (Y ekseni dönüşü).</summary>
         public float Yaw => transform.eulerAngles.y;
         /// <summary>Görüş ve atış ışınlarının çıktığı göz hizası dünya konumu.</summary>
@@ -127,6 +129,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Göz hizasından verilen yaw açısı yönünde menzil boyunca ışın atar, 0.05 saniyelik mermi izi çizer ve canlı bir karakter vurulursa hasar verip onu döndürür.</summary>
+        /// <akış>Ateş et</akış>
         // Fires along the given yaw. Returns the character hit, or null.
         public Character Fire(float yaw, Character aimedAt = null)
         {
@@ -134,18 +137,21 @@ namespace Breakpoint.Game
             Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
             Vector3 end = Eye + dir * settings.range;
             Character hit = null;
+            // akış: Nişan alınan yöne ışın at, ne vurduğuna bak
             if (Physics.Raycast(Eye, dir, out var info, settings.range, ~0, QueryTriggerInteraction.Ignore))
             {
                 end = info.point;
                 hit = info.collider.GetComponentInParent<Character>();
                 if (hit != null && (hit == this || !hit.Alive)) hit = null;
             }
+            // akış: Mermi izini ekranda göster
             if (tracer != null)
             {
                 tracer.SetPosition(0, Eye); tracer.SetPosition(1, end);
                 tracer.enabled = true; tracerUntil = Time.time + 0.05f;
             }
             Character target = hit != null ? hit : aimedAt;
+            // akış: Atış bilgisini kaydet
             Emit(new ShotEvent
             {
                 weapon = Weapon, x = transform.position.x, y = transform.position.z, yaw = Mathf.Repeat(yaw, 360f),
@@ -154,20 +160,27 @@ namespace Breakpoint.Game
                 distance = target != null ? Vector3.Distance(transform.position, target.transform.position) : 0f,
                 hit = hit != null,
             });
+            // akış soru: Birini vurdu mu? | Vurduysa hasar uygula
             if (hit != null) hit.TakeDamage(settings.damage, this);
             return hit;
         }
 
         /// <summary>Karakterin canını verilen miktar kadar azaltır; can 0'a inerse karakteri gizler ve Died olayını ateşler.</summary>
+        /// <akış>Hasar al</akış>
         public void TakeDamage(float amount, Character attacker)
         {
+            // akış soru: Karakter zaten ölü mü?
             if (!Alive) return;
+            // akış: Canı düşür, son vurulma zamanını kaydet
             lastHitAt = Time.time;
             Health = Mathf.Max(0f, Health - amount);
             string attackerId = attacker != null ? attacker.PlayerId : "";
+            // akış: Hasar bilgisini kaydet
             Emit(new DamageEvent { attacker_id = attackerId, target_id = PlayerId, amount = amount, weapon = Weapon });
+            // akış soru: Canı sıfırlandı mı?
             if (!Alive)
             {
+                // akış: Ölümü bildir ve karakteri gizle
                 Emit(new DeathEvent
                 {
                     killer_id = attackerId, victim_id = PlayerId, weapon = Weapon,
