@@ -365,7 +365,6 @@ function mapStyle() {
     { selector: 'edge.out, edge.in', style: { opacity: 1, 'z-index': 15 } },
     { selector: 'edge.picked', style: { opacity: 1, width: 5, 'z-index': 30, 'font-size': 15 } },
     { selector: '.hiddenKind', style: { display: 'none' } },
-    { selector: 'edge.quiet', style: { label: '' } },
     { selector: 'node.isNew', style: { 'underlay-color': '#ffd23f', 'underlay-opacity': 0.6, 'underlay-padding': 6, 'underlay-shape': 'round-rectangle' } },
     { selector: 'node.hasNew', style: { 'underlay-color': '#ffd23f', 'underlay-opacity': 0.3, 'underlay-padding': 4, 'underlay-shape': 'round-rectangle' } },
     // Card rows sit 3px apart, so their glow stays inside the row instead of overlapping the neighbours.
@@ -386,6 +385,8 @@ async function buildGraph() {
   const root = { id: 'root', children: [], edges: [], layoutOptions: {
     'elk.algorithm': 'layered', 'elk.direction': 'DOWN', 'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
     'elk.edgeRouting': 'ORTHOGONAL',
+    // Arrows leaving the same box share one line and branch where their targets part.
+    'elk.layered.mergeEdges': 'true', 'elk.layered.mergeHierarchyEdges': 'true',
     'elk.layered.spacing.nodeNodeBetweenLayers': '45', 'elk.spacing.nodeNode': '30',
     'elk.layered.spacing.edgeNodeBetweenLayers': '18', 'elk.spacing.edgeNode': '14', 'elk.spacing.edgeEdge': '8',
     'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP' } };
@@ -398,12 +399,17 @@ async function buildGraph() {
     containers.set(path, node);
     return node;
   };
+  // One exit at the bottom and one entry at the top of every box: arrows sharing an end share one line
+  // and branch where their routes part, instead of running side by side.
+  const ported = node => Object.assign(node, { layoutOptions: { 'elk.portConstraints': 'FIXED_SIDE' }, ports: [
+    { id: node.id + '>out', width: 1, height: 1, layoutOptions: { 'elk.port.side': 'SOUTH' } },
+    { id: node.id + '>in', width: 1, height: 1, layoutOptions: { 'elk.port.side': 'NORTH' } }] });
   for (const [key, card] of cards) {
-    container(card.parent).children.push({ id: 'card:' + key, width: Math.max(HEAD_W(cardLabel(card)), ...card.types.map(t => textW(t.name))) + 36,
-      height: CARD_HEAD + card.types.length * ROW_H + 8 });
+    container(card.parent).children.push(ported({ id: 'card:' + key, width: Math.max(HEAD_W(cardLabel(card)), ...card.types.map(t => textW(t.name))) + 36,
+      height: CARD_HEAD + card.types.length * ROW_H + 8 }));
   }
   for (const t of data.types) {
-    if (!cardOf.has(t.id)) container(t.group).children.push({ id: t.id, width: textW(t.name) + 28, height: NODE_H });
+    if (!cardOf.has(t.id)) container(t.group).children.push(ported({ id: t.id, width: textW(t.name) + 28, height: NODE_H }));
   }
 
   // One arrow per drawn pair: the strongest relation wins; `pairs` remembers which classes it stands for.
@@ -424,7 +430,7 @@ async function buildGraph() {
   for (const d of drawn.values()) {
     const shared = lca(parentPath(d.s), parentPath(d.t));
     container(shared).edges = container(shared).edges || [];
-    container(shared).edges.push({ id: d.id, sources: [d.s], targets: [d.t] });
+    container(shared).edges.push({ id: d.id, sources: [d.s + '>out'], targets: [d.t + '>in'] });
   }
 
   const laid = await new ELK().layout(root);
@@ -527,16 +533,10 @@ function enableMiddleMousePan(container, current) {
 
 const touches = (edge, id) => edge.data('pairs').some(([a, b]) => a === id || b === id);
 
-// Switched-off kinds stay hidden, except on the selected class and on a box that would otherwise have no line:
-// that box shows every relation it has, both ways.
+// Switched-off kinds stay hidden, except on the selected class.
 function applyEdgeFilter() {
-  const linked = new Set(cy.edges().filter(e => !hiddenKinds.has(e.data('kind'))).flatMap(e => [e.data('source'), e.data('target')]));
-  const lonely = e => !linked.has(e.data('source')) || !linked.has(e.data('target'));
-  cy.edges().forEach(e => {
-    const off = hiddenKinds.has(e.data('kind')), mine = (selected && touches(e, selected)) || e === selectedEdge;
-    e.toggleClass('hiddenKind', off && !lonely(e) && !mine);
-    e.toggleClass('quiet', off && lonely(e) && !mine); // thin and unlabelled, just enough to see where it goes
-  });
+  cy.edges().forEach(e => e.toggleClass('hiddenKind', hiddenKinds.has(e.data('kind'))
+    && !((selected && touches(e, selected)) || e === selectedEdge)));
 }
 
 function clearSelection() {
