@@ -1,4 +1,5 @@
 # Rebuilds the code map site, one map per branch, and publishes it to GitHub Pages.
+# The map itself comes from github.com/BehknQux/unity-codemap; settings are in .codemap.json.
 # Pages only deploys from main, so pushes to other branches reach here through
 # "Code map trigger" (workflow_run always runs main's copy of this file).
 name: Code map
@@ -8,7 +9,7 @@ on:
     branches: [main]
     paths:
       - "Assets/Scripts/**"
-      - "Tools/CodeMap/**"
+      - ".codemap.json"
       - ".github/workflows/codemap.yml"
   workflow_run:
     workflows: ["Code map trigger"]
@@ -26,54 +27,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  map:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.map.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
         with:
           lfs: false
           fetch-depth: 0 # full history: "new" compares the last code-changing commit with its parent
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "8.0.x"
-      - name: Scan every branch
-        run: |
-          git fetch --prune origin '+refs/heads/*:refs/remotes/origin/*'
-          mkdir -p _site/branches
-          cp Tools/CodeMap/site/* _site/
-          dotnet build Tools/CodeMap -c Release -v q
-          echo '[' > _site/branches.json
-          sep=''
-          # main first, then the rest by latest commit
-          for ref in origin/main $(git for-each-ref --sort=-committerdate --format='%(refname:short)' refs/remotes/origin | grep -vx -e origin -e origin/HEAD -e origin/main); do
-            git cat-file -e "$ref:Assets/Scripts" 2>/dev/null || continue
-            name="${ref#origin/}"
-            file="branches/${name//\//--}.json"
-            rm -rf _src _prev && mkdir -p _src _prev
-            git archive "$ref" Assets/Scripts | tar -x -C _src
-            export GITHUB_SHA="$(git rev-parse "$ref")"
-            export CHANGE_SHA="$(git log -1 --format=%H "$ref" -- Assets/Scripts)"
-            export CHANGE_MSG="$(git log -1 --format=%s "$CHANGE_SHA")"
-            export CHANGE_DATE="$(git log -1 --format=%cI "$CHANGE_SHA")"
-            git archive "$CHANGE_SHA^" Assets/Scripts 2>/dev/null | tar -x -C _prev || true
-            # run from _src so the map records "Assets/Scripts" as its source path (used in GitHub links)
-            (cd _src && dotnet run --project ../Tools/CodeMap -c Release --no-build -- Assets/Scripts "../_site/$file" ../_prev/Assets/Scripts)
-            printf '%s{"name":"%s","file":"%s"}\n' "$sep" "$name" "$file" >> _site/branches.json
-            sep=','
-          done
-          echo ']' >> _site/branches.json
-          cp _site/branches/main.json _site/codemap.json # old links keep working
-          cat _site/branches.json
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - id: map
+        uses: BehknQux/unity-codemap@v1
