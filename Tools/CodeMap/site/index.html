@@ -29,7 +29,7 @@ header h1 { margin: 0 8px 0 0; font: 700 24px var(--cond); text-transform: upper
 .tab a { color: inherit; }
 select.tab { cursor: pointer; }
 select.tab option { background: #2b0a3d; color: var(--text); text-transform: none; }
-main { display: grid; grid-template-columns: 290px 1fr 440px; gap: 12px; padding: 12px; height: calc(100vh - 58px); }
+main { display: grid; grid-template-columns: var(--lw, 290px) 8px 1fr 8px var(--rw, 440px); gap: 2px; padding: 12px; height: calc(100vh - 58px); }
 aside, #detail { overflow-y: auto; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; backdrop-filter: blur(8px); }
 #graphWrap { position: relative; min-width: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: rgba(10, 3, 20, .35); }
 #graph { position: absolute; inset: 0; }
@@ -114,8 +114,16 @@ a.btn:hover { background: #fff; color: var(--ink); text-decoration: none; }
   background: rgba(60, 196, 255, .2); color: #3cc4ff; }
 .callRow.current .flag { background: #e0f6ff; color: #0a6c94; }
 .choice { border: 1px dashed var(--accent); border-radius: 6px; padding: 8px 10px; margin: 8px 0; }
+.grip { cursor: col-resize; border-radius: 4px; }
+#graphWrap { grid-column: 3; } #gripR { grid-column: 4; } #detail { grid-column: 5; }
+.grip:hover, .grip.drag { background: rgba(255, 79, 163, .45); }
+body.noLeft main { --lw: 0px; } body.noLeft aside, body.noLeft #gripL { display: none; }
+body.noRight main { --rw: 0px; } body.noRight #detail, body.noRight #gripR { display: none; }
+#panelBtns { margin-left: auto; display: flex; gap: 6px; }
+#panelBtns button { padding: 4px 8px; }
 @media (max-width: 1100px) {
   main { grid-template-columns: 1fr; height: auto; }
+  .grip { display: none; } #graphWrap, #detail { grid-column: auto; }
   #graphWrap { height: 75vh; }
 }
 </style>
@@ -124,12 +132,17 @@ a.btn:hover { background: #fff; color: var(--ink); text-decoration: none; }
 <header>
   <h1><span class="tile lg" style="--c:var(--accent)"><i class="ph-fill ph-map-trifold"></i></span>Breakpoint kod haritası</h1>
   <span class="tab" id="meta">Yükleniyor…</span>
+  <span id="panelBtns">
+    <button type="button" id="toggleL" title="Sol paneli aç/kapat" aria-label="Sol paneli aç/kapat"><i class="ph-fill ph-sidebar-simple"></i>Liste</button>
+    <button type="button" id="toggleR" title="Sağ paneli aç/kapat" aria-label="Sağ paneli aç/kapat"><i class="ph-fill ph-sidebar-simple" style="transform:scaleX(-1)"></i>Ayrıntı</button>
+  </span>
 </header>
 <main>
   <aside>
     <input type="search" id="search" placeholder="Class, metot veya açıklama ara" aria-label="Ara">
     <div id="list"></div>
   </aside>
+  <div class="grip" id="gripL" title="Sürükle: genişlik, çift tık: kapat"></div>
   <div id="graphWrap">
     <div id="graph" role="img" aria-label="Class'lar arasındaki ilişki haritası"></div>
     <div class="mapBtns">
@@ -137,6 +150,7 @@ a.btn:hover { background: #fff; color: var(--ink); text-decoration: none; }
     </div>
     <details id="legend"><summary><span class="tile sm" style="--c:#c9b8db"><i class="ph-fill ph-compass"></i></span>Oklar ne anlama geliyor</summary><div id="legendBody"></div></details>
   </div>
+  <div class="grip" id="gripR" title="Sürükle: genişlik, çift tık: kapat"></div>
   <section id="detail" aria-live="polite">
     <p class="empty"><span class="tile" style="--c:var(--accent)"><i class="ph-fill ph-hand-pointing"></i></span>Bir class'a ya da bir oka tıkla: ne işe yaradığı, metotları, kimi çağırdığı ve kimin onu çağırdığı burada görünür.</p>
   </section>
@@ -967,6 +981,38 @@ function actionsFor(t, m) {
       el('i', { class: 'ph-fill ph-play' })) : null);
   return [bar, form];
 }
+
+// Side panels: open/close and drag width, remembered between visits.
+(() => {
+  const main = document.body, save = (k, v) => localStorage.setItem('codemap.' + k, v);
+  const load = k => localStorage.getItem('codemap.' + k);
+  for (const [k, side] of [['lw', 'noLeft'], ['rw', 'noRight']]) {
+    if (load(k)) main.style.setProperty('--' + k, load(k));
+    if (load(side) === '1') document.body.classList.add(side);
+  }
+  const toggle = side => save(side, document.body.classList.toggle(side) ? '1' : '0');
+  document.getElementById('toggleL').onclick = () => toggle('noLeft');
+  document.getElementById('toggleR').onclick = () => toggle('noRight');
+  for (const [id, k, side, dir] of [['gripL', 'lw', 'noLeft', 1], ['gripR', 'rw', 'noRight', -1]]) {
+    const grip = document.getElementById(id);
+    grip.ondblclick = () => toggle(side);
+    grip.onpointerdown = e => {
+      const panel = dir > 0 ? grip.previousElementSibling : grip.nextElementSibling;
+      const x0 = e.clientX, w0 = panel.getBoundingClientRect().width;
+      grip.setPointerCapture(e.pointerId); grip.classList.add('drag');
+      grip.onpointermove = m => {
+        const w = Math.max(180, Math.min(window.innerWidth * .6, w0 + (m.clientX - x0) * dir));
+        main.style.setProperty('--' + k, w + 'px');
+      };
+      grip.onpointerup = () => {
+        grip.onpointermove = grip.onpointerup = null; grip.classList.remove('drag');
+        save(k, main.style.getPropertyValue('--' + k));
+      };
+    };
+  }
+  // The map only refits itself on window resize, so tell it when its box changes.
+  new ResizeObserver(() => cy && cy.resize()).observe(document.getElementById('graphWrap'));
+})();
 </script>
 </body>
 </html>
