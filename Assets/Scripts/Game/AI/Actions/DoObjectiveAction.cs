@@ -65,8 +65,8 @@ namespace Breakpoint.Game
                 return;
             }
 
-            // akış soru: Bot kulenin yeterince içinde mi? | Yarıçapın %70'i içindeyse durup bekler
             float stopRadius = targetTower.Radius * 0.7f;
+            // akış soru: Bot kulenin yeterince içinde mi? | Yarıçapın %70'i içindeyse durup bekler
             if (HorizontalSqrDistance(pos, targetTower.Position) <= stopRadius * stopRadius)
             {
                 // akış: Kule içinde dur ve bekle

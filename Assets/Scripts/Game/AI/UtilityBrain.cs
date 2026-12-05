@@ -121,6 +121,7 @@ namespace Breakpoint.Game
                 if (a == null || !a.CanRun(Context)) continue;
                 // akış: Puanını hesapla | Duruma uygunluk x kişilik ağırlığı + biraz rastgelelik; şu anki işe küçük bonus
                 float product = a.Product(Context);
+                // akış soru: Bu iş şu an hiç uygun değil mi? | Uygunluk sıfırsa elenir
                 if (product <= 0f) continue;
                 float noise = (float)(rng.NextDouble() * 2.0 - 1.0) * noiseScale;
                 float score = BotAction.FinalScore(product, a.Weight * profile.WeightOf(a), a == Current, bonus, noise);

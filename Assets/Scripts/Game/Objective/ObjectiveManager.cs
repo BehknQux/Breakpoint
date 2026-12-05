@@ -111,6 +111,7 @@ namespace Breakpoint.Game
                 // akış tekrar: Çekirdeği alabilecek birini bulana kadar karakterlere bak
                 foreach (var character in match.Characters)
                 {
+                    // akış soru: Karakter çekirdeği alamaz durumda mı? | Ölü, uzakta ya da eli doluysa geçilir
                     if (!character.Alive || !Within(character.transform.position, core.Position, settings.pickupRadius) || CarriedBy(character) != null)
                         continue;
 
@@ -145,6 +146,7 @@ namespace Breakpoint.Game
             {
                 // akış: Kulede yatırabilecek ya da çalabilecek birini ara
                 character = match.Characters.Find(c => CanChannel(c, tower) && c.LastHitAt < now);
+                // akış soru: Uygun karakter yok mu?
                 if (character == null) return;
                 // akış: Kanalı başlat
                 tower.Channeler = character;

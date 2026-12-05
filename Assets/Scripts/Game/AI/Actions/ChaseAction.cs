@@ -16,6 +16,7 @@ namespace Breakpoint.Game
         /// <akış>Kovala</akış>
         public override void Tick(BotContext c, float dt)
         {
+            // akış soru: Son görüldüğü yer yok mu?
             if (!c.HasLastSeen) return;
             Vector3 dest = c.LastSeenPosition.Value;
             Vector3 d = dest - c.Self.transform.position;

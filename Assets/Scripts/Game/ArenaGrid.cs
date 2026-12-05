@@ -119,6 +119,7 @@ namespace Breakpoint.Game
                 if (walkable[cx, cz])
                 {
                     Vector3 c = Center(cx, cz);
+                    // akış soru: Tehdit burayı görmüyor mu?
                     if (!LineOfSight(c, threat))
                     {
                         // akış: Saklanacak yeri buldun, dön

@@ -16,6 +16,7 @@ namespace Breakpoint.Game
         /// <akış>Saldır</akış>
         public override void Tick(BotContext c, float dt)
         {
+            // akış soru: Hedef yok mu?
             if (!c.HasTarget) return;
 
             float now = Time.time;

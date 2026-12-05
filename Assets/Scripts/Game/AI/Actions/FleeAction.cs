@@ -23,6 +23,7 @@ namespace Breakpoint.Game
         /// <akış>Kaç</akış>
         public override void Tick(BotContext c, float dt)
         {
+            // akış soru: Tehdidin son görüldüğü yer yok mu?
             if (!c.HasLastSeen) return;
             Vector3 threat = c.LastSeenPosition.Value;
             float now = Time.time;
