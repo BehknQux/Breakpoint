@@ -68,8 +68,8 @@ namespace Breakpoint.Game
             // akış soru: Hedefe dönük, tepki süresi geçmiş ve silah hazır mı?
             if (remaining < 3f && now >= seenSince + reaction * acquisitionNoise && now >= nextFire)
             {
-                // akış: Ateş et | Atış hedefin biraz etrafına dağılır
                 nextFire = now + settings.fireInterval;
+                // akış: Ateş et | Atış hedefin biraz etrafına dağılır
                 self.Fire(self.Yaw + Gaussian() * aimError, target);
             }
         }

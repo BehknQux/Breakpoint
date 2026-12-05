@@ -160,8 +160,12 @@ namespace Breakpoint.Game
                 distance = target != null ? Vector3.Distance(transform.position, target.transform.position) : 0f,
                 hit = hit != null,
             });
-            // akış soru: Birini vurdu mu? | Vurduysa hasar uygula
-            if (hit != null) hit.TakeDamage(settings.damage, this);
+            // akış soru: Birini vurdu mu?
+            if (hit != null)
+            {
+                // akış: Vurulana hasar ver
+                hit.TakeDamage(settings.damage, this);
+            }
             return hit;
         }
 

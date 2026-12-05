@@ -46,8 +46,8 @@ namespace Breakpoint.Game
                 // akış soru: Yerde alınacak çekirdek var mı?
                 if (groundCore != null)
                 {
-                    // akış: Çekirdeğe yürü
                     c.ObjectivePoint = groundCore.Position;
+                    // akış: Çekirdeğe yürü
                     MoveTowards(c, groundCore.Position, dt);
                     return;
                 }
@@ -75,12 +75,13 @@ namespace Breakpoint.Game
                 return;
             }
 
-            // akış: Hedef kuleye yürü
             c.ObjectivePoint = targetTower.Position;
+            // akış: Hedef kuleye yürü
             MoveTowards(c, targetTower.Position, dt);
         }
 
         /// <summary>Görev noktası yoksa veya ona 1 metre yaklaşıldıysa rastgele yeni bir yürünür nokta seçip botu oraya yönlendirir.</summary>
+        /// <akış>Rastgele dolaş</akış>
         static void Wander(BotContext c, float dt)
         {
             // akış soru: Gidecek nokta yok mu, ya da oraya vardı mı? | 1 metreden yakınsa vardı sayılır
@@ -91,10 +92,12 @@ namespace Breakpoint.Game
                 c.Mover.Stop();
             }
 
+            // akış: Oraya yürü
             MoveTowards(c, c.ObjectivePoint.Value, dt);
         }
 
         /// <summary>Botu hedef konuma yürütür; yol bulunamazsa görev noktasını sıfırlar, yol varken gideceği yöne baktırır.</summary>
+        /// <akış>Hedefe yürü</akış>
         static void MoveTowards(BotContext c, Vector3 target, float dt)
         {
             // akış: Oraya yürü

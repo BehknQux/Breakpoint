@@ -78,7 +78,11 @@ namespace Breakpoint.Game
             if (!match.Running) return;
 
             // akış tekrar: Haritadaki her çekirdek için
-            foreach (var core in cores) UpdateCore(core);
+            foreach (var core in cores)
+            {
+                // akış: Çekirdeği işle | Alınır, taşınır ya da düşer
+                UpdateCore(core);
+            }
 
             float now = Time.time;
             float dt = Mathf.Min(Time.deltaTime, match.TimeLeft);
@@ -89,7 +93,11 @@ namespace Breakpoint.Game
                 // akış: Yatırmayı veya çalmayı ilerlet
                 UpdateChannel(tower, now);
                 // akış soru: Kulenin sahibi var mı?
-                if (!tower.IsEmpty) ScoreTower(tower, wasOccupied ? dt : 0f);
+                if (!tower.IsEmpty)
+                {
+                    // akış: Sahibine puan yaz
+                    ScoreTower(tower, wasOccupied ? dt : 0f);
+                }
             }
         }
 

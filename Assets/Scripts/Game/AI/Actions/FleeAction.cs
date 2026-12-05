@@ -34,8 +34,10 @@ namespace Breakpoint.Game
                 // akış soru: Siper yok ya da düşman orayı görüyor mu?
                 if (!c.HidePoint.HasValue || c.Grid.LineOfSight(c.HidePoint.Value, threat))
                 {
-                    // akış soru: Düşmanın göremediği yeni bir nokta bulundu mu?
-                    if (c.Grid.TryFindHidingPoint(c.Self.transform.position, threat, out Vector3 hide))
+                    // akış: Düşmanın göremediği bir nokta ara
+                    bool found = c.Grid.TryFindHidingPoint(c.Self.transform.position, threat, out Vector3 hide);
+                    // akış soru: Bulundu mu?
+                    if (found)
                     {
                         // akış: Yeni siper burası
                         c.HidePoint = hide;

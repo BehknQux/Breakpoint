@@ -41,18 +41,22 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Hedef başka bir ızgara hücresine geçtiyse veya yol bittiyse (ve 0.5 saniyelik bekleme dolduysa) ArenaGrid üzerinden yeni A* yolu hesaplar.</summary>
+        /// <akış>Yol iste</akış>
         public void MoveTo(Vector3 target)
         {
             float now = Time.time;
+            // akış soru: Az önce yol arandı mı? | Yarım saniyede bir aranır
             if (now < nextRepath) return;
 
             bool needPath = !destination.HasValue
                 || grid.Cell(target) != grid.Cell(destination.Value)
                 || (!HasPath && HorizontalSqrDistance(self.transform.position, target) > 1f);
+            // akış soru: Eski yol hâlâ işe yarıyor mu?
             if (!needPath) return;
 
             destination = target;
             nextRepath = now + 0.5f;
+            // akış: Yeni yol bul
             Failed = !grid.FindPath(self.transform.position, target, path);
             pathIndex = 0;
         }
