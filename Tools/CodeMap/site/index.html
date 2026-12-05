@@ -349,8 +349,9 @@ function mapStyle() {
     { selector: 'node.center', style: { 'font-size': 18, 'font-weight': 700, 'border-width': 3, 'border-opacity': 1 } },
     { selector: 'edge', style: { 'curve-style': 'straight', width: 2, 'line-color': 'data(color)', 'target-arrow-color': 'data(color)',
       'target-arrow-shape': 'triangle', 'arrow-scale': 1, opacity: 0.9, 'z-index': 10,
-      // Relation name on the line; hidden once it would be too small to read when zoomed out.
-      label: 'data(label)', 'font-family': HEAD_FONT, 'font-weight': 700, 'font-size': 12, color: 'data(color)',
+      // Relation name just before the arrowhead, so arrows sharing a trunk each show it on their own branch;
+      // hidden once it would be too small to read when zoomed out.
+      'target-label': 'data(label)', 'target-text-offset': 34, 'font-family': HEAD_FONT, 'font-weight': 700, 'font-size': 12, color: 'data(color)',
       'text-background-color': '#1c0a2c', 'text-background-opacity': 1, 'text-background-padding': 3,
       'text-background-shape': 'roundrectangle', 'text-border-color': 'data(color)', 'text-border-width': 1.2, 'text-border-opacity': 1,
       'min-zoomed-font-size': 7, 'text-events': 'yes' } },
@@ -381,6 +382,8 @@ async function buildGraph() {
   const cardOf = new Map([...cards].flatMap(([key, c]) => c.types.map(t => [t.id, key])));
   const drawnId = id => cardOf.has(id) ? 'card:' + cardOf.get(id) : id;
 
+  const SPACING = { 'elk.layered.spacing.edgeNodeBetweenLayers': '18', 'elk.spacing.edgeNode': '14',
+    'elk.spacing.edgeEdge': '16', 'elk.layered.spacing.edgeEdgeBetweenLayers': '16', 'elk.spacing.portPort': '18' };
   // ELK graph: folders are containers, classes are boxes, list cards are single tall boxes.
   const root = { id: 'root', children: [], edges: [], layoutOptions: {
     'elk.algorithm': 'layered', 'elk.direction': 'DOWN', 'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
@@ -388,13 +391,14 @@ async function buildGraph() {
     // Arrows leaving the same box share one line and branch where their targets part.
     'elk.layered.mergeEdges': 'true', 'elk.layered.mergeHierarchyEdges': 'true',
     'elk.layered.spacing.nodeNodeBetweenLayers': '45', 'elk.spacing.nodeNode': '30',
-    'elk.layered.spacing.edgeNodeBetweenLayers': '18', 'elk.spacing.edgeNode': '14', 'elk.spacing.edgeEdge': '8',
+    ...SPACING,
     'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP' } };
   const containers = new Map([['', root]]);
   const container = path => {
     if (containers.has(path)) return containers.get(path);
     const parent = container(path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
-    const node = { id: 'dir:' + path, children: [], layoutOptions: { 'elk.padding': '[top=34,left=16,bottom=16,right=16]' } };
+    // Folders lay out their own insides, so they need the same spacing as the top level.
+    const node = { id: 'dir:' + path, children: [], layoutOptions: { ...SPACING, 'elk.padding': '[top=34,left=16,bottom=16,right=16]' } };
     parent.children.push(node);
     containers.set(path, node);
     return node;
