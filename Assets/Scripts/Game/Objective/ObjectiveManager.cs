@@ -141,7 +141,7 @@ namespace Breakpoint.Game
         void UpdateChannel(Tower tower, float now)
         {
             var character = tower.Channeler;
-            // akış soru: Kulede kanal açan biri var mı?
+            // akış soru: Kulede kanal açan kimse yok mu?
             if (character == null)
             {
                 // akış: Kulede yatırabilecek ya da çalabilecek birini ara
@@ -152,7 +152,7 @@ namespace Breakpoint.Game
                 tower.Channeler = character;
                 tower.ChannelStartedAt = now;
             }
-            // akış soru: Karakter kanalı sürdürebiliyor mu?
+            // akış soru: Kanal bozuldu mu? | Karakter artık kanal açamıyor ya da vuruldu
             else if (!CanChannel(character, tower) || character.LastHitAt >= tower.ChannelStartedAt)
             {
                 tower.Channeler = null;
@@ -160,7 +160,7 @@ namespace Breakpoint.Game
             }
 
             float duration = tower.IsEmpty ? settings.depositTime : settings.stealTime;
-            // akış soru: Kanalın süresi doldu mu?
+            // akış soru: Kanal hâlâ sürüyor mu?
             if (now - tower.ChannelStartedAt < duration) return;
 
             int team = character.Team;
@@ -201,7 +201,7 @@ namespace Breakpoint.Game
                 tower.Advance(elapsed);
             }
 
-            // akış soru: Geri sayım bitti mi?
+            // akış soru: Geri sayım sürüyor mu?
             if (tower.TimeLeft > 0f) return;
 
             // akış: Son ödülü ver, kuleyi taşı ve yeni çekirdek bırak

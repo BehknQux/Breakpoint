@@ -75,7 +75,7 @@ namespace Breakpoint.Game
         /// <akış>Yolda yürü</akış>
         public void Tick(float dt)
         {
-            // akış soru: İzlenecek yol var mı?
+            // akış soru: İzlenecek yol yok mu?
             if (!HasPath) return;
             float scale = SpeedScale();
             // akış: Sıradaki yol noktasına mesafeyi ölç
@@ -90,7 +90,7 @@ namespace Breakpoint.Game
                 return;
             }
             float step = self.MoveSpeed * scale * dt;
-            // akış soru: Bu karede hareket edebilir mi?
+            // akış soru: Bu karede hareket edemiyor mu?
             if (step <= 0f) return;
             // akış soru: Tek adımda noktayı geçer mi?
             if (dist <= step)

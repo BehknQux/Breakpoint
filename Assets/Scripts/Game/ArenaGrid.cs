@@ -98,7 +98,7 @@ namespace Breakpoint.Game
         {
             point = default;
             Vector2Int s = Cell(from);
-            // akış soru: Başlangıç noktası harita içinde mi?
+            // akış soru: Başlangıç noktası harita dışında mı?
             if (!InBounds(s)) return false;
 
             // akış: Bulunduğun kareden aramayı başlat
@@ -115,7 +115,7 @@ namespace Breakpoint.Game
                 int cur = bfsQueue[head++];
                 visited++;
                 int cx = cur / size, cz = cur % size;
-                // akış soru: Kare yürünebilir ve tehditten gizli mi?
+                // akış soru: Kare yürünebilir mi?
                 if (walkable[cx, cz])
                 {
                     Vector3 c = Center(cx, cz);
@@ -157,7 +157,7 @@ namespace Breakpoint.Game
         {
             path.Clear();
             Vector2Int s = Cell(from), t = Cell(to);
-            // akış soru: Başlangıç ve hedef yürünebilir alanda mı?
+            // akış soru: Başlangıç ya da hedef yürünemez yerde mi?
             if (!InBounds(s) || !InBounds(t) || !walkable[t.x, t.y]) return false;
             // akış: Başlangıç karesiyle aramayı başlat
             stamp++;
@@ -181,20 +181,20 @@ namespace Breakpoint.Game
                 {
                     if (dx == 0 && dz == 0) continue;
                     int nx = cx + dx, nz = cz + dz;
-                    // akış soru: Bu komşuya geçilebilir mi? | Duvar değilse ve köşe kesmiyorsa
+                    // akış soru: Bu komşu duvar mı? | Duvarsa atlanır
                     if (!IsWalkable(nx, nz)) continue;
                     if (dx != 0 && dz != 0 && (!IsWalkable(cx + dx, cz) || !IsWalkable(cx, cz + dz))) continue; // no corner cutting
                     int ni = nx * size + nz;
                     if (closedStamp[ni] == stamp) continue;
                     float ng = g[cur] + (dx != 0 && dz != 0 ? 1.4142f : 1f);
-                    // akış soru: Buradan gitmek daha kısa mı?
+                    // akış soru: Buradan gitmek daha kısa değil mi? | Daha önce daha kısa yoldan bulunduysa atlanır
                     if (openStamp[ni] == stamp && ng >= g[ni]) continue;
                     openStamp[ni] = stamp; g[ni] = ng; parent[ni] = cur;
                     fScore[ni] = ng + H(new Vector2Int(nx, nz), t);
                     Push(ni);
                 }
             }
-            // akış soru: Hedefe giden bir yol bulundu mu?
+            // akış soru: Hedefe giden yol bulunamadı mı?
             if (start != goal && (openStamp[goal] != stamp)) return false;
             // akış: Bulunan yolu baştan sona sırala
             for (int i = goal; i != start && i != -1; i = parent[i]) path.Add(Center(i / size, i % size));

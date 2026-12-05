@@ -20,7 +20,7 @@ namespace Breakpoint.Game
         public override void Tick(BotContext c, float dt)
         {
             var obj = c.Match.Objective;
-            // akış soru: Görev sistemi aktif mi?
+            // akış soru: Görev sistemi yok mu?
             if (obj == null)
             {
                 // akış: Görev yoksa rastgele yürü
@@ -57,7 +57,7 @@ namespace Breakpoint.Game
                     ?? NearestTower(obj.Towers, pos, team, TowerFilter.Own);
             }
 
-            // akış soru: Gidilecek kule var mı?
+            // akış soru: Gidilecek kule yok mu?
             if (targetTower == null)
             {
                 // akış: Hedef kule yoksa rastgele yürü
