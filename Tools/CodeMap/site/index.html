@@ -49,7 +49,7 @@ h2 { font: 700 15px var(--cond); text-transform: uppercase; letter-spacing: .08e
 .tile.lg { width: 34px; height: 34px; font-size: 21px; border-radius: 8px; }
 .groupHead { display: flex; align-items: center; gap: 8px; font: 700 15px var(--cond); text-transform: uppercase; letter-spacing: .08em; margin: 14px 0 4px; color: #fff; }
 .typeLink { display: block; padding: 6px 10px; color: var(--text); border-bottom: 1px solid var(--line); border-left: 3px solid var(--c); font-weight: 600; }
-.typeLink:hover { background: rgba(255, 255, 255, .08); text-decoration: none; }
+.typeLink:hover { background: rgba(255, 255, 255, .08); color: inherit; text-decoration: none; }
 .typeLink.active { background: #fff; color: var(--ink); }
 .typeLink small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .typeLink.active small { color: #6d4c82; }
@@ -121,6 +121,19 @@ body.noLeft main { --lw: 0px; } body.noLeft aside, body.noLeft #gripL { display:
 body.noRight main { --rw: 0px; } body.noRight #detail, body.noRight #gripR { display: none; }
 #panelBtns { margin-left: auto; display: flex; gap: 6px; }
 #panelBtns button { padding: 4px 8px; }
+.viewTabs { display: flex; gap: 4px; }
+.viewTabs [aria-pressed="true"] { background: var(--text); color: var(--ink); }
+.showFlow #search, .showFlow #list, .showFlow .mapBtns, .showFlow #legend { display: none; }
+.showFlow #graph { visibility: hidden; }
+#flowList button { width: 100%; text-align: left; font: 600 15px Barlow, system-ui, sans-serif; text-transform: none;
+  letter-spacing: 0; border-top: 0; border-right: 0; border-radius: 0; }
+#flowView { position: absolute; inset: 0; display: flex; flex-direction: column; }
+#flowView[hidden] { display: none; }
+.flowBar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+#flowTrail { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+#flowTrail button { padding: 2px 6px; text-transform: none; letter-spacing: 0; text-align: left; }
+#flowGraph { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.flowCalls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 @media (max-width: 1100px) {
   main { grid-template-columns: 1fr; height: auto; }
   .grip { display: none; } #graphWrap, #detail { grid-column: auto; }
@@ -141,6 +154,7 @@ body.noRight main { --rw: 0px; } body.noRight #detail, body.noRight #gripR { dis
   <aside>
     <input type="search" id="search" placeholder="Class, metot veya açıklama ara" aria-label="Ara">
     <div id="list"></div>
+    <div id="flowList" hidden></div>
   </aside>
   <div class="grip" id="gripL" title="Sürükle: genişlik, çift tık: kapat"></div>
   <div id="graphWrap">
@@ -149,6 +163,13 @@ body.noRight main { --rw: 0px; } body.noRight #detail, body.noRight #gripR { dis
       <button id="fitBtn" type="button"><i class="ph-fill ph-arrows-out"></i>Tüm harita</button>
     </div>
     <details id="legend"><summary><span class="tile sm" style="--c:#c9b8db"><i class="ph-fill ph-compass"></i></span>Oklar ne anlama geliyor</summary><div id="legendBody"></div></details>
+    <div id="flowView" hidden>
+      <div class="flowBar">
+        <nav id="flowTrail" aria-label="Akışta izlediğin yol"></nav>
+        <button id="fitFlow" type="button" title="Tüm akışı göster" aria-label="Tüm akışı göster"><i class="ph-fill ph-arrows-out"></i></button>
+      </div>
+      <div id="flowGraph" role="group" aria-label="Akış şeması"></div>
+    </div>
   </div>
   <div class="grip" id="gripR" title="Sürükle: genişlik, çift tık: kapat"></div>
   <section id="detail" aria-live="polite">
@@ -252,23 +273,25 @@ async function init(d) {
   if (d.repo && d.commit) meta.after(el('span', { class: 'tab' }, el('a', { href: `https://github.com/${d.repo}/commit/${d.commit}` }, 'commit ' + d.commit.slice(0, 7))));
 
   computeHealth();
+  const mapPanel = render => () => { setFlowView(false); render(); };
   const tabs = [
-    el('button', { type: 'button', class: 'tab', onclick: renderHealth }, el('i', { class: 'ph-fill ph-heartbeat' }), `Sağlık · ${issues.length}`),
-    el('button', { type: 'button', class: 'tab', onclick: renderTours }, el('i', { class: 'ph-fill ph-path' }), 'Turlar'),
+    el('button', { type: 'button', class: 'tab', onclick: mapPanel(renderHealth) }, el('i', { class: 'ph-fill ph-heartbeat' }), `Sağlık · ${issues.length}`),
+    el('button', { type: 'button', class: 'tab', onclick: mapPanel(renderTours) }, el('i', { class: 'ph-fill ph-path' }), 'Turlar'),
   ];
   const newCount = d.types.filter(t => t.isNew).length + d.types.filter(t => !t.isNew).reduce((n, t) => n + t.members.filter(m => m.isNew).length, 0);
   if (d.change?.compared && newCount)
-    tabs.push(el('button', { type: 'button', class: 'tab', onclick: renderNew }, el('i', { class: 'ph-fill ph-sparkle' }), `Yeni · ${newCount}`));
+    tabs.push(el('button', { type: 'button', class: 'tab', onclick: mapPanel(renderNew) }, el('i', { class: 'ph-fill ph-sparkle' }), `Yeni · ${newCount}`));
   document.querySelector('header').append(...tabs);
 
   buildLegend();
   buildList('');
   await Promise.all([document.fonts.load(`600 13px ${MAP_FONT}`), document.fonts.load(`700 14px ${HEAD_FONT}`)]).catch(() => {});
   await buildGraph();
-  enableMiddleMousePan(document.getElementById('graphWrap'), () => cy);
+  initFlows(d.flows ?? []);
+  enableMiddleMousePan(document.getElementById('graphWrap'), () => showingFlow ? flowCy : cy);
   document.getElementById('search').addEventListener('input', e => buildList(e.target.value));
   document.getElementById('fitBtn').addEventListener('click', () => { clearSelection(); fitHome(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') clearSelection(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !showingFlow) clearSelection(); });
 
   const fromHash = decodeURIComponent(location.hash.slice(1));
   if (byId.has(fromHash)) select(fromHash);
@@ -527,7 +550,7 @@ function enableMiddleMousePan(container, current) {
   }, true);
   window.addEventListener('mousemove', e => {
     if (!last) return;
-    current().panBy({ x: e.clientX - last.x, y: e.clientY - last.y });
+    current()?.panBy({ x: e.clientX - last.x, y: e.clientY - last.y });
     last = { x: e.clientX, y: e.clientY };
   });
   window.addEventListener('mouseup', e => {
@@ -598,10 +621,10 @@ function unfocus() {
 }
 
 // Class name pill in its folder colour, the same colour as its box on the map.
-function typeChip(id, text) {
+function typeChip(id, text, onclick = () => select(id)) {
   const t = byId.get(id);
   const color = t ? groupOf(t.group).color : '--muted';
-  return el('button', { class: 'chip', type: 'button', style: `--c:var(${color})`, onclick: () => select(id) }, text || (t ? t.name : id));
+  return el('button', { class: 'chip', type: 'button', style: `--c:var(${color})`, onclick }, text || (t ? t.name : id));
 }
 
 // Clicking an arrow on the big map explains it as sentences.
@@ -945,6 +968,238 @@ function renderTour() {
   if (next && next.t.id !== f.t.id) cy.nodes().filter(n => (n.data('target') || n.id()) === next.t.id).addClass('tourNext');
 }
 
+// ---------- Flows from source annotations ----------
+const flowById = new Map();
+let showingFlow = false, flowCy, flowPath = [], flowRender = 0;
+let mapButton, flowButton, mapDetails, mapDetailScroll, mapListScroll;
+
+function initFlows(flows) {
+  for (const flow of flows) flowById.set(flow.id, flow);
+  const viewButton = (label, icon, active) => el('button', { type: 'button', class: 'tab',
+    'aria-pressed': String(!active), onclick: () => setFlowView(active) }, el('i', { class: `ph-fill ph-${icon}` }), label);
+  mapButton = viewButton('Harita', 'map-trifold', false);
+  flowButton = viewButton('Akış', 'tree-structure', true);
+  document.getElementById('meta').before(el('nav', { class: 'viewTabs', 'aria-label': 'Görünüm' }, mapButton, flowButton));
+  document.getElementById('fitFlow').onclick = () => flowCy?.fit(undefined, 28);
+}
+
+function setFlowView(active) {
+  if (showingFlow === active) return;
+  showingFlow = active;
+  const detail = document.getElementById('detail');
+  const aside = document.querySelector('aside');
+  if (active) {
+    mapDetailScroll = detail.scrollTop;
+    mapListScroll = aside.scrollTop;
+    mapDetails = document.createDocumentFragment();
+    mapDetails.append(...detail.childNodes);
+  }
+  document.body.classList.toggle('showFlow', active);
+  document.getElementById('flowView').hidden = !active;
+  document.getElementById('flowList').hidden = !active;
+  mapButton.setAttribute('aria-pressed', String(!active));
+  flowButton.setAttribute('aria-pressed', String(active));
+  if (active) {
+    if (!flowPath.length) {
+      const first = [...flowById.values()].find(flow => flow.listed);
+      if (first) flowPath = [first];
+    }
+    renderFlow();
+  } else {
+    ++flowRender;
+    flowCy?.destroy();
+    flowCy = null;
+    detail.replaceChildren(mapDetails);
+    detail.scrollTop = mapDetailScroll;
+    aside.scrollTop = mapListScroll;
+    cy.resize();
+  }
+}
+
+function renderFlowDetail(flow, step) {
+  const detail = document.getElementById('detail');
+  const t = byId.get(flow.typeId);
+  const targets = (step.calls ?? []).map(id => flowById.get(id)).filter(Boolean);
+  detail.replaceChildren(
+    el('div', { class: 'groupHead' }, tile('tree-structure', '--accent'),
+      typeChip(flow.typeId, `${t?.name ?? flow.typeId}.${flow.method}`, () => { setFlowView(false); select(flow.typeId); })),
+    el('h3', {}, step.label),
+    ...(step.note ? [el('p', { class: 'summary' }, step.note)] : []),
+    el('div', { class: 'rel' }, sourceLink(flow, step.line)),
+    ...(targets.length ? [el('div', { class: 'flowCalls' }, targets.map(target => el('button', {
+      type: 'button', onclick: () => enterFlow(target),
+    }, el('i', { class: 'ph-fill ph-arrow-bend-down-right' }), `İçine gir: ${target.title}`)))] : []),
+  );
+  detail.scrollTop = 0;
+}
+
+function enterFlow(flow) {
+  flowPath.push(flow);
+  renderFlow();
+}
+
+function flowElements(flow) {
+  const nodes = [], edges = [];
+  const node = step => {
+    const compact = ['end', 'next', 'break', 'finish'].includes(step.kind);
+    const w = Math.min(300, Math.max(compact ? 72 : 134, textW(step.label) + (step.calls?.length ? 56 : 36)));
+    const h = compact ? 30 : textW(step.label) > w - 36 ? 60 : 42;
+    const id = `step${nodes.length}`;
+    nodes.push({ id, step, width: w, height: h });
+    return id;
+  };
+  const link = (from, destinations, label = '') => {
+    for (const target of destinations) {
+      const text = [label, target.label].filter(Boolean).join(' · ');
+      edges.push({ id: `arrow${edges.length}`, sources: [from], targets: [target.id],
+        labels: text ? [{ text, width: textW(text), height: 15 }] : [], repeat: target.label === 'tekrar' });
+    }
+  };
+  const start = node({ kind: 'start', label: flow.title, note: flow.summary, line: flow.line });
+  const finish = node({ kind: 'finish', label: 'Bitiş', line: flow.line });
+
+  // Build from the bottom so an empty branch can connect straight to the next step.
+  function sequence(steps, after, loop) {
+    let entry = after;
+    for (let i = steps.length - 1; i >= 0; i--) {
+      const step = steps[i], id = node(step);
+      const next = [{ id }];
+      switch (step.kind) {
+        case 'ask':
+          link(id, sequence(step.yes, entry, loop), 'Evet');
+          link(id, sequence(step.no, entry, loop), 'Hayır');
+          break;
+        case 'loop': {
+          const repeat = [{ id, label: 'tekrar' }];
+          link(id, sequence(step.body, repeat, { repeat, exit: entry }));
+          link(id, entry, 'bitince');
+          break;
+        }
+        case 'end': case 'next': case 'break':
+          link(id, step.kind === 'next' ? loop?.repeat ?? entry : step.kind === 'break' ? loop?.exit ?? entry : [{ id: finish }]);
+          // A transfer followed by more steps was flattened from an unmarked branch.
+          if (i < steps.length - 1) next.push(...entry);
+          break;
+        default:
+          link(id, entry);
+      }
+      entry = next;
+    }
+    return entry;
+  }
+  link(start, sequence(flow.steps, [{ id: finish }]));
+  return { nodes, edges };
+}
+
+async function renderFlow() {
+  const render = ++flowRender;
+  const flow = flowPath.at(-1);
+  const list = document.getElementById('flowList');
+  const trail = document.getElementById('flowTrail');
+  const graph = document.getElementById('flowGraph');
+  const fit = document.getElementById('fitFlow');
+  flowCy?.destroy();
+  flowCy = null;
+  fit.disabled = true;
+  list.replaceChildren(...[...flowById.values()].filter(item => item.listed).map(item => {
+    const selected = item === flowPath[0];
+    const t = byId.get(item.typeId);
+    return el('button', { type: 'button', class: 'typeLink' + (selected ? ' active' : ''),
+      style: `--c:var(${t ? groupOf(t.group).color : '--muted'})`, 'aria-current': selected ? 'true' : 'false',
+      onclick: () => { flowPath = [item]; renderFlow(); } }, item.title, el('small', {}, t?.name ?? item.typeId));
+  }));
+  trail.replaceChildren(...flowPath.flatMap((item, index) => [
+    index ? el('span', { 'aria-hidden': 'true' }, '›') : null,
+    index === flowPath.length - 1 ? el('strong', { 'aria-current': 'page' }, item.title)
+      : el('button', { type: 'button', onclick: () => { flowPath.length = index + 1; renderFlow(); } }, item.title),
+  ].filter(Boolean)));
+  if (!flow) {
+    list.append(el('p', { class: 'empty' }, 'Bu dalda listelenecek akış yok.'));
+    graph.replaceChildren();
+    document.getElementById('detail').replaceChildren();
+    return;
+  }
+
+  const { nodes, edges } = flowElements(flow);
+  renderFlowDetail(flow, nodes[0].step);
+  graph.replaceChildren(el('p', { class: 'empty', role: 'status' }, 'Akış çiziliyor…'));
+  try {
+    const laid = await new ELK().layout({ id: 'flow', layoutOptions: {
+      'elk.algorithm': 'layered', 'elk.direction': 'DOWN', 'elk.edgeRouting': 'ORTHOGONAL',
+      'elk.spacing.nodeNode': '30', 'elk.layered.spacing.nodeNodeBetweenLayers': '46',
+    }, children: nodes.map(({ id, width, height }) => ({ id, width, height })),
+    // "tekrar" arrows are laid out pointing down so the loop body sits below its loop box; flipped back after.
+    edges: edges.map(e => e.repeat ? { ...e, sources: e.targets, targets: e.sources } : e) });
+    for (const e of laid.edges) if (e.repeat) {
+      [e.sources, e.targets] = [e.targets, e.sources];
+      const sec = e.sections?.[0];
+      if (sec) [sec.startPoint, sec.endPoint, sec.bendPoints] = [sec.endPoint, sec.startPoint, (sec.bendPoints || []).slice().reverse()];
+    }
+    if (render !== flowRender) return;
+    const positions = new Map(laid.children.map(n => [n.id, { x: n.x, y: n.y, w: n.width, h: n.height }]));
+    const elements = nodes.flatMap(({ id, step, width: w, height: h }) => {
+      const { x, y } = positions.get(id);
+      const position = { x: x + w / 2, y: y + h / 2 };
+      const main = { data: { id, step, w, h, label: step.label, wrap: w - (step.calls?.length ? 48 : 18) },
+        classes: step.kind + (step.calls?.length ? ' hasCalls' : ''), position };
+      if (!step.calls?.length) return [main];
+      return [main, { data: { id: `${id}-enter`, step, w: 22, h: 22, label: '↳', wrap: 20 },
+        classes: 'enter', position: { x: x + w - 14, y: position.y } }];
+    });
+    for (const edge of laid.edges) {
+      const { id, sources: [source], targets: [target], sections, labels, repeat } = edge;
+      const section = source !== target && sections?.[0];
+      elements.push({ data: { id, source, target, label: labels?.[0]?.text ?? '',
+        ...(section ? route(section, positions.get(source), positions.get(target)) : {}) },
+        classes: [section && 'routed', section?.bendPoints?.length && 'bent', repeat && 'repeat'].filter(Boolean).join(' ') });
+    }
+    graph.replaceChildren();
+    flowCy = cytoscape({ container: graph, elements, layout: { name: 'preset' }, style: flowStyle(),
+      autoungrabify: true, wheelSensitivity: 0.25, minZoom: 0.1, maxZoom: 2 });
+    flowCy.fit(undefined, 28);
+    if (flowCy.zoom() < 0.95) { // long flows: keep text readable, start at the top, scroll down
+      const bb = flowCy.elements().boundingBox();
+      flowCy.zoom(0.95);
+      flowCy.pan({ x: graph.clientWidth / 2 - (bb.x1 + bb.w / 2) * 0.95, y: 28 - bb.y1 * 0.95 });
+    }
+    flowCy.on('tap', 'node', e => {
+      const step = e.target.data('step');
+      const target = step.calls?.length === 1 && flowById.get(step.calls[0]);
+      if (e.target.hasClass('enter') && target) enterFlow(target);
+      else renderFlowDetail(flow, step);
+    });
+    fit.disabled = false;
+  } catch (err) {
+    if (render !== flowRender) return;
+    graph.replaceChildren(el('p', { class: 'empty', role: 'alert' }, 'Akış çizilemedi.'));
+    console.error(err);
+  }
+}
+
+function flowStyle() {
+  return [
+    { selector: 'node', style: { width: 'data(w)', height: 'data(h)', shape: 'round-rectangle', label: 'data(label)',
+      'font-family': MAP_FONT, 'font-size': 13, 'font-weight': 600, color: '#fff', 'text-valign': 'center',
+      'text-halign': 'center', 'text-wrap': 'wrap', 'text-max-width': 'data(wrap)', 'background-color': '#625a70',
+      'border-width': 1, 'border-color': '#e6dced' } },
+    { selector: 'node.do', style: { shape: 'rectangle', 'background-color': '#7446a8' } },
+    { selector: 'node.ask', style: { 'background-color': '#ff9074', 'border-color': '#ffc0a7', color: '#24102f' } },
+    { selector: 'node.loop', style: { 'background-color': '#167875', 'border-color': '#71dcd1' } },
+    { selector: 'node:selected', style: { 'border-width': 3 } },
+    { selector: 'node.hasCalls', style: { 'text-margin-x': -10 } },
+    { selector: 'node.enter', style: { shape: 'ellipse', 'background-color': '#271235', 'font-size': 16,
+      'z-index-compare': 'manual', 'z-index': 2 } },
+    { selector: 'edge', style: { width: 1.7, 'curve-style': 'bezier', 'line-color': '#c9b8db',
+      'target-arrow-color': '#c9b8db', 'target-arrow-shape': 'triangle', label: 'data(label)', 'font-family': MAP_FONT,
+      'font-size': 12, color: '#f6f0fb', 'text-background-color': '#251331', 'text-background-opacity': 1,
+      'text-background-padding': 3, 'text-background-shape': 'roundrectangle' } },
+    { selector: 'edge.routed', style: { 'curve-style': 'straight', 'source-endpoint': 'data(se)', 'target-endpoint': 'data(te)' } },
+    { selector: 'edge.bent', style: { 'curve-style': 'segments', 'edge-distances': 'endpoints',
+      'segment-distances': 'data(dists)', 'segment-weights': 'data(weights)' } },
+    { selector: 'edge.repeat', style: { 'line-style': 'dashed' } },
+  ];
+}
+
 // ---------- Edit on GitHub and hand out tasks ----------
 const editUrl = t => `https://github.com/${data.repo}/edit/${BRANCH}/${data.sourceRoot}/${t.file}`;
 
@@ -1011,7 +1266,7 @@ function actionsFor(t, m) {
     };
   }
   // The map only refits itself on window resize, so tell it when its box changes.
-  new ResizeObserver(() => cy && cy.resize()).observe(document.getElementById('graphWrap'));
+  new ResizeObserver(() => { cy?.resize(); flowCy?.resize(); }).observe(document.getElementById('graphWrap'));
 })();
 </script>
 </body>

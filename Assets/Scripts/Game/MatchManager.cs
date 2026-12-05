@@ -53,8 +53,10 @@ namespace Breakpoint.Game
         System.Random rng;
 
         /// <summary>Eylem ve profil atamalarını doğruladıktan sonra maç kimliğini üretir, doğuş alanlarının bağlantısını kontrol eder, tüm botları yaratır ve geri sayımı başlatır.</summary>
+        /// <akış>Maç başlar</akış>
         void Start()
         {
+            // akış soru: Ayarlar eksik mi? | İşler ve kişilikler atanmamışsa maç başlamaz
             if (actions == null || actions.Length == 0 || profiles == null || profiles.Length == 0)
             {
                 Debug.LogError("[Match] Assign actions and profiles on MatchManager before starting.");
@@ -64,9 +66,12 @@ namespace Breakpoint.Game
             rng = new System.Random(settings.seed != 0 ? settings.seed : Environment.TickCount);
             // The Arena scene has no TelemetryService object; create one so every match streams to Kafka.
             if (TelemetryService.Instance == null) new GameObject("Telemetry").AddComponent<TelemetryService>();
+            // akış: Doğuş alanları birbirine ulaşıyor mu, kontrol et
             CheckSpawnsConnected();
+            // akış tekrar: Her takımın her botu için
             for (int team = 0; team < teamSpawns.Length; team++)
             for (int i = 0; i < settings.botsPerTeam; i++)
+                // akış: Botu yarat | Gövde, beyin ve kişilik takılır
                 CreateBot(team, i);
             EmitMatchEvent(new MatchStartEvent
             {
@@ -76,18 +81,25 @@ namespace Breakpoint.Game
                 loadouts = Characters.Select(_ => "rifle").ToArray(),
                 ab_group = "",
             });
+            // akış: Herkesi doğuş alanına koy
             foreach (var c in Characters) c.Respawn(SpawnPoint(c.Team), FacingCenter(c.Team)); // after match_start
+            // akış: Geri sayımı başlat
             timeLeft = settings.matchDuration;
             Running = true;
         }
 
         /// <summary>Maç sürerken kalan süreyi düşürür; süre sıfırlanınca maçı durdurup takım skorlarını konsola yazar.</summary>
+        /// <akış>Maç saati</akış>
         void Update()
         {
+            // akış soru: Maç durdu mu?
             if (!Running) return;
+            // akış: Kalan süreyi azalt
             timeLeft -= Time.deltaTime;
+            // akış soru: Süre bitti mi?
             if (timeLeft <= 0f)
             {
+                // akış: Maçı bitir, kazananı seç | En çok öldüren takım kazanır, eşitse berabere
                 timeLeft = 0f;
                 Running = false;
                 int best = teamKills.Max();

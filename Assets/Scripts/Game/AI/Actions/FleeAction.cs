@@ -20,33 +20,45 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Her 0.5 saniyede saklanma noktasının hâlâ tehditten gizli olup olmadığını denetler, değilse ArenaGrid'den yenisini bulup BotMover ile oraya yönlendirir. Yürürken gidiş yönüne, durduğunda ise tehdide doğru bakar.</summary>
+        /// <akış>Kaç</akış>
         public override void Tick(BotContext c, float dt)
         {
             if (!c.HasLastSeen) return;
             Vector3 threat = c.LastSeenPosition.Value;
             float now = Time.time;
 
+            // akış soru: Siperi kontrol etme vakti mi? | Yarım saniyede bir
             if (now >= c.NextHideSearch)
             {
                 c.NextHideSearch = now + 0.5f;
+                // akış soru: Siper yok ya da düşman orayı görüyor mu?
                 if (!c.HidePoint.HasValue || c.Grid.LineOfSight(c.HidePoint.Value, threat))
                 {
+                    // akış soru: Düşmanın göremediği yeni bir nokta bulundu mu?
                     if (c.Grid.TryFindHidingPoint(c.Self.transform.position, threat, out Vector3 hide))
                     {
+                        // akış: Yeni siper burası
                         c.HidePoint = hide;
                     }
                     else
                     {
+                        // akış: Siper yok, dur
                         c.HidePoint = null;
                         c.Mover.Stop();
                     }
                 }
             }
 
+            // akış: Sipere yürü
             if (c.HidePoint.HasValue) c.Mover.MoveTo(c.HidePoint.Value);
 
-            if (c.Mover.HasPath) c.Aim.LookTowards(c.Mover.NextPoint, dt);
-            else c.Aim.LookTowards(threat, dt);
+            // akış soru: Hâlâ yolda mı?
+            if (c.Mover.HasPath)
+                // akış: Gittiği yöne bak
+                c.Aim.LookTowards(c.Mover.NextPoint, dt);
+            else
+                // akış: Düşmanın olduğu yöne bak
+                c.Aim.LookTowards(threat, dt);
         }
     }
 }

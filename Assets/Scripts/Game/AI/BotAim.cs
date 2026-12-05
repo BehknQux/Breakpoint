@@ -46,6 +46,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Botu hedefe doğru döndürür; kalan açı 3 dereceden azsa, tepki süresi dolduysa ve silah hazırsa Gauss dağılımlı sapma ekleyerek ateş eder. Aktif bir Cheat varsa dönüş, tepki ve hata çarpanlarını uygular.</summary>
+        /// <akış>Nişan al, ateş et</akış>
         public void AimAndFire(Character target, float seenSince, float dt)
         {
             float now = Time.time;
@@ -54,15 +55,20 @@ namespace Breakpoint.Game
             float reaction = baseReaction * (cheating ? cheat.reactionScale : 1f);
             float aimError = baseAimError * (cheating ? cheat.errorScale : 1f);
 
+            // akış soru: Hedefi yeni mi gördü?
             if (seenSince != lastSeenSince)
             {
+                // akış: Bu seferki tepki süresini belirle | Her yeni görüşte biraz farklı, insan gibi
                 lastSeenSince = seenSince;
                 acquisitionNoise = Noise(0.15f);
             }
 
+            // akış: Hedefe doğru dön | Kendi dönüş hızıyla, hileciyse daha hızlı
             float remaining = self.TurnTowards(YawTo(target.transform.position), turnSpeed, dt);
+            // akış soru: Hedefe dönük, tepki süresi geçmiş ve silah hazır mı?
             if (remaining < 3f && now >= seenSince + reaction * acquisitionNoise && now >= nextFire)
             {
+                // akış: Ateş et | Atış hedefin biraz etrafına dağılır
                 nextFire = now + settings.fireInterval;
                 self.Fire(self.Yaw + Gaussian() * aimError, target);
             }

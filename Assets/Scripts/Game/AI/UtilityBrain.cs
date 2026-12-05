@@ -65,11 +65,14 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Her kare algıyı günceller, karar zamanı geldiğinde veya hedef durumu değiştiğinde yeni eylem seçer ve aktif eylemle hareketi yürütür. Bot öldüyse ya da maç durduysa mevcut eylemi sonlandırıp hafızayı temizler.</summary>
+        /// <akış>Botun bir karesi</akış>
         void Update()
         {
             if (Context == null) return;
+            // akış soru: Öldü mü, maç bitti mi? | Ölü botun ya da biten maçın beyni çalışmaz
             if (!Context.Self.Alive || !Context.Match.Running)
             {
+                // akış: Dur, hafızayı sil | Yaptığı işi bırakır, gördüğü düşmanı unutur, yürümeyi keser
                 if (Current != null)
                 {
                     Current.Exit(Context);
@@ -83,19 +86,25 @@ namespace Breakpoint.Game
             }
 
             float now = Time.time, dt = Time.deltaTime;
+            // akış: Etrafına bak | Görünen düşmanı bulur, yerini aklında tutar
             senses.Sense(now);
 
             // Re-evaluate immediately on target state change so reaction time is not masked by decideInterval.
             bool hasTarget = Context.HasTarget;
+            // akış soru: Yeniden düşünme vakti mi? | Belirli aralıkla; ya da düşman görünüp kaybolunca, işi yapılamaz olunca hemen
             if (now >= nextDecide || Current == null || !Current.CanRun(Context) || hasTarget != hadTarget)
+                // akış: Ne yapayım? | Saldır, kovala, kaç ve görev arasından en uygununu seçer
                 Decide(now);
             hadTarget = hasTarget;
 
+            // akış: Seçili işi yap | Saldır, kovala, kaç ya da görev: hangisi seçildiyse
             Current?.Tick(Context, dt);
+            // akış: Yürü | Yoldaki bir sonraki noktaya doğru adım atar
             mover.Tick(dt);
         }
 
         /// <summary>Çalışabilir tüm eylemlerin puanını eylem ağırlığı, profil ağırlığı, mevcut eylem bonusu ve rastgele gürültüyle hesaplayıp en yüksek puanlıyı seçer. Seçim değiştiyse eski eylemin Exit, yenisinin Enter metodunu çağırır.</summary>
+        /// <akış>Ne yapayım?</akış>
         void Decide(float now)
         {
             nextDecide = now + Context.Settings.decideInterval;
@@ -104,23 +113,30 @@ namespace Breakpoint.Game
             float bonus = Context.Settings.currentBonus;
             float noiseScale = profile.noise;
 
+            // akış tekrar: Her seçenek için | Saldır, kovala, kaç ve görev sırayla puanlanır
             for (int i = 0; i < actions.Length; i++)
             {
                 BotAction a = actions[i];
+                // akış soru: Bu iş şu an yapılamaz mı? | Örneğin düşman görünmüyorsa saldırı yapılamaz
                 if (a == null || !a.CanRun(Context)) continue;
+                // akış: Puanını hesapla | Duruma uygunluk x kişilik ağırlığı + biraz rastgelelik; şu anki işe küçük bonus
                 float product = a.Product(Context);
                 if (product <= 0f) continue;
                 float noise = (float)(rng.NextDouble() * 2.0 - 1.0) * noiseScale;
                 float score = BotAction.FinalScore(product, a.Weight * profile.WeightOf(a), a == Current, bonus, noise);
+                // akış soru: Şimdiye kadarki en yüksek puan mı?
                 if (score > bestScore)
                 {
+                    // akış: En iyisi bu diye aklında tut
                     bestScore = score;
                     best = a;
                 }
             }
 
+            // akış soru: Seçim değişti mi?
             if (best != Current)
             {
+                // akış: Eski işi bırak, yenisine başla | Bırakılan işin ve başlanan işin hazırlıkları burada yapılır
                 Current?.Exit(Context);
                 Current = best;
                 currentAction = Current != null ? Current.name : "";

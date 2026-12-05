@@ -2,6 +2,7 @@
 // Usage: dotnet run --project Tools/CodeMap -- <sourceDir> <outputJson> [previousSourceDir]
 // With a previous copy of the code, classes and members that did not exist there are marked isNew.
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
@@ -66,6 +67,9 @@ var unityCallbacks = new HashSet<string> {
 var (oldTypes, oldMembers) = previousDir != null ? SyntaxKeys(previousDir, parseOptions) : (null, null);
 var types = new List<object>();
 var edges = new Dictionary<(string from, string to, string kind), int>();
+var flows = new List<(IMethodSymbol symbol, object entry)>();
+var flowCalls = new List<(FlowStep step, IMethodSymbol[] targets)>();
+var flowMarker = new Regex(@"^//\s*akış(?:\s+(soru|tekrar))?\s*:\s*([^|]+)(?:\|(.*))?$");
 
 foreach (var tree in trees)
 {
@@ -123,6 +127,9 @@ foreach (var tree in trees)
                         if (Id(used) != typeId) Edge(typeId, Id(used), "uses");
 
                 var memberName = symbol is IMethodSymbol { MethodKind: MethodKind.Constructor } ? type.Name : symbol.Name;
+                var summary = Summary(symbol);
+                if (m is BaseMethodDeclarationSyntax method && symbol is IMethodSymbol methodSymbol)
+                    AddFlow(method, methodSymbol, model, typeId, memberName, file, summary);
                 var memberIsNew = oldMembers != null && oldTypes.Contains(typeId)
                     && !oldMembers.Contains(MemberKey(typeId, memberName, symbol is IMethodSymbol pm ? pm.Parameters.Length : -1));
                 hasNewMembers |= memberIsNew;
@@ -138,7 +145,7 @@ foreach (var tree in trees)
                     unityCallback = symbol is IMethodSymbol && unityCallbacks.Contains(symbol.Name),
                     line = span.StartLinePosition.Line + 1,
                     lines = span.EndLinePosition.Line - span.StartLinePosition.Line + 1,
-                    summary = Summary(symbol),
+                    summary,
                     refs = refs.ToList(),
                     calls,
                     isNew = memberIsNew,
@@ -176,6 +183,25 @@ foreach (var tree in trees)
     }
 }
 
+// A virtual call can lead to its own flow and to flows on any of its overrides.
+var flowTargets = new Dictionary<ISymbol, List<string>>(SymbolEqualityComparer.Default);
+foreach (var (symbol, _) in flows)
+{
+    var id = FlowId(symbol);
+    for (var target = symbol; target != null; target = target.OverriddenMethod)
+    {
+        if (!flowTargets.TryGetValue(target.OriginalDefinition, out var ids))
+            flowTargets[target.OriginalDefinition] = ids = new List<string>();
+        ids.Add(id);
+    }
+}
+foreach (var (step, targets) in flowCalls)
+{
+    var ids = targets.SelectMany(t => flowTargets.GetValueOrDefault(t.OriginalDefinition) ?? Enumerable.Empty<string>())
+        .Distinct().ToArray();
+    if (ids.Length > 0) step.calls = ids;
+}
+
 var json = JsonSerializer.Serialize(new
 {
     generatedAt = DateTime.UtcNow.ToString("o"),
@@ -192,12 +218,124 @@ var json = JsonSerializer.Serialize(new
     },
     types,
     edges = edges.Select(e => new { from = e.Key.from, to = e.Key.to, kind = e.Key.kind, count = e.Value }),
+    flows = flows.Select(f => f.entry),
 }, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
 
 Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
 File.WriteAllText(outputPath, json);
 Console.WriteLine($"codemap: {types.Count} types, {edges.Count} links -> {outputPath}");
 return 0;
+
+void AddFlow(BaseMethodDeclarationSyntax method, IMethodSymbol symbol, SemanticModel model,
+    string typeId, string name, string file, string summary)
+{
+    var tag = Documentation(symbol)?.Descendants("akış").FirstOrDefault();
+    var steps = ReadSteps(method.Body);
+    if (tag == null && !steps.Any(s => s.kind is "do" or "ask" or "loop")) return;
+    flows.Add((symbol, new
+    {
+        id = FlowId(symbol), title = tag?.Value.Trim() ?? name, typeId, method = name, file,
+        line = Line(method), summary, listed = tag != null, steps,
+    }));
+
+    List<FlowStep> ReadSteps(StatementSyntax root)
+    {
+        var result = new List<FlowStep>();
+        if (root != null) Visit(root, result);
+        return result;
+    }
+
+    void Visit(SyntaxNode node, List<FlowStep> result)
+    {
+        if (node is LocalFunctionStatementSyntax or ExpressionSyntax) return;
+        if (node is StatementSyntax statement)
+        {
+            var marker = FlowMarker(statement);
+            if (marker != null)
+            {
+                var label = marker.Groups[2].Value.Trim();
+                var note = marker.Groups[3].Value.Trim();
+                var line = Line(statement);
+                var loopBody = statement switch
+                {
+                    ForStatementSyntax f => f.Statement,
+                    CommonForEachStatementSyntax f => f.Statement,
+                    WhileStatementSyntax w => w.Statement,
+                    _ => null,
+                };
+                switch (marker.Groups[1].Value)
+                {
+                    case "soru" when statement is IfStatementSyntax question:
+                        result.Add(new("ask", label, note, line)
+                        {
+                            yes = ReadSteps(question.Statement), no = ReadSteps(question.Else?.Statement),
+                        });
+                        return;
+                    case "tekrar" when loopBody != null:
+                        result.Add(new("loop", label, note, line) { body = ReadSteps(loopBody) });
+                        return;
+                    case "":
+                        var step = new FlowStep("do", label, note, line);
+                        result.Add(step);
+                        var targets = statement.DescendantNodes(n => n is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax))
+                            .OfType<InvocationExpressionSyntax>()
+                            .OrderBy(i => i.Span.End)
+                            .Select(i => model.GetSymbolInfo(i))
+                            .Select(info => info.Symbol ?? info.CandidateSymbols.FirstOrDefault())
+                            .OfType<IMethodSymbol>()
+                            .Select(m => m.ReducedFrom ?? m).ToArray();
+                        if (targets.Length > 0) flowCalls.Add((step, targets));
+                        AddTransfer(statement, result);
+                        return;
+                }
+            }
+            AddTransfer(statement, result);
+            if (statement is IfStatementSyntax)
+            {
+                // An unmarked if is a hidden condition: its return/continue/break would read as unconditional.
+                var inner = new List<FlowStep>();
+                foreach (var child in node.ChildNodes()) Visit(child, inner);
+                result.AddRange(inner.Where(s => s.kind is not ("end" or "next" or "break")));
+                return;
+            }
+        }
+        foreach (var child in node.ChildNodes()) Visit(child, result);
+    }
+}
+
+Match FlowMarker(StatementSyntax statement)
+{
+    var source = statement.SyntaxTree.GetText();
+    var previousLine = source.Lines.GetLineFromPosition(statement.SpanStart).LineNumber - 1;
+    foreach (var trivia in statement.GetLeadingTrivia().Reverse())
+    {
+        if (!trivia.IsKind(SyntaxKind.SingleLineCommentTrivia)) continue;
+        var line = source.Lines.GetLineFromPosition(trivia.SpanStart);
+        if (line.LineNumber != previousLine) break;
+        if (!string.IsNullOrWhiteSpace(source.ToString(Microsoft.CodeAnalysis.Text.TextSpan.FromBounds(line.Start, trivia.SpanStart))))
+            break;
+        var marker = flowMarker.Match(trivia.ToString());
+        if (marker.Success && !string.IsNullOrWhiteSpace(marker.Groups[2].Value)) return marker;
+    }
+    return null;
+}
+
+static void AddTransfer(StatementSyntax statement, List<FlowStep> steps)
+{
+    switch (statement)
+    {
+        case ReturnStatementSyntax: steps.Add(new("end", "Burada biter", "", Line(statement))); break;
+        case ContinueStatementSyntax: steps.Add(new("next", "Sıradakine geç", "", Line(statement))); break;
+        case BreakStatementSyntax when statement.Ancestors().FirstOrDefault(a => a is SwitchSectionSyntax or ForStatementSyntax
+            or CommonForEachStatementSyntax or WhileStatementSyntax or DoStatementSyntax) is not SwitchSectionSyntax:
+            steps.Add(new("break", "Tekrardan çık", "", Line(statement))); break;
+    }
+}
+
+static int Line(SyntaxNode node) => node.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
+
+static string FlowId(IMethodSymbol symbol) => MemberKey(Id(symbol.ContainingType),
+    symbol.MethodKind == MethodKind.Constructor ? symbol.ContainingType.Name : symbol.Name, symbol.Parameters.Length);
 
 // Records one reference from a member body: calls, property/field reads, type mentions, AddComponent<T>/new T().
 void Collect(SyntaxNode node, SemanticModel model, string typeId, SortedSet<string> refs)
@@ -367,23 +505,29 @@ static string Signature(ISymbol s) => s.ToDisplayString(new SymbolDisplayFormat(
     miscellaneousOptions: SymbolDisplayMiscellaneousOptions.UseSpecialTypes
         | SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier));
 
-static string Summary(ISymbol s)
+static XElement Documentation(ISymbol s)
 {
     var xml = s.GetDocumentationCommentXml();
-    if (string.IsNullOrWhiteSpace(xml)) return "";
+    if (string.IsNullOrWhiteSpace(xml)) return null;
     try
     {
-        var summary = XElement.Parse(xml).Element("summary");
-        if (summary == null) return "";
-        var text = string.Concat(summary.Nodes().Select(n => n is XElement e
-            ? (string)e.Attribute("cref") ?? (string)e.Attribute("name") ?? e.Value
-            : n.ToString()));
-        return Regex.Replace(System.Net.WebUtility.HtmlDecode(text), @"\s+", " ").Trim();
+        return XElement.Parse(xml);
     }
     catch (System.Xml.XmlException)
     {
-        return "";
+        return null;
     }
+}
+
+static string Summary(ISymbol s)
+{
+    var summary = Documentation(s)?.Element("summary");
+    if (summary == null) return "";
+    summary.Descendants("akış").Remove();
+    var text = string.Concat(summary.Nodes().Select(n => n is XElement e
+        ? (string)e.Attribute("cref") ?? (string)e.Attribute("name") ?? e.Value
+        : n.ToString()));
+    return Regex.Replace(System.Net.WebUtility.HtmlDecode(text), @"\s+", " ").Trim();
 }
 
 static IEnumerable<INamedTypeSymbol> TypeAndArgs(ITypeSymbol t) => t switch
@@ -396,3 +540,15 @@ static IEnumerable<INamedTypeSymbol> TypeAndArgs(ITypeSymbol t) => t switch
 bool IsOurs(ITypeSymbol t) => t.Locations.Any(l => l.IsInSource && l.SourceTree != unityStub);
 
 static string Id(ITypeSymbol t) => t.OriginalDefinition.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+
+sealed record FlowStep(string kind, string label, string note, int line)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[] calls { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<FlowStep> yes { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<FlowStep> no { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<FlowStep> body { get; init; }
+}

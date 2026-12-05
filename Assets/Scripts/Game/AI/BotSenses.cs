@@ -22,19 +22,25 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Tarama aralığı dolduğunda mevcut hedefin canlı ve görünür kalıp kalmadığını kontrol eder, gerekirse en yakın rakibi seçer ve son görülme konumunu günceller.</summary>
+        /// <akış>Etrafına bak</akış>
         public void Sense(float now)
         {
+            // akış soru: Bakma vakti gelmedi mi? | Gözler her kare değil, belirli aralıkla bakar
             if (now < nextScan) return;
             nextScan = now + context.Settings.scanInterval;
 
+            // akış soru: Hedef öldü mü?
             if (context.Target != null && !context.Target.Alive)
             {
+                // akış: Hedefi unut
                 context.Target = null;
                 context.LastSeenPosition = null;
             }
 
+            // akış soru: Hedef yok ya da artık görünmüyor mu?
             if (context.Target == null || !CanSee(context.Target))
             {
+                // akış: En yakın görünen düşmanı seç | Menzil, görüş açısı ve arada duvar olup olmadığına bakılır
                 context.Target = FindNearestVisibleEnemy();
                 if (context.Target != null)
                 {
@@ -47,8 +53,10 @@ namespace Breakpoint.Game
                 }
             }
 
+            // akış soru: Bir hedef var mı?
             if (context.Target != null)
             {
+                // akış: Yerini aklında tut | Gözden kaybolursa kovalamak ya da kaçmak için
                 context.LastSeenPosition = context.Target.transform.position;
                 context.LastSeenTime = now;
             }

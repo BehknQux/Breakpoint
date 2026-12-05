@@ -13,20 +13,25 @@ namespace Breakpoint.Game
         public override bool CanRun(BotContext c) => !c.HasTarget && c.HasLastSeen;
 
         /// <summary>Botu rakibin son görüldüğü noktaya doğru yürütüp o yöne baktırır; 1 metre mesafeye ulaşınca hafızadaki bu konumu silip durur.</summary>
+        /// <akış>Kovala</akış>
         public override void Tick(BotContext c, float dt)
         {
             if (!c.HasLastSeen) return;
             Vector3 dest = c.LastSeenPosition.Value;
             Vector3 d = dest - c.Self.transform.position;
             d.y = 0f;
+            // akış soru: Son görüldüğü yere vardı mı? | 1 metreden yakınsa vardı sayılır
             if (d.sqrMagnitude <= 1f)
             {
+                // akış: Orayı unut ve dur
                 c.LastSeenPosition = null;
                 c.Mover.Stop();
                 return;
             }
 
+            // akış: Oraya yürü
             c.Mover.MoveTo(dest);
+            // akış: O yöne bak
             c.Aim.LookTowards(dest, dt);
         }
     }
