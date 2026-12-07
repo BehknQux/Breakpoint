@@ -23,6 +23,15 @@ namespace Breakpoint.Game
         public override float Score(BotContext c) =>
             Mathf.Clamp01(0.3f + 0.4f * BotSignals.Health(c) + 0.3f * BotSignals.CanHit(c));
 
+        /// <summary>Vur-kaç geri çekilme seri sayacını sıfırlar.</summary>
+        public override void Enter(BotContext c)
+        {
+            MethodState state = MethodState.For(c);
+            state.RetreatBurstCount = 0;
+            state.RetreatHoldUntil = 0f;
+            state.RetreatLastFireTime = c.Aim.LastFireTime;
+        }
+
         /// <summary>Hedeften uzaklaşan yöne geri yürür; duvara takılırsa yana kayar, bakış hedefte kalır.</summary>
         public override void Tick(BotContext c, float dt)
         {
@@ -46,6 +55,41 @@ namespace Breakpoint.Game
 
             // akış: Yüzü hedefe dönük tut
             c.LookPoint = targetPos;
+
+            // akış soru: Yöntem vur-kaç mı? | 2 atışlık seri, sonra 0.8 sn ateşsiz geri çekil
+            if (c.Personality.Method == Method.HitAndRun)
+                TickHitAndRunBurst(c);
+        }
+
+        /// <summary>Vur-kaç yönteminde 2 atıştan sonra 0.8 saniye ateşi tutar, sonra döngüyü yineler.</summary>
+        static void TickHitAndRunBurst(BotContext c)
+        {
+            MethodState state = MethodState.For(c);
+            float now = Time.time;
+
+            // akış soru: Ateşsiz geri çekilme penceresinde mi?
+            if (now < state.RetreatHoldUntil)
+            {
+                state.RetreatLastFireTime = c.Aim.LastFireTime;
+                BotHands hands = BotHands.For(c);
+                if (hands != null) hands.HoldFire = true;
+                return;
+            }
+
+            // akış soru: Yeni bir atış yapıldı mı?
+            if (c.Aim.LastFireTime > state.RetreatLastFireTime)
+            {
+                state.RetreatLastFireTime = c.Aim.LastFireTime;
+                state.RetreatBurstCount++;
+                // akış soru: 2 atışlık seri bitti mi?
+                if (state.RetreatBurstCount >= 2)
+                {
+                    state.RetreatBurstCount = 0;
+                    state.RetreatHoldUntil = now + 0.8f;
+                    BotHands hands = BotHands.For(c);
+                    if (hands != null) hands.HoldFire = true;
+                }
+            }
         }
     }
 }

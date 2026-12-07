@@ -20,8 +20,16 @@ namespace Breakpoint.Game
         // the enemy stepping out of the held corner keeps the package, so the ambush shot is fired from here
         public override bool CanRun(BotContext c) => c.Memory.Cards.Count > 0 && (!c.HasTarget || IsExpectedSpot(c, c.Target));
 
-        /// <summary>Kart eminliği düştükçe pusu kurma eğilimi artar.</summary>
-        public override float Score(BotContext c) => Mathf.Clamp01(0.4f + 0.3f * (1f - BotSignals.Confidence(c)));
+        /// <summary>Kart eminliği düştükçe pusu kurma eğilimi artar; aynı yerde kalabalık varsa puanı düşer.</summary>
+        public override float Score(BotContext c)
+        {
+            float score = 0.4f + 0.3f * (1f - BotSignals.Confidence(c));
+            EnemyCard card = PackageUtil.BestCard(c);
+            Vector3 spot = c.HidePoint ?? card?.Position ?? c.Self.transform.position;
+            int others = TeamBoard.For(c.Self.Team).CountOthers(c.Self, Id, spot, 8f, Time.time);
+            if (others > 0) score *= Mathf.Pow(0.6f, others);
+            return Mathf.Clamp01(score);
+        }
 
         /// <summary>Başlangıçta siper noktasını sıfırlar.</summary>
         public override void Enter(BotContext c)

@@ -20,19 +20,24 @@ namespace Breakpoint.Game
         public override bool CanRun(BotContext c) =>
             BotSignals.Carrying(c) < 0.5f && PackageUtil.NearestGroundCore(c) != null;
 
-        /// <summary>En yakın yerdeki çekirdeğe olan yakınlığa göre 0.5-1.0 arası puan verir.</summary>
+        /// <summary>En yakın sahipsiz yerdeki çekirdeğe yakınlığa göre puan verir; hepsi sahiplenilmişse ve kalabalıksa puanı düşer.</summary>
         public override float Score(BotContext c)
         {
-            Core core = PackageUtil.NearestGroundCore(c);
+            float now = Time.time;
+            Core core = PickTargetCore(c, now, out bool allClaimed);
             if (core == null) return 0f;
             float dist = PackageUtil.HorizontalDistance(c.Self.transform.position, core.Position);
-            return Mathf.Clamp01(0.5f + 0.5f * Mathf.Clamp01(1f - dist / 40f));
+            float score = 0.5f + 0.5f * Mathf.Clamp01(1f - dist / 40f);
+            if (allClaimed) score *= 0.3f;
+            int others = TeamBoard.For(c.Self.Team).CountOthers(c.Self, Id, core.Position, 8f, now);
+            if (others > 0) score *= Mathf.Pow(0.6f, others);
+            return Mathf.Clamp01(score);
         }
 
-        /// <summary>En yakın yerdeki çekirdeğe doğru yürür.</summary>
+        /// <summary>En yakın sahipsiz (yoksa en yakın) yerdeki çekirdeğe doğru yürür.</summary>
         public override void Tick(BotContext c, float dt)
         {
-            Core core = PackageUtil.NearestGroundCore(c);
+            Core core = PickTargetCore(c, Time.time, out _);
             // akış soru: Yerde çekirdek kalmadı mı?
             if (core == null)
             {
@@ -40,9 +45,39 @@ namespace Breakpoint.Game
                 return;
             }
 
-            // akış: Çekirdeğe yürü
+            // akış: Çekirdeğe yürü ve hedef yeri panoya yansıması için kaydet
+            c.ObjectivePoint = core.Position;
             c.Mover.MoveTo(core.Position, Route);
             c.LookPoint = null;
+        }
+
+        /// <summary>Takım arkadaşınca sahiplenilmemiş en yakın yerdeki çekirdeği döndürür; hepsi sahiplenilmişse en yakınına döner.</summary>
+        static Core PickTargetCore(BotContext c, float now, out bool allClaimed)
+        {
+            allClaimed = false;
+            var cores = c.Match.Objective?.Cores;
+            if (cores == null) return null;
+
+            TeamBoard board = TeamBoard.For(c.Self.Team);
+            Vector3 pos = c.Self.transform.position;
+            Core bestUnclaimed = null;
+            float bestSqr = float.MaxValue;
+
+            for (int i = 0; i < cores.Count; i++)
+            {
+                Core core = cores[i];
+                if (core == null || !core.OnGround || board.ClaimedByOther(c.Self, core, now)) continue;
+                float sqr = PackageUtil.HorizontalSqrDistance(pos, core.Position);
+                if (sqr < bestSqr)
+                {
+                    bestSqr = sqr;
+                    bestUnclaimed = core;
+                }
+            }
+
+            if (bestUnclaimed != null) return bestUnclaimed;
+            allClaimed = true;
+            return PackageUtil.NearestGroundCore(c);
         }
 
         /// <summary>Çekirdek alındıysa ya da yerde çekirdek kalmadıysa biter.</summary>

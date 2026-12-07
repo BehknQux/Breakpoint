@@ -19,8 +19,15 @@ namespace Breakpoint.Game
         /// <summary>25 m içinde son 2 saniyede vurulmuş canlı takım arkadaşı varsa çalışabilir.</summary>
         public override bool CanRun(BotContext c) => PackageUtil.NearestAlly(c, 25f, 0f, 2f) != null;
 
-        /// <summary>Sabit yardım puanı (0.7).</summary>
-        public override float Score(BotContext c) => 0.7f;
+        /// <summary>Sabit yardım puanı (0.7); 15 m içinde aynı işi yapan arkadaşlar başına ×1.1 (en fazla ×1.3) artar.</summary>
+        public override float Score(BotContext c)
+        {
+            Character ally = PackageUtil.NearestAlly(c, 25f, 0f, 2f);
+            Vector3 spot = ally != null ? ally.transform.position : c.Self.transform.position;
+            int allies = TeamBoard.For(c.Self.Team).CountOthers(c.Self, Id, spot, 15f, Time.time);
+            float mult = Mathf.Min(1.3f, Mathf.Pow(1.1f, allies));
+            return Mathf.Clamp01(0.7f * mult);
+        }
 
         /// <summary>Vurulan en yakın takım arkadaşına yürür.</summary>
         public override void Tick(BotContext c, float dt)
@@ -33,7 +40,8 @@ namespace Breakpoint.Game
                 return;
             }
 
-            // akış: Dosta doğru yürü
+            // akış: Dosta doğru yürü ve hedef yeri panoya yansıması için kaydet
+            c.ObjectivePoint = ally.transform.position;
             c.Mover.MoveTo(ally.transform.position, Route);
             c.LookPoint = null;
         }

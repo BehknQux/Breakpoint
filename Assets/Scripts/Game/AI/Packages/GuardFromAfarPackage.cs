@@ -19,8 +19,19 @@ namespace Breakpoint.Game
         /// <summary>Takımın tuttuğu en az bir kule varsa çalışabilir.</summary>
         public override bool CanRun(BotContext c) => PackageUtil.NearestTower(c, TowerFilter.Own) != null;
 
-        /// <summary>Sabit gözetleme puanı (0.3).</summary>
-        public override float Score(BotContext c) => 0.3f;
+        /// <summary>Sabit gözetleme puanı (0.3); kuleyi koruyan yoksa +0.3, aynı kulede kalabalık varsa düşer.</summary>
+        public override float Score(BotContext c)
+        {
+            Tower tower = PackageUtil.NearestTower(c, TowerFilter.Own);
+            if (tower == null) return 0f;
+            float now = Time.time;
+            float score = 0.3f;
+            TeamBoard board = TeamBoard.For(c.Self.Team);
+            if (!board.HasVisibleAny(tower.Position, 15f, now, "defendtower", "guardfromafar")) score += 0.3f;
+            int others = board.CountOthers(c.Self, Id, tower.Position, 8f, now);
+            if (others > 0) score *= Mathf.Pow(0.6f, others);
+            return Mathf.Clamp01(score);
+        }
 
         /// <summary>Başlangıçta gözetleme noktasını temizler.</summary>
         public override void Enter(BotContext c) => c.ObjectivePoint = null;

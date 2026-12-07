@@ -69,6 +69,7 @@ namespace Breakpoint.Game
                 return;
             }
             MatchId = Guid.NewGuid().ToString();
+            TeamBoard.ClearAll(); SearchMap.ClearAll();
             rng = new System.Random(settings.seed != 0 ? settings.seed : Environment.TickCount);
             // The Arena scene has no TelemetryService object; create one so every match streams to Kafka.
             if (TelemetryService.Instance == null) new GameObject("Telemetry").AddComponent<TelemetryService>();

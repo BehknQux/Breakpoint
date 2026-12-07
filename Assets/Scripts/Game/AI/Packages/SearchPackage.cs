@@ -16,20 +16,26 @@ namespace Breakpoint.Game
         /// <inheritdoc/>
         public override RouteStyle Route => RouteStyle.Shortest;
 
-        /// <summary>Sabit düşük yedek puan (0.3).</summary>
-        public override float Score(BotContext c) => 0.3f;
+        /// <summary>Sabit düşük yedek puan (0.3); aynı yerde kalabalık varsa düşer.</summary>
+        public override float Score(BotContext c)
+        {
+            Vector3 spot = c.ObjectivePoint ?? c.Self.transform.position;
+            int others = TeamBoard.For(c.Self.Team).CountOthers(c.Self, Id, spot, 8f, Time.time);
+            return Mathf.Clamp01(0.3f * Mathf.Pow(0.6f, others));
+        }
 
         /// <summary>Arama başladığında önceki hedef noktasını sıfırlar.</summary>
         public override void Enter(BotContext c) => c.ObjectivePoint = null;
 
-        /// <summary>Haritada rastgele yürünebilir bir noktaya doğru ilerler.</summary>
+        /// <summary>Arama haritasında en uzun süredir görülmemiş ve yakın bir noktaya doğru ilerler.</summary>
         public override void Tick(BotContext c, float dt)
         {
-            // shortcut: rastgele nokta, Faz 5'te arama haritası
             // akış soru: Gidilecek nokta yok mu ya da 1 metre içine girildi mi?
             if (!c.ObjectivePoint.HasValue || PackageUtil.HorizontalSqrDistance(c.Self.transform.position, c.ObjectivePoint.Value) <= 1f)
             {
-                c.ObjectivePoint = c.Grid.RandomWalkablePoint(c.Rng);
+                c.ObjectivePoint = SearchMap.For(c.Self.Team, c.Grid).TryPickOldest(c.Self, c.Rng, out Vector3 spot, c.Memory.Cards, Time.time)
+                    ? spot
+                    : c.Grid.RandomWalkablePoint(c.Rng);
                 c.Mover.Stop();
             }
 

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Breakpoint.Game
@@ -11,11 +12,27 @@ namespace Breakpoint.Game
         const float RecentFireWindow = 3f;
         const float TargetSwitchMargin = 0.25f;
 
+        static readonly ConditionalWeakTable<BotContext, BotHands> byContext =
+            new ConditionalWeakTable<BotContext, BotHands>();
+
         readonly BotContext context;
         readonly Dictionary<Character, (Vector3 Position, int Frame)> enemyPositions =
             new Dictionary<Character, (Vector3 Position, int Frame)>();
 
-        public BotHands(BotContext context) { this.context = context; }
+        /// <summary>Verilen bağlam için elleri kurar ve bağlam tablosuna kaydeder.</summary>
+        public BotHands(BotContext context)
+        {
+            this.context = context;
+            byContext.Remove(context);
+            byContext.Add(context, this);
+        }
+
+        /// <summary>Verilen bot bağlamının ellerini döndürür; kayıtlı değilse null.</summary>
+        public static BotHands For(BotContext c) =>
+            c != null && byContext.TryGetValue(c, out var hands) ? hands : null;
+
+        /// <summary>Paket bu kare ateş edilmemesini istiyorsa true; her kare Tick sonunda sıfırlanır.</summary>
+        public bool HoldFire;
 
         /// <summary>Şu an ateş edilen ya da izlenen düşman; yoksa null. Bot başı yazısı için.</summary>
         public Character FireTarget { get; private set; }
@@ -23,6 +40,9 @@ namespace Breakpoint.Game
         /// <summary>Her kare, paketin Tick'inden sonra çağrılır.</summary>
         public void Tick(BotPackage package, float dt)
         {
+            bool holdFire = HoldFire;
+            HoldFire = false;
+
             float now = Time.time;
             int frame = Time.frameCount;
             Transform self = context.Self.transform;
@@ -85,13 +105,21 @@ namespace Breakpoint.Game
             }
 
             bool firedRecently = now - context.Aim.LastFireTime <= RecentFireWindow;
-            float cost = rule == FireRule.ExpectedSpot || (!bestFacesBot && !firedRecently) ? 0.5f : 0.15f;
-            // akış soru: Vurma şansı ateşin bedelini karşılıyor mu?
-            if (bestChance >= cost)
+            MethodState methodState = MethodState.For(context);
+            bool ambushFirstShot = context.Personality.Method == Method.Ambusher
+                && methodState.LastFiredTarget != FireTarget;
+            float highCost = ambushFirstShot ? 0.6f : 0.5f;
+            float cost = rule == FireRule.ExpectedSpot || (!bestFacesBot && !firedRecently) ? highCost : 0.15f;
+            // akış soru: Paket ateşi tutmuyor ve vurma şansı ateşin bedelini karşılıyor mu?
+            if (!holdFire && bestChance >= cost)
             {
                 float errorScale = (1f / ownMotion) * (bestVisibility < 1f ? 1.5f : 1f);
+                float fireBefore = context.Aim.LastFireTime;
                 // shortcut: Hedef farklı olsa da en yakın görünen düşmanın fark edilme anını kullan.
                 context.Aim.AimAndFire(FireTarget, context.SeenSince, dt, errorScale);
+                // akış soru: Bu kare gerçekten ateş edildi mi?
+                if (context.Aim.LastFireTime != fireBefore)
+                    methodState.LastFiredTarget = FireTarget;
             }
             else
             {

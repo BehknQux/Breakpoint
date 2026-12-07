@@ -51,6 +51,7 @@ namespace Breakpoint.Game
         float bellAt = float.PositiveInfinity;
         float reactionTime;
         float nextPriorityDecision, nextPackageDecision;
+        float nextSearchMarkAt, nextBoardPostAt;
         float priorityLockedUntil;
         bool initialDecision = true;
         bool hasPriority;
@@ -111,6 +112,11 @@ namespace Breakpoint.Game
 
             // akış: Etrafına bak | Görünür rakipleri fark et ve hafızayı güncelle
             senses.Sense(now);
+            if (now >= nextSearchMarkAt)
+            {
+                nextSearchMarkAt = now + 0.25f;
+                SearchMap.For(Context.Self.Team, Context.Grid).MarkSeen(Context.Self, now, Context.Settings.viewAngle);
+            }
             // akış: Takım telsizini işlet | Gecikmesi dolan düşman bilgilerini ilet
             radio.Tick(now);
             // akış: Zil olaylarını topla
@@ -120,6 +126,11 @@ namespace Breakpoint.Game
 
             // akış: Seçili paketi çalıştır
             CurrentPackage?.Tick(Context, dt);
+            if (Context.Package != null && now >= nextBoardPostAt)
+            {
+                nextBoardPostAt = now + 0.5f;
+                TeamBoard.For(Context.Self.Team).Post(Context.Self, Context.Package.Id, Context.ObjectivePoint ?? Context.HidePoint ?? Context.Self.transform.position, now, Context.Settings.teamShareDelay.x);
+            }
             // akış: Paketin ateş kuralını uygula ve hareketi yürüt
             hands.Tick(CurrentPackage, dt);
             Context.Mover.Tick(dt);
@@ -377,6 +388,11 @@ namespace Breakpoint.Game
             Context.Package = best;
             packageWasInvalid = packageWasFinished = false;
             best?.Enter(Context);
+            if (best != null)
+            {
+                nextBoardPostAt = now + 0.5f;
+                TeamBoard.For(Context.Self.Team).Post(Context.Self, best.Id, Context.ObjectivePoint ?? Context.HidePoint ?? Context.Self.transform.position, now, Context.Settings.teamShareDelay.x);
+            }
         }
 
         /// <summary>Karar puanına eklenecek simetrik rastgele gürültüyü üretir.</summary>
@@ -394,6 +410,7 @@ namespace Breakpoint.Game
         void Stop()
         {
             CurrentPackage?.Exit(Context);
+            TeamBoard.For(Context.Self.Team).Remove(Context.Self);
             Context.ClearMemory();
             Context.Priority = Priority.Objective;
             senses.Clear();

@@ -20,12 +20,18 @@ namespace Breakpoint.Game
         /// <summary>Takımın tuttuğu en az bir kule varsa çalışabilir.</summary>
         public override bool CanRun(BotContext c) => PackageUtil.NearestTower(c, TowerFilter.Own) != null;
 
-        /// <summary>Kuleye 12 m'den yakın bilinen düşman kartı varsa 0.75, yoksa 0.25 puan verir.</summary>
+        /// <summary>Kuleye 12 m'den yakın düşman kartı varsa 0.75, yoksa 0.25; koruyan yoksa +0.3, kalabalıksa düşer.</summary>
         public override float Score(BotContext c)
         {
             Tower tower = PackageUtil.NearestTower(c, TowerFilter.Own);
             if (tower == null) return 0f;
-            return NearestCardToTower(c, tower.Position, 12f) != null ? 0.75f : 0.25f;
+            float now = Time.time;
+            float score = NearestCardToTower(c, tower.Position, 12f) != null ? 0.75f : 0.25f;
+            TeamBoard board = TeamBoard.For(c.Self.Team);
+            if (!board.HasVisibleAny(tower.Position, 15f, now, "defendtower", "guardfromafar")) score += 0.3f;
+            int others = board.CountOthers(c.Self, Id, tower.Position, 8f, now);
+            if (others > 0) score *= Mathf.Pow(0.6f, others);
+            return Mathf.Clamp01(score);
         }
 
         /// <summary>Kulenin %50 yarıçapı içine girip durur; kuleye en yakın karta, yoksa kuleden dışarı bakar.</summary>
@@ -39,6 +45,7 @@ namespace Breakpoint.Game
                 return;
             }
 
+            c.ObjectivePoint = tower.Position;
             Vector3 selfPos = c.Self.transform.position;
             float stopRadius = tower.Radius * 0.5f;
             // akış soru: Kulenin %50'si içinde mi?
