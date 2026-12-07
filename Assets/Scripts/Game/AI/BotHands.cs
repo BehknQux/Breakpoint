@@ -5,12 +5,27 @@ using UnityEngine;
 namespace Breakpoint.Game
 {
     /// <summary>
-    /// Eller (GDD 8.3.8): hedef seçimi, paketin ateş kuralı, "ateşe değer mi" ve nişan. Ateş edecek hedef yoksa c.LookPoint'e bakar.
+    /// Eller (GDD 8.3.8): hedef seçimi, paketin ateş kuralı, çatışma kararı ve nişan. Ateş edecek hedef yoksa c.LookPoint'e bakar.
     /// </summary>
     public sealed class BotHands
     {
         const float RecentFireWindow = 3f;
         const float TargetSwitchMargin = 0.25f;
+
+        const float NearNoviceChance = 0.95f;
+        const float NearIntermediateChance = 0.95f;
+        const float NearProChance = 0.95f;
+        const float MidNoviceChance = 0.90f;
+        const float MidIntermediateChance = 0.75f;
+        const float MidProChance = 0.50f;
+        const float FarNoviceChance = 0.80f;
+        const float FarIntermediateChance = 0.50f;
+        const float FarProChance = 0.10f;
+        const float NearDistance = 5f;
+        const float MinRollWait = 1f;
+        const float MaxRollWait = 2f;
+        const float RerollChanceIncrease = 0.15f;
+        const float BackTurnedAngle = 120f;
 
         static readonly ConditionalWeakTable<BotContext, BotHands> byContext =
             new ConditionalWeakTable<BotContext, BotHands>();
@@ -18,6 +33,9 @@ namespace Breakpoint.Game
         readonly BotContext context;
         readonly Dictionary<Character, (Vector3 Position, int Frame)> enemyPositions =
             new Dictionary<Character, (Vector3 Position, int Frame)>();
+        readonly Dictionary<Character, (bool Engaged, float NextRollAt, float LastChance)> engagements =
+            new Dictionary<Character, (bool Engaged, float NextRollAt, float LastChance)>();
+        readonly List<Character> expiredEngagements = new List<Character>();
 
         /// <summary>Verilen bağlam için elleri kurar ve bağlam tablosuna kaydeder.</summary>
         public BotHands(BotContext context)
@@ -50,14 +68,14 @@ namespace Breakpoint.Game
             Vector3 moveDir = context.Mover.MoveDir;
             float ownMotion = MovementAccuracy(self.forward, moveDir);
             float skill = Mathf.Lerp(0.4f, 1f, context.Personality.Skill);
-            float range = Mathf.Max(5f, context.Range);
+            float range = Mathf.Max(NearDistance, context.Range);
             FireRule rule = package?.FireRule ?? FireRule.None;
 
             Character bestTarget = null;
             float bestScore = float.NegativeInfinity;
-            float bestChance = 0f;
             float bestVisibility = 1f;
-            bool bestFacesBot = false;
+            float bestDistance = 0f;
+            Vector3 bestOffset = Vector3.zero;
 
             // akış: Görünen düşmanların hareketini ölç, paketin izin verdiği adayları puanla
             foreach (var enemy in context.VisibleEnemies)
@@ -87,10 +105,18 @@ namespace Breakpoint.Game
                 if (score < bestScore || (score == bestScore && bestTarget == FireTarget)) continue;
                 bestTarget = enemy;
                 bestScore = score;
-                bestChance = chance;
                 bestVisibility = visibility;
-                bestFacesBot = facesBot;
+                bestDistance = distance;
+                bestOffset = offset;
             }
+
+            // akış: Ölen veya görüşten çıkan düşmanların çatışma kaydını sil
+            foreach (var enemy in engagements.Keys)
+                if (enemy == null || !enemy.Alive || !context.VisibleEnemies.Contains(enemy))
+                    expiredEngagements.Add(enemy);
+            foreach (var enemy in expiredEngagements)
+                engagements.Remove(enemy);
+            expiredEngagements.Clear();
 
             FireTarget = bestTarget;
             // akış soru: Ateş edilecek hedef yok mu?
@@ -105,14 +131,10 @@ namespace Breakpoint.Game
                 return;
             }
 
-            bool firedRecently = now - context.Aim.LastFireTime <= RecentFireWindow;
             MethodState methodState = MethodState.For(context);
-            bool ambushFirstShot = context.Personality.Method == Method.Ambusher
-                && methodState.LastFiredTarget != FireTarget;
-            float highCost = ambushFirstShot ? 0.6f : 0.5f;
-            float cost = rule == FireRule.ExpectedSpot || (!bestFacesBot && !firedRecently) ? highCost : 0.15f;
-            // akış soru: Paket ateşi tutmuyor ve vurma şansı ateşin bedelini karşılıyor mu?
-            if (!holdFire && bestChance >= cost)
+            bool engaged = UpdateEngagement(FireTarget, bestOffset, bestDistance, range, now);
+            // akış soru: Paket ateşi serbest bırakıyor ve bu düşmanla çatışma kararı verildi mi?
+            if (!holdFire && engaged)
             {
                 float errorScale = (1f / ownMotion) * (bestVisibility < 1f ? 1.5f : 1f);
                 float fireBefore = context.Aim.LastFireTime;
@@ -127,6 +149,56 @@ namespace Breakpoint.Game
                 // akış: Ateş etmeden hedefi izle
                 context.Aim.LookTowards(FireTarget.transform.position, dt);
             }
+        }
+
+        bool UpdateEngagement(Character enemy, Vector3 offset, float distance, float range, float now)
+        {
+            bool hasState = engagements.TryGetValue(enemy, out var state);
+            if (state.Engaged) return true;
+
+            // akış soru: Beklerken düşman saldırdı mı veya sırtını döndü mü?
+            if (hasState && (AttackedRecently(enemy, now) ||
+                             Vector3.Angle(enemy.transform.forward, -offset) > BackTurnedAngle))
+            {
+                engagements[enemy] = (true, 0f, 0f);
+                return true;
+            }
+
+            float chance = EngagementChance(context.Personality.Skill, distance, range);
+            // akış soru: İlk zar mı, bekleme bitti mi veya ihtimal yeterince arttı mı?
+            if (hasState && now < state.NextRollAt && chance < state.LastChance + RerollChanceIncrease)
+                return false;
+
+            // akış: Çatışmak için zar at, tutmazsa tekrar zar atma zamanını kaydet
+            bool engaged = Random.value < chance;
+            engagements[enemy] = (engaged, engaged ? 0f : now + Random.Range(MinRollWait, MaxRollWait), chance);
+            return engaged;
+        }
+
+        static float EngagementChance(float skill, float distance, float range)
+        {
+            float s = Mathf.Clamp01(skill);
+            float near = InterpolateSkill(s, NearNoviceChance, NearIntermediateChance, NearProChance);
+            if (distance <= NearDistance) return near;
+
+            float far = InterpolateSkill(s, FarNoviceChance, FarIntermediateChance, FarProChance);
+            if (distance >= range) return far;
+
+            float mid = Mathf.Max(NearDistance, range * 0.5f);
+            if (mid <= NearDistance)
+                return Mathf.Lerp(near, far, Mathf.InverseLerp(NearDistance, range, distance));
+
+            float middle = InterpolateSkill(s, MidNoviceChance, MidIntermediateChance, MidProChance);
+            if (distance <= mid)
+                return Mathf.Lerp(near, middle, Mathf.InverseLerp(NearDistance, mid, distance));
+
+            return Mathf.Lerp(middle, far, Mathf.InverseLerp(mid, range, distance));
+        }
+
+        static float InterpolateSkill(float skill, float novice, float intermediate, float pro)
+        {
+            if (skill <= 0.5f) return Mathf.Lerp(novice, intermediate, skill / 0.5f);
+            return Mathf.Lerp(intermediate, pro, (skill - 0.5f) / 0.5f);
         }
 
         /// <summary>Görünür bir düşmanın paketin ateş kuralına uyup uymadığını sınar.</summary>
