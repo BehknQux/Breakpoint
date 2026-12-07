@@ -44,6 +44,7 @@ namespace Breakpoint.Game
         public static void ClearAll() => Maps.Clear();
 
         /// <summary>Botun görüş konisindeki (en fazla 15 m) açık görüş hattına sahip hücreleri şu an görüldü olarak işaretler.</summary>
+        /// <akış>Gördüğün yeri işaretle</akış>
         public void MarkSeen(Character bot, float now, float viewAngle = 80f)
         {
             if (bot == null || !bot.Alive || grid == null || size <= 0) return;

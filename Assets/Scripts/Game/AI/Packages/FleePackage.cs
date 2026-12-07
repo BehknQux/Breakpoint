@@ -33,10 +33,11 @@ namespace Breakpoint.Game
         }
 
         /// <summary>En emin kartı tehdit sayıp siper noktasına yürür; yoldayken gidiş yönüne, varınca tehdide bakar.</summary>
+        /// <akış>Kaç</akış>
         public override void Tick(BotContext c, float dt)
         {
             EnemyCard card = PackageUtil.BestCard(c);
-            // akış soru: Tehdit kartı var mı?
+            // akış soru: Tehdit kartı yok mu?
             if (card == null) return;
 
             Vector3 threat = card.Position;

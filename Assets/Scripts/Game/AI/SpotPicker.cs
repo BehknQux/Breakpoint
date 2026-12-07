@@ -16,6 +16,7 @@ namespace Breakpoint.Game
     public static class SpotPicker
     {
         /// <summary>Arama halkasından en fazla 40 farklı aday seçip gizlilik, görüş ve yakınlık puanıyla sıralar.</summary>
+        /// <akış>Yer seç</akış>
         public static bool TryPick(BotContext c, SpotQuery q, out Vector3 spot)
         {
             spot = default;
@@ -60,7 +61,7 @@ namespace Breakpoint.Game
             for (int i = 0; i < count; i++)
             {
                 Vector3 candidate = candidates[i];
-                // akış soru: Acemi bot bu hücreyi şu anda görüyor mu?
+                // akış soru: Acemi bot bu hücreyi göremiyor mu?
                 if (skill < 0.3f && !grid.LineOfSight(self, candidate)) continue;
 
                 bool seesWatch = q.Watch.HasValue && grid.LineOfSight(candidate, q.Watch.Value);

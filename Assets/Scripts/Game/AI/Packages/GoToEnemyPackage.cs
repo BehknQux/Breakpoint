@@ -30,6 +30,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Hedef görünüyorsa 0.6×menzil içine girinceye kadar yürür; görünmüyorsa kartın yerine gider ve varınca unutur.</summary>
+        /// <akış>Düşmana git</akış>
         public override void Tick(BotContext c, float dt)
         {
             // akış soru: Görünür hedef var mı?
@@ -37,6 +38,7 @@ namespace Breakpoint.Game
             {
                 Vector3 targetPos = c.Target.transform.position;
                 float approach = 0.6f * c.Range;
+                // akış soru: Hedef yaklaşma mesafesinden uzakta mı?
                 if (PackageUtil.HorizontalSqrDistance(c.Self.transform.position, targetPos) > approach * approach)
                     c.Mover.MoveTo(targetPos, Route);
                 else

@@ -29,6 +29,7 @@ namespace Breakpoint.Game
         public float Surrounded { get; private set; }
 
         /// <summary>Son görüş taramasını ve güncel kartları kullanarak tehdit ve takım dengesi değerlerini hesaplar.</summary>
+        /// <akış>Durumu özetle</akış>
         public void Compute(BotContext context, float now)
         {
             Clear(context.Range);
@@ -84,14 +85,14 @@ namespace Breakpoint.Game
         /// <summary>Bakış yönü ile bota giden yön arasındaki açının eşik altında olup olmadığını sınar.</summary>
         static bool FacesBot(Vector3 facing, Vector3 toBot)
         {
-            // akış soru: Düşmanın bakışı bota dönük mü?
+            // Düşmanın bakışı bota dönük mü?
             return Vector3.Angle(facing, toBot) < FacingAngle;
         }
 
         /// <summary>Özetleri temizler ve en yakın tehdit mesafesini görüş menziline döndürür.</summary>
         internal void Clear(float range)
         {
-            // akış: Önceki taramanın değerlerini sıfırla
+            // Önceki taramanın değerlerini sıfırla
             EnemyAmount = 0f;
             WatchingMe = 0;
             UnderFire = false;

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Breakpoint.Game
 {
     /// <summary>
-    /// Tek bir botun hafızası ve çalışma tahtası (blackboard); paylaşılan BotAction varlıkları yerine bota özel tüm veriler burada tutulur.
+    /// Tek bir botun hafızası ve çalışma tahtası (blackboard); paylaşılan paket nesneleri yerine bota özel tüm veriler burada tutulur.
     /// UtilityBrain bunu oluşturur; BotSenses algı sonuçlarını buraya yazar, Inputs ve eylemler buradan okuyup günceller.
     /// </summary>
     // Per-bot blackboard and memory; actions read and write this instead of storing state on shared assets.
@@ -95,14 +95,14 @@ namespace Breakpoint.Game
             Mover = mover;
             Aim = aim;
             Rng = rng;
-            // akış: Bota özel düşman hafızasını kur
+            // Bota özel düşman hafızasını kur
             Memory = new BotMemory(settings);
         }
 
         /// <summary>Bot öldüğünde veya maç bittiğinde algı hafızasını, özetleri ve eylem verilerini sıfırlar.</summary>
         public void ClearMemory()
         {
-            // akış: Düşman kartlarını, görüş özetlerini ve son hedefi unut
+            // Düşman kartlarını, görüş özetlerini ve son hedefi unut
             Memory.Clear();
             VisibleEnemies.Clear();
             VisibleParts.Clear();
@@ -114,7 +114,7 @@ namespace Breakpoint.Game
             SeenSince = 0f;
             LastSeenPosition = null;
             LastSeenTime = 0f;
-            // akış: Önceki görev, siper ve yan kayma verilerini sıfırla
+            // Önceki görev, siper ve yan kayma verilerini sıfırla
             ObjectivePoint = null;
             HidePoint = null;
             NextHideSearch = 0f;

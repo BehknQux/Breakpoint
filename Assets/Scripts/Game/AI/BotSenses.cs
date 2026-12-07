@@ -36,7 +36,7 @@ namespace Breakpoint.Game
         public BotSenses(BotContext context)
         {
             this.context = context;
-            // akış: İlk taramayı bir tarama aralığına yay
+            // İlk taramayı bir tarama aralığına yay
             initialScanDelay = (float)context.Rng.NextDouble() * context.Settings.scanInterval;
         }
 
@@ -44,8 +44,8 @@ namespace Breakpoint.Game
         /// <akış>Etrafına bak</akış>
         public void Sense(float now)
         {
-            // akış soru: Tarama vakti geldi mi?
             nextScan ??= now + initialScanDelay;
+            // akış soru: Tarama vakti henüz gelmedi mi?
             if (now < nextScan.Value) return;
             GameSettings settings = context.Settings;
             float elapsed = lastScan.HasValue ? now - lastScan.Value : settings.scanInterval;
@@ -96,7 +96,7 @@ namespace Breakpoint.Game
 
                 noticeByEnemy[enemy] = notice;
                 if (visibility > 0f) context.VisibleParts[enemy] = visibility;
-                // akış soru: Görünür rakibin fark etme çubuğu doldu mu?
+                // akış soru: Rakip görünmüyor ya da fark etme çubuğu henüz dolmadı mı?
                 if (visibility <= 0f || notice.Meter < 1f) continue;
 
                 context.Memory.Report(enemy, position, enemy.transform.forward, 1f, SightRadius, SenseKind.Sight, now);
@@ -128,6 +128,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>En güvenilir düşman kartının konumunu ve güncellenme zamanını eski eylemlere aktarır.</summary>
+        /// <akış>En güvenilir yeri aktar</akış>
         void UpdateLastSeen(float now)
         {
             EnemyCard best = null;
@@ -164,7 +165,7 @@ namespace Breakpoint.Game
             Vector3 toEnemy = enemyEye - eye;
             distance = toEnemy.magnitude;
             angleFactor = 0f;
-            // akış soru: Rakip menzil ve yatay görüş açısı içinde mi?
+            // Rakip menzil ve yatay görüş açısı içinde mi?
             if (distance > context.Range) return 0f;
 
             Vector3 forward = self.transform.forward;
@@ -175,7 +176,7 @@ namespace Breakpoint.Game
             if (angle > halfAngle) return 0f;
             angleFactor = Mathf.Lerp(1f, EdgeAngleFactor, Mathf.InverseLerp(0f, halfAngle, angle));
 
-            // akış: Göz ve gövde için ayrı görüş ışınları at
+            // Göz ve gövde için ayrı görüş ışınları at
             Vector3 body = Vector3.Lerp(enemy.transform.position, enemyEye, BodySampleFraction);
             bool eyeVisible = HasClearRay(eye, enemyEye, enemy);
             bool bodyVisible = HasClearRay(eye, body, enemy);
@@ -188,7 +189,7 @@ namespace Breakpoint.Game
         {
             Vector3 direction = point - origin;
             float distance = direction.magnitude;
-            // akış soru: Örnek noktası botun gözüyle aynı yerde mi?
+            // Örnek noktası botun gözüyle aynı yerde mi?
             if (distance <= 0.6f) return true; // ray starting inside the enemy's collider misses it; nothing fits between at this range
             return Physics.Raycast(origin, direction / distance, out var hit, distance, ~0, QueryTriggerInteraction.Ignore)
                    && hit.collider.GetComponentInParent<Character>() == enemy;
@@ -197,7 +198,7 @@ namespace Breakpoint.Game
         /// <summary>Bot öldüğünde veya maç durduğunda fark etme çubuklarını ve hız örneklerini siler.</summary>
         internal void Clear()
         {
-            // akış: Bir sonraki taramayı önceki yaşamın süre ve konum örneklerinden ayır
+            // Bir sonraki taramayı önceki yaşamın süre ve konum örneklerinden ayır
             noticeByEnemy.Clear();
             nextScan = null;
             lastScan = null;

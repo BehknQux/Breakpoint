@@ -57,9 +57,10 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Bir duyudan gelen bilgiyi hafızaya yazar. Aynı düşmanın kartı varsa günceller, yoksa yeni kart açar.</summary>
+        /// <akış>Hafızaya yaz</akış>
         public void Report(Character enemy, Vector3 position, Vector3? facing, float confidence, float radius, SenseKind source, float now)
         {
-            // akış soru: Bu düşmanın kartı var mı?
+            // akış: Bu düşmanın mevcut kartını ara
             EnemyCard card = null;
             foreach (var known in cards)
             {
@@ -71,11 +72,13 @@ namespace Breakpoint.Game
             // akış soru: Elimizdekinden daha eski bir haber mi? | Gecikmeli takım haberi yeni bilgiyi ezmesin
             if (card != null && now < card.UpdatedAt) return;
             bool replace = card == null || confidence >= card.Confidence(now, settings.memoryFadeTime);
+            // akış soru: Yeni kart mı açılacak?
             if (card == null)
             {
                 card = new EnemyCard { Enemy = enemy };
                 cards.Add(card);
             }
+            // akış soru: Yeni bilgi mevcut karttan daha mı güvenilir?
             if (replace)
             {
                 // akış: Kartı daha güçlü bilgiyle yenile | Bakış yönü yalnızca görmeden gelir
@@ -93,12 +96,15 @@ namespace Breakpoint.Game
                 card.Facing = null; // the old facing belonged to the old spot
                 card.BaseRadius = radius - settings.memoryAreaGrowth * (now - card.UpdatedAt);
             }
+            // akış soru: Bilgi görerek mi geldi?
             if (source == SenseKind.Sight) SightReported?.Invoke(card);
         }
 
         /// <summary>Ölü düşmanların ve eminliği eşik altına düşen düşmanların kartlarını silip unutma olayını bildirir.</summary>
+        /// <akış>Unut</akış>
         public void Update(float now)
         {
+            // akış tekrar: Her düşman kartı için
             for (int i = cards.Count - 1; i >= 0; i--)
             {
                 EnemyCard card = cards[i];

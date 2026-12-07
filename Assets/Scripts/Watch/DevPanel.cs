@@ -100,7 +100,7 @@ namespace Breakpoint.Watch
                 }
                 if (showLabels)
                 {
-                    // akış: Kimliği, kararı, puanları ve varsa bekleyen zili göster
+                    // Kimliği, kararı, puanları ve varsa bekleyen zili göster
                     string text = $"{FormatIdentity(b)}\n{FormatDecision(b)}\n{FormatPriorityScores(b)}\n{FormatPackageScores(b)}";
                     bool bellPending = b.PendingBell.Length > 0;
                     if (bellPending) text += $"\nzil: {b.PendingBell}";

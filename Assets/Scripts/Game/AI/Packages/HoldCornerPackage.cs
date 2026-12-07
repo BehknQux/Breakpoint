@@ -39,6 +39,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Kartın yerini 8-15 m uzaktan gözetleyen bir köşe seçer; gerekirse eski siper aramasına döner.</summary>
+        /// <akış>Köşe tut</akış>
         public override void Tick(BotContext c, float dt)
         {
             EnemyCard card = PackageUtil.BestCard(c);
@@ -53,7 +54,7 @@ namespace Breakpoint.Game
             if (now >= c.NextHideSearch || !c.HidePoint.HasValue)
             {
                 c.NextHideSearch = now + 0.5f;
-                // akış soru: Seçilen nokta hâlâ gözetleme bandında veya siper altında mı?
+                // akış soru: Seçilen nokta yok ya da gözetleme bandı ve siper dışına mı çıktı?
                 if (!c.HidePoint.HasValue || !IsValidCorner(c, c.HidePoint.Value, enemyPos))
                 {
                     var query = new SpotQuery

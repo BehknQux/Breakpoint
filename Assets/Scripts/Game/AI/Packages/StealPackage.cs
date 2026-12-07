@@ -32,6 +32,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>En yakın rakip kuleye yürür; yarıçapın %40'ı içindeyse durur.</summary>
+        /// <akış>Çal</akış>
         public override void Tick(BotContext c, float dt)
         {
             Tower tower = PackageUtil.NearestTower(c, TowerFilter.Enemy);

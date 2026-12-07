@@ -24,10 +24,6 @@ namespace Breakpoint.Game
         [SerializeField] Transform[] teamSpawns = new Transform[4]; // 3x3 pads, index = team
         /// <summary>Her takımın botlarını sahnede renkle ayırt etmek için kullanılan materyaller.</summary>
         [SerializeField] Material[] teamMaterials = new Material[4];
-        /// <summary>Oluşturulan tüm botların UtilityBrain bileşenlerine verilecek ortak eylem varlıkları.</summary>
-        [SerializeField] BotAction[] actions;
-        /// <summary>Botlara sırayla dağıtılacak kişilik profilleri.</summary>
-        [SerializeField] BotProfile[] profiles;
 
         /// <summary>Atanırsa yalnızca T1-1 botuna verilen hile profili; boş bırakılırsa maçta hileci bulunmaz.</summary>
         [Header("Cheat")]
@@ -55,19 +51,11 @@ namespace Breakpoint.Game
 
         /// <summary>Bot becerileri, tohumları ve doğuş konumları için maç genelinde kullanılan rastgele sayı üreteci.</summary>
         System.Random rng;
-        /// <summary>Eksik profil adı uyarısının maç başına yalnızca bir kez yazılması için tutulan küme.</summary>
-        readonly HashSet<string> warnedMissingProfiles = new HashSet<string>();
 
-        /// <summary>Eylem ve profil atamalarını doğruladıktan sonra maç kimliğini üretir, doğuş alanlarının bağlantısını kontrol eder, tüm botları yaratır ve geri sayımı başlatır.</summary>
+        /// <summary>Maç kimliğini üretir, doğuş alanlarının bağlantısını kontrol eder, tüm botları yaratır ve geri sayımı başlatır.</summary>
         /// <akış>Maç başlar</akış>
         void Start()
         {
-            // akış soru: Ayarlar eksik mi? | İşler ve kişilikler atanmamışsa maç başlamaz
-            if (actions == null || actions.Length == 0 || profiles == null || profiles.Length == 0)
-            {
-                Debug.LogError("[Match] Assign actions and profiles on MatchManager before starting.");
-                return;
-            }
             MatchId = Guid.NewGuid().ToString();
             TeamBoard.ClearAll(); SearchMap.ClearAll();
             rng = new System.Random(settings.seed != 0 ? settings.seed : Environment.TickCount);
@@ -151,18 +139,10 @@ namespace Breakpoint.Game
             character.Died += OnDied;
 
             var personality = BotPersonality.Roll(rng, settings);
-            string goalName = personality.Goal.ToString();
-            var profile = profiles.FirstOrDefault(p => p != null && p.name == goalName);
-            if (profile == null)
-            {
-                if (warnedMissingProfiles.Add(goalName))
-                    Debug.LogWarning($"[Match] BotProfile '{goalName}' not found; falling back to '{profiles[0].name}'.");
-                profile = profiles[0];
-            }
             var cheatOrNull = team == 0 && index == 0 ? cheat : null;
             int seed = rng.Next();
             var brain = root.AddComponent<UtilityBrain>();
-            brain.Init(character, this, grid, settings, actions, profile, cheatOrNull, personality, seed);
+            brain.Init(character, this, grid, settings, cheatOrNull, personality, seed);
             Characters.Add(character);
         }
 

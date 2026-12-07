@@ -23,6 +23,7 @@ namespace Breakpoint.Game
         public override float Score(BotContext c) => Mathf.Clamp01(0.4f + 0.4f * BotSignals.Alone(c));
 
         /// <summary>En yakın uygun takım arkadaşına yürür.</summary>
+        /// <akış>Dostlara çekil</akış>
         public override void Tick(BotContext c, float dt)
         {
             Character ally = PackageUtil.NearestAlly(c, 30f, 4f);

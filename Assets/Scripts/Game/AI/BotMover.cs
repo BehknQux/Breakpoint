@@ -91,6 +91,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Bot ile hedefin arasındaki dikdörtgeni 8 m genişletir ve kartların gördüğü hücrelerin maliyetini toplar.</summary>
+        /// <akış>Düşmanın gördüğü kareleri pahalı say</akış>
         float[] BuildCoveredCosts(Vector3 from, Vector3 target, float now)
         {
             if (memory == null || memory.Cards.Count == 0) return null;

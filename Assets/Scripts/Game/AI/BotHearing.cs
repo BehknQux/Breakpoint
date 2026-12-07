@@ -44,7 +44,7 @@ namespace Breakpoint.Game
             // akış soru: Ses menzil dışında mı?
             if (intensity <= 0f) return;
 
-            // akış soru: Dikkat süzgecinden geçiyor mu? | Önceliğe göre duyma eşiğinin altı yok sayılır
+            // akış soru: Ses dikkat eşiğinin altında mı? | Önceliğe göre duyma eşiğinin altı yok sayılır
             if (intensity < ThresholdFor(context.Priority)) return;
 
             float radius = 2f + 0.25f * distance;

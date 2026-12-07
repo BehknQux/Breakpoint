@@ -30,6 +30,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Vurulan en yakın takım arkadaşına yürür.</summary>
+        /// <akış>Dosta yardım</akış>
         public override void Tick(BotContext c, float dt)
         {
             Character ally = PackageUtil.NearestAlly(c, 25f, 0f, 2f);

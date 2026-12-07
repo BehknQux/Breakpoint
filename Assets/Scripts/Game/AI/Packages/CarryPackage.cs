@@ -28,6 +28,7 @@ namespace Breakpoint.Game
         public override float Score(BotContext c) => 0.9f;
 
         /// <summary>En yakın boş kuleye doğru durmadan yürür.</summary>
+        /// <akış>Taşı</akış>
         public override void Tick(BotContext c, float dt)
         {
             Tower tower = PackageUtil.NearestTower(c, TowerFilter.Empty);

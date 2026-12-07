@@ -67,13 +67,10 @@ namespace Breakpoint.Game
             MatchManager match,
             ArenaGrid grid,
             GameSettings settings,
-            BotAction[] actions,
-            BotProfile profile,
             Cheat cheat,
             BotPersonality personality,
             int seed)
         {
-            // shortcut: eski eylem/profil parametreleri Faz 6'da kaldırılacak
             Cheat = cheat;
             var rng = new System.Random(seed);
             var mover = new BotMover(character, grid, cheat);
@@ -182,6 +179,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Yeni veya işitmeyle güncellenen kartları ve dost kulelere giren kartları saptar.</summary>
+        /// <akış>Kart olaylarını topla</akış>
         void CollectCardBells(float now)
         {
             var towers = Context.Match.Objective?.Towers;
@@ -238,6 +236,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Bekleyen olayları en erken tepki anında ve en yüksek karar katında birleştirir.</summary>
+        /// <akış>Zili çal</akış>
         void Ring(BellLayer layer, BellReaction reaction, string label, float now)
         {
             float delay = reaction switch
@@ -305,6 +304,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Çalışabilir paketi olan öncelikleri puanlar ve en yüksek puanlıyı döndürür.</summary>
+        /// <akış>Öncelik seç</akış>
         Priority ChoosePriority()
         {
             Priority best = CurrentPriority;
@@ -352,6 +352,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Seçili önceliğin paketlerini puanlar ve paket değiştiyse çıkış ile girişi yürütür.</summary>
+        /// <akış>Paket seç</akış>
         void ChoosePackage(Priority priority, float now)
         {
             BotPackage current = CurrentPackage;
@@ -375,7 +376,7 @@ namespace Breakpoint.Game
             }
             PackageScores = scoredPackages.ToArray();
 
-            // akış soru: Paket değişti mi?
+            // akış soru: Paket aynı mı kaldı?
             if (best == current) return;
             current?.Exit(Context);
             if (best != null && (!hasPriority || priority != CurrentPriority))

@@ -35,6 +35,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>En yakın sahipsiz (yoksa en yakın) yerdeki çekirdeğe doğru yürür.</summary>
+        /// <akış>Çekirdek al</akış>
         public override void Tick(BotContext c, float dt)
         {
             Core core = PickTargetCore(c, Time.time, out _);

@@ -38,6 +38,7 @@ namespace Breakpoint.Game
         public Character FireTarget { get; private set; }
 
         /// <summary>Her kare, paketin Tick'inden sonra çağrılır.</summary>
+        /// <akış>Ateş et ya da izle</akış>
         public void Tick(BotPackage package, float dt)
         {
             bool holdFire = HoldFire;
@@ -82,7 +83,7 @@ namespace Breakpoint.Game
                 if (context.Aim.HitSince(enemy, now - RecentFireWindow)) score += 0.2f;
                 if (enemy == FireTarget) score += TargetSwitchMargin;
 
-                // akış soru: Aday, varsa mevcut hedefin değiştirme payını da karşılıyor mu?
+                // akış soru: Aday en iyi puanı geçemedi mi?
                 if (score < bestScore || (score == bestScore && bestTarget == FireTarget)) continue;
                 bestTarget = enemy;
                 bestScore = score;
@@ -92,7 +93,7 @@ namespace Breakpoint.Game
             }
 
             FireTarget = bestTarget;
-            // akış soru: İzlenecek bir hedef var mı?
+            // akış soru: Ateş edilecek hedef yok mu?
             if (FireTarget == null)
             {
                 if (context.LookPoint.HasValue)

@@ -75,7 +75,7 @@ namespace Breakpoint.Game
         void BuildClearRadius()
         {
             int head = 0, tail = 0;
-            // akış tekrar: Engelli hücreleri görüş taramasının sınırı olarak sıraya al
+            // Engelli hücreleri görüş taramasının sınırı olarak sıraya al
             for (int x = 0; x < size; x++)
             for (int z = 0; z < size; z++)
             {
@@ -83,7 +83,7 @@ namespace Breakpoint.Game
                 if (!walkable[x, z]) bfsQueue[tail++] = x * size + z;
             }
 
-            // akış tekrar: En yakın engelin uzaklığını sekiz komşuya yay
+            // En yakın engelin uzaklığını sekiz komşuya yay
             while (head < tail)
             {
                 int cell = bfsQueue[head++];
@@ -117,7 +117,7 @@ namespace Breakpoint.Game
             Vector2Int cell = Cell(origin);
             if (!IsWalkable(cell.x, cell.y)) return;
 
-            // akış tekrar: Sınırlandırılmış alandaki yürünebilir hücreler için
+            // Sınırlandırılmış alandaki yürünebilir hücreler için
             for (int x = minX; x <= maxX; x++)
             for (int z = minZ; z <= maxZ; z++)
             {
@@ -146,7 +146,7 @@ namespace Breakpoint.Game
                     continue;
                 }
 
-                // akış: Açık karenin çıkışına kadar örnekleri atla, sınırdaki örneği yuvarlama payıyla koru
+                // Açık karenin çıkışına kadar örnekleri atla, sınırdaki örneği yuvarlama payıyla koru
                 int radius = clearRadius[x, z] - 1;
                 float exitX = (dx > 0f ? x + 1 - px : px - x) + radius;
                 float exitZ = (dz > 0f ? z + 1 - pz : pz - z) + radius;
@@ -254,7 +254,7 @@ namespace Breakpoint.Game
                     if (closedStamp[ni] == stamp) continue;
                     float ng = g[cur] + (dx != 0 && dz != 0 ? 1.4142f : 1f);
                     if (extraCost != null) ng += extraCost[ni];
-                    // akış soru: Buradan gitmek daha kısa değil mi? | Daha önce daha kısa yoldan bulunduysa atlanır
+                    // akış soru: Daha önce daha kısa yoldan bulunmuş mu? | Öyleyse atlanır
                     if (openStamp[ni] == stamp && ng >= g[ni]) continue;
                     openStamp[ni] = stamp; g[ni] = ng; parent[ni] = cur;
                     fScore[ni] = ng + H(new Vector2Int(nx, nz), t);
@@ -283,7 +283,7 @@ namespace Breakpoint.Game
         // Binary min-heap on fScore (duplicates allowed; stale entries skipped via closedStamp).
         void Push(int i)
         {
-            // akış: Ekleme anındaki puanı sakla; eski kopyadaki puan değişirse yığın sırası bozulur
+            // Ekleme anındaki puanı sakla; eski kopyadaki puan değişirse yığın sırası bozulur
             heap.Add((i, fScore[i]));
             int k = heap.Count - 1;
             while (k > 0)

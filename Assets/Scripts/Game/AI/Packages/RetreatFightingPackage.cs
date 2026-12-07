@@ -33,6 +33,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Hedeften uzaklaşan yöne geri yürür; duvara takılırsa yana kayar, bakış hedefte kalır.</summary>
+        /// <akış>Çekilerek savaş</akış>
         public override void Tick(BotContext c, float dt)
         {
             // akış soru: Hedef yok mu?
@@ -62,6 +63,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Vur-kaç yönteminde 2 atıştan sonra 0.8 saniye ateşi tutar, sonra döngüyü yineler.</summary>
+        /// <akış>Vur-kaç geri çekilme</akış>
         static void TickHitAndRunBurst(BotContext c)
         {
             MethodState state = MethodState.For(c);

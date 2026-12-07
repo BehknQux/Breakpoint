@@ -121,7 +121,7 @@ namespace Breakpoint.Game
         {
             dir.y = 0f;
             transform.position += Vector3.ClampMagnitude(dir, 1f) * settings.moveSpeed * speedScale * FacingSpeed(dir) * dt;
-            // akış soru: Karakter hareket ediyor ve adım sesi aralığı doldu mu?
+            // Karakter hareket ediyor ve adım sesi aralığı doldu mu?
             if (dir.sqrMagnitude > 0.01f && Time.time >= nextFootstepAt)
             {
                 nextFootstepAt = Time.time + settings.footstepInterval;

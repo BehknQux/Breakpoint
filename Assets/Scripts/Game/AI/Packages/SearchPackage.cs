@@ -28,6 +28,7 @@ namespace Breakpoint.Game
         public override void Enter(BotContext c) => c.ObjectivePoint = null;
 
         /// <summary>Arama haritasında en uzun süredir görülmemiş ve yakın bir noktaya doğru ilerler.</summary>
+        /// <akış>Ara</akış>
         public override void Tick(BotContext c, float dt)
         {
             // akış soru: Gidilecek nokta yok mu ya da 1 metre içine girildi mi?

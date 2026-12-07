@@ -45,6 +45,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Botun yöntemine göre hareketi ve ateş iznini yönetir.</summary>
+        /// <akış>Saldır</akış>
         public override void Tick(BotContext c, float dt)
         {
             // akış soru: Hedef yok mu?
@@ -68,6 +69,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Dümdüz yöntem: hedefe dik yönde 0.6 hızla yana kayar ve bakışı hedefte tutar.</summary>
+        /// <akış>Dümdüz saldırı</akış>
         static void TickStraight(BotContext c, float dt)
         {
             float now = Time.time;
@@ -94,6 +96,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Pusucu yöntem: kımıldamaz; hedef uzaktaysa ve bota bakmıyorsa ilk ateşi bekletir.</summary>
+        /// <akış>Pusucu saldırısı</akış>
         static void TickAmbusher(BotContext c)
         {
             MethodState state = MethodState.For(c);
@@ -110,6 +113,7 @@ namespace Breakpoint.Game
                 state.AmbushLastFireTime = c.Aim.LastFireTime;
                 state.AmbushOpened = true;
             }
+            // akış soru: Pusu ateşi zaten açıldı mı?
             if (state.AmbushOpened) return;
 
             // any visible enemy turning to the bot breaks the ambush, not only the nearest one
@@ -129,6 +133,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Gölge yöntem: ateş ettikten sonra gizli yeni yere geçer, aynı yerden ikinci ateşi açmaz.</summary>
+        /// <akış>Gölge saldırısı</akış>
         static void TickShadow(BotContext c)
         {
             MethodState state = MethodState.For(c);
@@ -152,6 +157,7 @@ namespace Breakpoint.Game
             if (state.ShadowRelocating)
             {
                 c.Mover.MoveTo(state.ShadowSpot, RouteStyle.Covered);
+                // akış soru: Yeni yere vardı ya da durdu mu?
                 if (ReachedOrStopped(c, selfPos, state.ShadowSpot))
                 {
                     // akış: Yeni yere varıldı, dur
@@ -176,6 +182,7 @@ namespace Breakpoint.Game
                 // the spot search is costly, so a failed one waits before trying again
                 if (now < c.NextHideSearch) return;
                 c.NextHideSearch = now + 0.3f;
+                // akış soru: Yeni gizli yer bulundu mu?
                 if (TryPickShadowSpot(c, state, selfPos, targetPos, now, out Vector3 spot))
                 {
                     state.ShadowSpot = spot;
@@ -207,7 +214,7 @@ namespace Breakpoint.Game
                 && PackageUtil.HorizontalSqrDistance(spot, state.ShadowLastFirePos) >= ShadowMinShiftSqr)
                 return true;
 
-            // akış soru: 0.6 sn penceresi dolduysa gizlilik şartını gevşeterek takılmayı önle
+            // 0.6 sn penceresi dolduysa gizlilik şartını gevşeterek takılmayı önle
             if (now > state.ShadowSearchDeadline)
             {
                 var openQuery = new SpotQuery
@@ -229,6 +236,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Vur-kaç yöntem: 3 atışlık seri, ardından siperde 1–1.5 sn bekleme ve farklı açıdan çıkış.</summary>
+        /// <akış>Vur-kaç saldırısı</akış>
         static void TickHitAndRun(BotContext c)
         {
             MethodState state = MethodState.For(c);
@@ -252,7 +260,7 @@ namespace Breakpoint.Game
                     // akış soru: 3 atışlık seri tamamlandı mı?
                     if (state.HitRunBurstCount >= 3)
                     {
-                        // akış: Yakın siper seç ve oraya geç
+                        // akış soru: Yakın siper bulundu mu?
                         if (TryPickCoverSpot(c, selfPos, targetPos, out Vector3 cover))
                         {
                             state.HitRunSpot = cover;
@@ -272,6 +280,7 @@ namespace Breakpoint.Game
                     // akış: Sipere giderken ateş etme
                     HoldFire(c);
                     c.Mover.MoveTo(state.HitRunSpot, RouteStyle.Covered);
+                    // akış soru: Sipere vardı ya da durdu mu?
                     if (ReachedOrStopped(c, selfPos, state.HitRunSpot))
                     {
                         c.Mover.Stop();
@@ -298,6 +307,7 @@ namespace Breakpoint.Game
                             Sees = 1f,
                             Near = 0.6f
                         };
+                        // akış soru: Son ateş yerinden en az 3 m uzak, hedefi gören yeni açı bulundu mu?
                         if (SpotPicker.TryPick(c, peekQuery, out Vector3 peek))
                         {
                             state.HitRunSpot = peek;
@@ -318,6 +328,7 @@ namespace Breakpoint.Game
                     // akış: Yeni çıkış açısına yürü; varınca yeni seriye başla
                     HoldFire(c);
                     c.Mover.MoveTo(state.HitRunSpot, RouteStyle.Shortest);
+                    // akış soru: Çıkış açısına vardı ya da durdu mu?
                     if (ReachedOrStopped(c, selfPos, state.HitRunSpot))
                     {
                         c.Mover.Stop();

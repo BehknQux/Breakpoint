@@ -37,6 +37,7 @@ namespace Breakpoint.Game
         public override void Enter(BotContext c) => c.ObjectivePoint = null;
 
         /// <summary>Kuleye 8-15 m uzakta ve kuleyi gören bir nokta seçer, oraya gidip durur, kuleye bakar.</summary>
+        /// <akış>Uzaktan koru</akış>
         public override void Tick(BotContext c, float dt)
         {
             Tower tower = PackageUtil.NearestTower(c, TowerFilter.Own);
@@ -50,7 +51,7 @@ namespace Breakpoint.Game
             Vector3 towerPos = tower.Position;
             c.LookPoint = towerPos;
 
-            // akış soru: Geçerli bir gözetleme noktası var mı?
+            // akış soru: Geçerli bir gözetleme noktası yok ve arama zamanı geldi mi?
             // the search is costly, so a failed one waits a second before trying again
             if (!IsValidGuardSpot(c, c.ObjectivePoint, towerPos) && Time.time >= c.NextHideSearch)
             {
@@ -80,13 +81,14 @@ namespace Breakpoint.Game
                 }
             }
 
+            // akış soru: Gözetleme noktası bulunamadı mı?
             if (!c.ObjectivePoint.HasValue)
             {
                 c.Mover.Stop();
                 return;
             }
 
-            // akış: Gözetleme noktasına git, varınca dur
+            // akış soru: Gözetleme noktasına vardı mı?
             if (PackageUtil.HorizontalSqrDistance(c.Self.transform.position, c.ObjectivePoint.Value) <= 1f)
             {
                 c.Mover.Stop();

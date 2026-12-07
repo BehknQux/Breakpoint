@@ -57,6 +57,7 @@ namespace Breakpoint.Game
         public void Remove(Character bot) => entries.Remove(bot);
 
         /// <summary>Botun şu anki paketini ve hedef yerini panoya yazar; kayıt gecikme süresi dolunca diğerlerine görünür.</summary>
+        /// <akış>Panoya yaz</akış>
         public void Post(Character bot, string packageId, Vector3 spot, float now, float delay = 0.5f)
         {
             if (bot == null || string.IsNullOrEmpty(packageId)) return;
@@ -69,12 +70,13 @@ namespace Breakpoint.Game
 
             Promote(entry, now);
 
-            // akış soru: Aynı paket ve yaklaşık aynı yer zaten bekliyorsa veya yayındaysa gecikmeyi sıfırlama
+            // akış soru: Aynı paket ve yaklaşık aynı yer zaten beklemede mi?
             if (entry.Pending.Valid && entry.Pending.PackageId == packageId &&
                 PackageUtil.HorizontalSqrDistance(entry.Pending.Spot, spot) <= 0.25f)
             {
                 return;
             }
+            // akış soru: Aynı paket ve yaklaşık aynı yer zaten yayında mı?
             if (!entry.Pending.Valid && entry.Active.Valid && entry.Active.PackageId == packageId &&
                 PackageUtil.HorizontalSqrDistance(entry.Active.Spot, spot) <= 0.25f)
             {
@@ -124,6 +126,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Başka bir canlı takım arkadaşı bu çekirdeği sahiplenmişse ve asker ondan çok daha yakın değilse true döndürür.</summary>
+        /// <akış>Çekirdek başkasının mı?</akış>
         public bool ClaimedByOther(Character asker, Core core, float now)
         {
             if (asker == null || core == null) return false;
@@ -148,6 +151,7 @@ namespace Breakpoint.Game
                 }
             }
 
+            // akış soru: Çekirdeği sahiplenen başka biri yok mu?
             if (owner == null) return false;
 
             // akış soru: Askerin yakın zamanda devrettiği sahipliği 2 sn içinde geri alması engelli mi?
@@ -156,6 +160,7 @@ namespace Breakpoint.Game
 
             float askerDist = PackageUtil.HorizontalDistance(asker.transform.position, corePos);
             float ownerDist = Mathf.Sqrt(ownerDistSqr);
+            // akış soru: İsteyen bot mevcut sahipten yarı yarıya daha mı yakın?
             if (askerDist < ownerDist * 0.5f)
             {
                 // akış: Sahiplik el değiştirir; eski sahip 2 sn boyunca geri alamaz

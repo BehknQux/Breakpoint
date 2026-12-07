@@ -30,6 +30,7 @@ namespace Breakpoint.Game
         public override float Score(BotContext c) => Mathf.Clamp01(0.8f + 0.2f * BotSignals.Channel(c));
 
         /// <summary>Kulenin merkezine yaklaşır; yarıçapın %40'ı içindeyse durur.</summary>
+        /// <akış>Yatır</akış>
         public override void Tick(BotContext c, float dt)
         {
             Tower tower = PackageUtil.NearestTower(c, TowerFilter.Empty);

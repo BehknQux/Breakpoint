@@ -35,6 +35,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Kulenin %50 yarıçapı içine girip durur; kuleye en yakın karta, yoksa kuleden dışarı bakar.</summary>
+        /// <akış>Kuleyi koru</akış>
         public override void Tick(BotContext c, float dt)
         {
             Tower tower = PackageUtil.NearestTower(c, TowerFilter.Own);

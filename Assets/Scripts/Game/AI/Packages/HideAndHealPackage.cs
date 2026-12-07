@@ -31,6 +31,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Tehdit görüş hattındaysa saklanma noktası bulup oraya gider, değilse yerinde durup tehdide bakar.</summary>
+        /// <akış>Saklan</akış>
         public override void Tick(BotContext c, float dt)
         {
             EnemyCard card = PackageUtil.BestCard(c);
