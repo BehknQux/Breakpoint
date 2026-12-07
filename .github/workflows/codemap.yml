@@ -38,4 +38,4 @@ jobs:
           lfs: false
           fetch-depth: 0 # full history: "new" compares the last code-changing commit with its parent
       - id: map
-        uses: BehknQux/unity-codemap@v1
+        uses: BehknQux/unity-codemap@main
