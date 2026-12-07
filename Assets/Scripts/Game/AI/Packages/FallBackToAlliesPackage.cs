@@ -34,7 +34,7 @@ namespace Breakpoint.Game
             }
 
             // akış: Dosta doğru yürü
-            c.Mover.MoveTo(ally.transform.position);
+            c.Mover.MoveTo(ally.transform.position, Route);
             c.LookPoint = null;
         }
 

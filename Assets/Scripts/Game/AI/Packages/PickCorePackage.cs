@@ -41,7 +41,7 @@ namespace Breakpoint.Game
             }
 
             // akış: Çekirdeğe yürü
-            c.Mover.MoveTo(core.Position);
+            c.Mover.MoveTo(core.Position, Route);
             c.LookPoint = null;
         }
 

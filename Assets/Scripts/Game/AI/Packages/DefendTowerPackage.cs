@@ -45,7 +45,7 @@ namespace Breakpoint.Game
             if (PackageUtil.HorizontalSqrDistance(selfPos, tower.Position) <= stopRadius * stopRadius)
                 c.Mover.Stop();
             else
-                c.Mover.MoveTo(tower.Position);
+                c.Mover.MoveTo(tower.Position, Route);
 
             // akış: Kuleye en yakın karta bak, yoksa kuleden dışarı (kuleden bota doğru yön)
             EnemyCard nearestCard = NearestCardToTower(c, tower.Position, float.MaxValue);

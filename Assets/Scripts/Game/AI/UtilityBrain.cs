@@ -78,6 +78,7 @@ namespace Breakpoint.Game
             var mover = new BotMover(character, grid, cheat);
             var aim = new BotAim(character, settings, cheat, personality.Skill, rng);
             Context = new BotContext(character, match, settings, grid, mover, aim, rng) { Personality = personality };
+            mover.SetMemory(Context.Memory, settings.memoryFadeTime);
             senses = new BotSenses(Context);
             hearing = new BotHearing(Context);
             radio = new BotTeamRadio(Context);
@@ -254,6 +255,7 @@ namespace Breakpoint.Game
             bool choosePackage = choosePriority || now >= nextPackageDecision || bellReady;
             if (!choosePackage) return;
             initialDecision = false;
+            if (bellReady) Context.Mover.Replan();
             if (bellReady) ClearBell();
 
             Priority priority = CurrentPriority;

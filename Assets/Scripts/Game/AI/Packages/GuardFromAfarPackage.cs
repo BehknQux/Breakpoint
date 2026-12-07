@@ -40,17 +40,31 @@ namespace Breakpoint.Game
             c.LookPoint = towerPos;
 
             // akış soru: Geçerli bir gözetleme noktası var mı?
-            if (!IsValidGuardSpot(c, c.ObjectivePoint, towerPos))
+            // the search is costly, so a failed one waits a second before trying again
+            if (!IsValidGuardSpot(c, c.ObjectivePoint, towerPos) && Time.time >= c.NextHideSearch)
             {
-                c.ObjectivePoint = null;
-                // akış: 8-15 m mesafede kuleyi gören nokta ara (en fazla 20 deneme)
-                for (int i = 0; i < 20; i++)
+                c.NextHideSearch = Time.time + 1f;
+                var query = new SpotQuery
                 {
-                    Vector3 candidate = c.Grid.RandomWalkablePoint(c.Rng);
-                    if (IsValidGuardSpot(c, candidate, towerPos))
+                    Anchor = towerPos, MinDist = 8f, MaxDist = 15f, Watch = towerPos,
+                    Hidden = 0.7f, Sees = 1f, Near = 0.3f
+                };
+                if (SpotPicker.TryPick(c, query, out Vector3 spot))
+                {
+                    c.ObjectivePoint = spot;
+                }
+                else
+                {
+                    c.ObjectivePoint = null;
+                    // akış tekrar: Ortak seçici aday bulamadıysa eski aramayı en fazla 20 kez dene
+                    for (int i = 0; i < 20; i++)
                     {
-                        c.ObjectivePoint = candidate;
-                        break;
+                        Vector3 candidate = c.Grid.RandomWalkablePoint(c.Rng);
+                        if (IsValidGuardSpot(c, candidate, towerPos))
+                        {
+                            c.ObjectivePoint = candidate;
+                            break;
+                        }
                     }
                 }
             }
@@ -68,7 +82,7 @@ namespace Breakpoint.Game
             }
             else
             {
-                c.Mover.MoveTo(c.ObjectivePoint.Value);
+                c.Mover.MoveTo(c.ObjectivePoint.Value, Route);
                 if (c.Mover.Failed)
                     c.ObjectivePoint = null;
             }

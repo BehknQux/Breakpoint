@@ -38,7 +38,7 @@ namespace Breakpoint.Game
                 Vector3 targetPos = c.Target.transform.position;
                 float approach = 0.6f * c.Range;
                 if (PackageUtil.HorizontalSqrDistance(c.Self.transform.position, targetPos) > approach * approach)
-                    c.Mover.MoveTo(targetPos);
+                    c.Mover.MoveTo(targetPos, Route);
                 else
                     c.Mover.Stop();
 
@@ -66,7 +66,7 @@ namespace Breakpoint.Game
             }
 
             // akış: Kartın yerine yürü
-            c.Mover.MoveTo(dest);
+            c.Mover.MoveTo(dest, Route);
         }
 
         /// <summary>Görünür hedef yokken kartlar tükendiyse iş biter.</summary>

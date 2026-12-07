@@ -39,7 +39,7 @@ namespace Breakpoint.Game
             }
 
             // akış: Boş kuleye yürü
-            c.Mover.MoveTo(tower.Position);
+            c.Mover.MoveTo(tower.Position, Route);
             c.LookPoint = null;
         }
 

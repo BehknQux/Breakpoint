@@ -50,7 +50,9 @@ namespace Breakpoint.Game
                     c.NextHideSearch = now + 0.5f;
                     if (!c.HidePoint.HasValue || c.Grid.LineOfSight(c.HidePoint.Value, threat))
                     {
-                        if (c.Grid.TryFindHidingPoint(selfPos, threat, out Vector3 hide))
+                        // akış: Yakın bir siper seç, aday yoksa eski aramayı kullan
+                        var query = new SpotQuery { Anchor = selfPos, MinDist = 0f, MaxDist = 10f, Hidden = 1f, Near = 0.8f };
+                        if (SpotPicker.TryPick(c, query, out Vector3 hide) || c.Grid.TryFindHidingPoint(selfPos, threat, out hide))
                             c.HidePoint = hide;
                         else
                             c.HidePoint = null;
@@ -59,7 +61,7 @@ namespace Breakpoint.Game
 
                 // akış: Saklanma noktası varsa oraya git, yoksa dur
                 if (c.HidePoint.HasValue)
-                    c.Mover.MoveTo(c.HidePoint.Value);
+                    c.Mover.MoveTo(c.HidePoint.Value, Route);
                 else
                     c.Mover.Stop();
             }

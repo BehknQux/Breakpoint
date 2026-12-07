@@ -40,6 +40,7 @@ namespace Breakpoint.Game
             if (card == null) return;
 
             Vector3 threat = card.Position;
+            Vector3 selfPos = c.Self.transform.position;
             float now = Time.time;
 
             // akış soru: Siper kontrol zamanı geldi mi? | Yarım saniyede bir
@@ -49,7 +50,9 @@ namespace Breakpoint.Game
                 // akış soru: Siper yok ya da tehdit orayı görüyor mu?
                 if (!c.HidePoint.HasValue || c.Grid.LineOfSight(c.HidePoint.Value, threat))
                 {
-                    if (c.Grid.TryFindHidingPoint(c.Self.transform.position, threat, out Vector3 hide))
+                    // akış: Önce ortak seçiciden siper iste, aday yoksa eski aramayı kullan
+                    var query = new SpotQuery { Anchor = selfPos, MinDist = 0f, MaxDist = 15f, Hidden = 1f, Near = 0.5f };
+                    if (SpotPicker.TryPick(c, query, out Vector3 hide) || c.Grid.TryFindHidingPoint(selfPos, threat, out hide))
                     {
                         c.HidePoint = hide;
                     }
@@ -63,7 +66,7 @@ namespace Breakpoint.Game
 
             // akış: Sipere yürü
             if (c.HidePoint.HasValue)
-                c.Mover.MoveTo(c.HidePoint.Value);
+                c.Mover.MoveTo(c.HidePoint.Value, Route);
 
             // akış: Yoldayken gidiş yönüne (null), varınca tehdide bak
             c.LookPoint = c.Mover.HasPath ? (Vector3?)null : threat;

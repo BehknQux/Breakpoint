@@ -34,7 +34,7 @@ namespace Breakpoint.Game
             }
 
             // akış: Seçilen noktaya yürü; yol bulunamazsa noktayı unut
-            c.Mover.MoveTo(c.ObjectivePoint.Value);
+            c.Mover.MoveTo(c.ObjectivePoint.Value, Route);
             if (c.Mover.Failed)
                 c.ObjectivePoint = null;
 

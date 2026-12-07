@@ -30,7 +30,7 @@ namespace Breakpoint.Game
             c.NextHideSearch = 0f;
         }
 
-        /// <summary>8-15 m aralığında görüş dışı bir köşe bulup durur ve kartın yerine bakar.</summary>
+        /// <summary>Kartın yerini 8-15 m uzaktan gözetleyen bir köşe seçer; gerekirse eski siper aramasına döner.</summary>
         public override void Tick(BotContext c, float dt)
         {
             EnemyCard card = PackageUtil.BestCard(c);
@@ -41,24 +41,20 @@ namespace Breakpoint.Game
             Vector3 selfPos = c.Self.transform.position;
             c.LookPoint = enemyPos;
 
-            float sqr = PackageUtil.HorizontalSqrDistance(selfPos, enemyPos);
-            bool inBand = sqr >= 8f * 8f && sqr <= 15f * 15f;
-
-            // akış soru: Bulunduğu yer 8-15 m bandında ve düşman kartının görüşü dışında mı?
-            if (inBand && !c.Grid.LineOfSight(selfPos, enemyPos))
-            {
-                c.HidePoint = null;
-                c.Mover.Stop();
-                return;
-            }
-
             float now = Time.time;
             if (now >= c.NextHideSearch || !c.HidePoint.HasValue)
             {
                 c.NextHideSearch = now + 0.5f;
-                if (!c.HidePoint.HasValue || c.Grid.LineOfSight(c.HidePoint.Value, enemyPos))
+                // akış soru: Seçilen nokta hâlâ gözetleme bandında veya siper altında mı?
+                if (!c.HidePoint.HasValue || !IsValidCorner(c, c.HidePoint.Value, enemyPos))
                 {
-                    if (c.Grid.TryFindHidingPoint(selfPos, enemyPos, out Vector3 hide))
+                    var query = new SpotQuery
+                    {
+                        Anchor = enemyPos, MinDist = 8f, MaxDist = 15f, Watch = enemyPos,
+                        Hidden = 0.6f, Sees = 1f, Near = 0.3f
+                    };
+                    // akış: Gözetleme köşesi yoksa eski siper aramasına dön
+                    if (SpotPicker.TryPick(c, query, out Vector3 hide) || c.Grid.TryFindHidingPoint(selfPos, enemyPos, out hide))
                     {
                         c.HidePoint = hide;
                     }
@@ -76,8 +72,15 @@ namespace Breakpoint.Game
                 if (PackageUtil.HorizontalSqrDistance(selfPos, c.HidePoint.Value) <= 1f)
                     c.Mover.Stop();
                 else
-                    c.Mover.MoveTo(c.HidePoint.Value);
+                    c.Mover.MoveTo(c.HidePoint.Value, Route);
             }
+        }
+
+        /// <summary>Gözetleme bandındaki noktaları ve tehdidin görüşü dışındaki siperleri geçerli sayar.</summary>
+        static bool IsValidCorner(BotContext c, Vector3 point, Vector3 enemyPos)
+        {
+            float sqr = PackageUtil.HorizontalSqrDistance(point, enemyPos);
+            return (sqr >= 8f * 8f && sqr <= 15f * 15f) || !c.Grid.LineOfSight(point, enemyPos);
         }
 
         /// <summary>Düşman, en emin kartın konumuna 6 metreden yakınsa beklenen yerdedir.</summary>

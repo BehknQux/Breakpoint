@@ -17,6 +17,11 @@ namespace Breakpoint.Game
         readonly Cheat cheat;
         /// <summary>ArenaGrid.FindPath tarafından doldurulan ara hedef noktaları (waypoint) listesi.</summary>
         readonly List<Vector3> path = new List<Vector3>();
+        /// <summary>Kapalı yol aramasında kullanılan düşman kartları ve kartların solma süresi.</summary>
+        BotMemory memory;
+        float memoryFadeTime;
+        /// <summary>Kapalı yol aramaları arasında yeniden kullanılan bota özel hücre maliyetleri.</summary>
+        float[] coveredCosts;
 
         /// <summary>Yol listesinde botun şu an yürümekte olduğu noktanın sırası.</summary>
         int pathIndex;
@@ -24,6 +29,10 @@ namespace Breakpoint.Game
         Vector3? destination;
         /// <summary>Yeni bir A* yol aramasının yapılabileceği en erken zaman; en fazla 0.5 saniyede bir yol yenilenir.</summary>
         float nextRepath;
+        /// <summary>Mevcut yolun görüş maliyetiyle hesaplanıp hesaplanmadığını belirtir.</summary>
+        bool coveredPath;
+        /// <summary>Bir sonraki yol isteğinde bekleme süresini ve mevcut yolu atlar.</summary>
+        bool replanRequested;
         int lastMoveFrame = -1;
 
         /// <summary>Son yol bulma isteğinin başarısız olup olmadığını bildirir; örneğin DoObjectiveAction bununla ulaşılamaz noktayı iptal eder.</summary>
@@ -43,25 +52,69 @@ namespace Breakpoint.Game
             this.cheat = cheat;
         }
 
-        /// <summary>Hedef başka bir ızgara hücresine geçtiyse veya yol bittiyse (ve 0.5 saniyelik bekleme dolduysa) ArenaGrid üzerinden yeni A* yolu hesaplar.</summary>
+        /// <summary>Kapalı yol için düşman hafızasını ve kartların solma süresini bağlar.</summary>
+        public void SetMemory(BotMemory memory, float fadeTime)
+        {
+            this.memory = memory;
+            memoryFadeTime = fadeTime;
+        }
+
+        /// <summary>Bir sonraki MoveTo isteğinde yolu hemen yeniden hesaplatır.</summary>
+        public void Replan() => replanRequested = true;
+
+        /// <summary>Ek görüş maliyeti olmadan hedefe yol ister.</summary>
+        public void MoveTo(Vector3 target) => MoveTo(target, RouteStyle.Shortest);
+
+        /// <summary>Hedef hücresi, yol tarzı veya yeniden planlama isteği değiştiğinde seçilen tarzda yeni A* yolu hesaplar.</summary>
         /// <akış>Yol iste</akış>
-        public void MoveTo(Vector3 target)
+        public void MoveTo(Vector3 target, RouteStyle style)
         {
             float now = Time.time;
             // akış soru: Az önce yol arandı mı? | Yarım saniyede bir aranır
-            if (now < nextRepath) return;
+            if (!replanRequested && now < nextRepath) return;
 
-            bool needPath = !destination.HasValue
+            Vector3 from = self.transform.position;
+            bool covered = style == RouteStyle.Covered;
+            bool needPath = replanRequested || !destination.HasValue || covered != coveredPath
                 || grid.Cell(target) != grid.Cell(destination.Value)
-                || (!HasPath && HorizontalSqrDistance(self.transform.position, target) > 1f);
+                || (!HasPath && HorizontalSqrDistance(from, target) > 1f);
             // akış soru: Eski yol hâlâ işe yarıyor mu?
             if (!needPath) return;
 
             destination = target;
+            coveredPath = covered;
+            replanRequested = false;
             nextRepath = now + 0.5f;
             // akış: Yeni yol bul
-            Failed = !grid.FindPath(self.transform.position, target, path);
+            Failed = !grid.FindPath(from, target, path, covered ? BuildCoveredCosts(from, target, now) : null);
             pathIndex = 0;
+        }
+
+        /// <summary>Bot ile hedefin arasındaki dikdörtgeni 8 m genişletir ve kartların gördüğü hücrelerin maliyetini toplar.</summary>
+        float[] BuildCoveredCosts(Vector3 from, Vector3 target, float now)
+        {
+            if (memory == null || memory.Cards.Count == 0) return null;
+
+            int size = grid.Size;
+            if (coveredCosts == null || coveredCosts.Length != size * size)
+                coveredCosts = new float[size * size];
+            else
+                System.Array.Clear(coveredCosts, 0, coveredCosts.Length);
+
+            Vector2Int start = grid.Cell(from), end = grid.Cell(target);
+            int minX = Mathf.Max(0, Mathf.Min(start.x, end.x) - 8);
+            int maxX = Mathf.Min(size - 1, Mathf.Max(start.x, end.x) + 8);
+            int minZ = Mathf.Max(0, Mathf.Min(start.y, end.y) - 8);
+            int maxZ = Mathf.Min(size - 1, Mathf.Max(start.y, end.y) + 8);
+
+            // akış tekrar: Yeterince emin olunan her düşman kartı için
+            foreach (EnemyCard card in memory.Cards)
+            {
+                float confidence = card.Confidence(now, memoryFadeTime);
+                if (confidence < 0.2f) continue;
+                grid.AddVisibleCosts(card.Position, minX, maxX, minZ, maxZ, 4f * confidence, coveredCosts);
+            }
+            return coveredCosts;
         }
 
         /// <summary>Mevcut yolu, hedefi ve yeniden yol hesaplama zamanlayıcısını temizleyerek botu hemen durdurur.</summary>

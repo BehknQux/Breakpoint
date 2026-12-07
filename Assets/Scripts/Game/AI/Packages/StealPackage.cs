@@ -44,7 +44,7 @@ namespace Breakpoint.Game
             if (PackageUtil.HorizontalSqrDistance(c.Self.transform.position, tower.Position) <= stopRadius * stopRadius)
                 c.Mover.Stop();
             else
-                c.Mover.MoveTo(tower.Position);
+                c.Mover.MoveTo(tower.Position, Route);
 
             c.LookPoint = null;
         }
