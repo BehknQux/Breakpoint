@@ -29,7 +29,18 @@ namespace Breakpoint.Game
         /// <summary>Son görüş taramasında hesaplanan tehdit ve takım dengesi özetleri.</summary>
         public readonly BotSummary Summary = new BotSummary();
         /// <summary>Son taramada fark edilmiş, görünür ve hedef olabilecek düşmanlar.</summary>
-        internal readonly List<Character> VisibleEnemies = new List<Character>();
+        public readonly List<Character> VisibleEnemies = new List<Character>();
+        /// <summary>Son taramada görünür düşmanların görünen kısmı (1 tam, 0.6 yarım); fark edilmemişler de dahil.</summary>
+        public readonly Dictionary<Character, float> VisibleParts = new Dictionary<Character, float>();
+        /// <summary>Botun kişiliği (beceri, amaç, yöntem); paketler ve beyin okur.</summary>
+        public BotPersonality Personality;
+        /// <summary>Şu an çalışan paket; beyin yazar.</summary>
+        public BotPackage Package;
+        /// <summary>Ateş edilecek kimse yokken bakılacak yer; paket her kare yazar, BotHands uygular. Null ise yürüdüğü yöne bakar.</summary>
+        public Vector3? LookPoint;
+        /// <summary>Bota en son ateş eden (vuran ya da mermisi yakından geçen) düşman ve zamanı; "sadece tehdit" ateş kuralı içindir.</summary>
+        public Character LastAttacker;
+        public float LastAttackedAt;
         /// <summary>Botun şu an izlediği öncelik; dikkat süzgecinin duyma eşiği buna bakar. Faz 3'e kadar eski eylemden türetilir.</summary>
         public Priority Priority = Priority.Objective;
 
@@ -94,6 +105,10 @@ namespace Breakpoint.Game
             // akış: Düşman kartlarını, görüş özetlerini ve son hedefi unut
             Memory.Clear();
             VisibleEnemies.Clear();
+            VisibleParts.Clear();
+            Package = null;
+            LookPoint = null;
+            LastAttacker = null;
             Summary.Clear(Range);
             Target = null;
             SeenSince = 0f;

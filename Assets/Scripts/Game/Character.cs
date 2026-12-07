@@ -197,7 +197,7 @@ namespace Breakpoint.Game
         /// <summary>Atış ışını parçasına nearMissDistance'tan yakın olan canlı rakiplere NearMiss olayı gönderir.</summary>
         void RaiseNearMisses(Vector3 dir, Vector3 end, Character hit)
         {
-            if (match == null) match = FindFirstObjectByType<MatchManager>();
+            if (match == null) match = FindAnyObjectByType<MatchManager>();
             if (match == null) return;
 
             float threshold = settings.nearMissDistance;

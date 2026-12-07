@@ -58,6 +58,7 @@ namespace Breakpoint.Game
             float nearestDistanceSquared = float.PositiveInfinity;
             float skillFactor = Mathf.Lerp(MinSkillFactor, MaxSkillFactor, context.Aim.Skill);
             context.VisibleEnemies.Clear();
+            context.VisibleParts.Clear();
 
             // akış: Canlı rakiplerin çubuklarını güncelle ve görünür adaylar arasından en yakını bul
             foreach (var enemy in context.Match.Characters)
@@ -94,6 +95,7 @@ namespace Breakpoint.Game
                 }
 
                 noticeByEnemy[enemy] = notice;
+                if (visibility > 0f) context.VisibleParts[enemy] = visibility;
                 // akış soru: Görünür rakibin fark etme çubuğu doldu mu?
                 if (visibility <= 0f || notice.Meter < 1f) continue;
 

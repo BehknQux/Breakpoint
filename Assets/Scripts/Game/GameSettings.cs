@@ -124,6 +124,15 @@ namespace Breakpoint.Game
         public float decideInterval = 0.25f;
         /// <summary>Botun iki eylem arasında sürekli gidip gelmemesi için o an sürdürdüğü eyleme eklenen puan bonusu.</summary>
         public float currentBonus = 0.1f;
+        /// <summary>Zil çalmasa da öncelik ve paketin yeniden düşünülme aralığı (saniye, GDD 8.3.5).</summary>
+        public float priorityBackupInterval = 1f;
+        public float packageBackupInterval = 0.5f;
+        /// <summary>Bir önceliğe geçen botun en az kalma süresi (vurulma bozar).</summary>
+        public float minPriorityStay = 1f;
+        /// <summary>Paket kalma direnci (öncelik direnci amaca göre BotPackages.PriorityStay'de).</summary>
+        public float packageStay = 0.08f;
+        /// <summary>Öncelik ve paket puanlarına eklenen ± rastgelelik.</summary>
+        public float decisionNoise = 0.05f;
         /// <summary>Rakip gözden kaybolduktan sonra TimeSinceSeen girdisinin 1'e ulaşması için geçen referans hafıza süresi (saniye).</summary>
         public float memoryDuration = 8f;
     }

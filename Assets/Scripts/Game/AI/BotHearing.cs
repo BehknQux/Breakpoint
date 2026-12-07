@@ -63,6 +63,8 @@ namespace Breakpoint.Game
 
             Vector3 reportedPos = victim.transform.position - bulletDir * 12f;
             context.Memory.Report(attacker, reportedPos, null, 0.6f, 12f, SenseKind.Hit, Time.time);
+            context.LastAttacker = attacker;
+            context.LastAttackedAt = Time.time;
         }
 
         /// <summary>Yakından geçen mermi olayını dikkat süzgecinden bağımsız olarak atış yönünde hafızaya yazar.</summary>
@@ -73,6 +75,8 @@ namespace Breakpoint.Game
 
             Vector3 reportedPos = victim.transform.position - bulletDir * 12f;
             context.Memory.Report(shooter, reportedPos, null, 0.5f, 12f, SenseKind.NearMiss, Time.time);
+            context.LastAttacker = shooter;
+            context.LastAttackedAt = Time.time;
         }
 
         /// <summary>Ses türüne göre GameSettings'ten duyulabilir azami menzili döndürür.</summary>

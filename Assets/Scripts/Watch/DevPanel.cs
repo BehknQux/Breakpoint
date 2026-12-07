@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Breakpoint.Game;
 using UnityEngine;
@@ -26,7 +27,7 @@ namespace Breakpoint.Watch
         BotCamera botCamera;
         Camera cam;
         MatchManager match;
-        /// <summary>Maçtaki botların beyinleri; profil, beceri ve eylem bilgisi buradan okunur.</summary>
+        /// <summary>Maçtaki botların kişiliği, becerisi ve kararları bu beyinlerden okunur.</summary>
         readonly List<UtilityBrain> brains = new List<UtilityBrain>();
 
         Rect panelRect = new Rect(0f, 10f, 280f, 0f);
@@ -42,7 +43,7 @@ namespace Breakpoint.Watch
             cam = GetComponent<Camera>();
         }
 
-        void Start() => match = FindFirstObjectByType<MatchManager>();
+        void Start() => match = FindAnyObjectByType<MatchManager>();
 
         void Update()
         {
@@ -79,7 +80,7 @@ namespace Breakpoint.Watch
             panelRect = GUILayout.Window(4711, panelRect, DrawPanel, "Geliştirici paneli  (F1)", GUILayout.Width(280f));
         }
 
-        /// <summary>Serbest kamerada her canlı botun başının üstüne can barı, istenirse adını ve o anki eylemini çizer.</summary>
+        /// <summary>Serbest kamerada canlı botların üstüne can barını ve seçildiyse karar bilgilerini çizer.</summary>
         void DrawBars()
         {
             if (!showBars && !showLabels) return;
@@ -99,14 +100,13 @@ namespace Breakpoint.Watch
                 }
                 if (showLabels)
                 {
-                    string personality = b.Personality != null ? b.Personality.Label : "-";
-                    string action = b.Current != null ? ActionLabel(b.Current.name) : "-";
-                    string scores = FormatTopScores(b);
-                    string text = scores.Length > 0
-                        ? $"{c.PlayerId}\n{personality}\n{action}\n{scores}"
-                        : $"{c.PlayerId}\n{personality}\n{action}";
-                    float h = (scores.Length > 0 ? 4 : 3) * 16f + 4f;
-                    ShadowLabel(new Rect(x - 110f, y - h - 2f, 220f, h), text);
+                    // akış: Kimliği, kararı, puanları ve varsa bekleyen zili göster
+                    string text = $"{FormatIdentity(b)}\n{FormatDecision(b)}\n{FormatPriorityScores(b)}\n{FormatPackageScores(b)}";
+                    bool bellPending = b.PendingBell.Length > 0;
+                    if (bellPending) text += $"\nzil: {b.PendingBell}";
+                    float h = (bellPending ? 5 : 4) * 16f + 4f;
+                    float width = Mathf.Max(220f, CenteredLabel.CalcSize(new GUIContent(text)).x + 8f);
+                    ShadowLabel(new Rect(x - width * 0.5f, y - h - 2f, width, h), text);
                 }
             }
         }
@@ -139,7 +139,7 @@ namespace Breakpoint.Watch
             DrawSpeed();
             GUILayout.Label("Göster", Bold);
             showBars = GUILayout.Toggle(showBars, " Can barları");
-            showLabels = GUILayout.Toggle(showLabels, " Bot adı, kişiliği ve eylemi");
+            showLabels = GUILayout.Toggle(showLabels, " Bot adı, kişiliği ve kararı");
 
             DrawWatchFilters();
             if (botCamera.Watched != null) DrawWatchedBot();
@@ -214,19 +214,21 @@ namespace Breakpoint.Watch
             if (message.Length > 0) GUILayout.Label(message, Small);
         }
 
+        /// <summary>İzlenen botun kararını, puanlarını ve maç içindeki durumunu gösterir.</summary>
         void DrawWatchedBot()
         {
             var c = botCamera.Watched;
             var b = brains.FirstOrDefault(x => x.Context.Self == c);
             GUILayout.Space(4f);
-            GUILayout.Label($"İzlenen: {c.PlayerId}", Bold);
+            GUILayout.Label(b != null ? FormatIdentity(b) : c.PlayerId, Bold);
             if (b != null)
             {
-                GUILayout.Label($"Takım {c.Team + 1} · {(b.Personality != null ? b.Personality.Label : "-")}");
-                string scores = FormatTopScores(b);
-                GUILayout.Label(scores.Length > 0 ? scores : "-");
+                GUILayout.Label(FormatDecision(b));
+                GUILayout.Label(FormatPriorityScores(b));
+                GUILayout.Label(FormatPackageScores(b), Small);
+                if (b.PendingBell.Length > 0) GUILayout.Label($"zil: {b.PendingBell}");
+                GUILayout.Label($"Takım {c.Team + 1}");
                 GUILayout.Label($"Hile: {(b.Cheat != null ? b.Cheat.name : "yok")}");
-                GUILayout.Label($"Eylem: {(b.Current != null ? ActionLabel(b.Current.name) : "-")}");
                 GUILayout.Label($"Can: {c.Health:0} / {b.Context.MaxHealth:0}");
                 var target = b.Context.Target;
                 GUILayout.Label($"Hedef: {(target != null ? target.PlayerId : "yok")}");
@@ -268,36 +270,41 @@ namespace Breakpoint.Watch
             return current;
         }
 
-        /// <summary>Eylem varlık adını Türkçe etikete çevirir.</summary>
-        static string ActionLabel(string name) => name switch
-        {
-            "Attack" => "Saldır",
-            "Chase" => "Kovala",
-            "Flee" => "Kaç",
-            "DoObjective" => "Görev",
-            _ => name,
-        };
+        /// <summary>Oyuncu kimliğini ve kişilik etiketini aynı satırda gösterir.</summary>
+        static string FormatIdentity(UtilityBrain b) => $"{b.Context.Self.PlayerId} · {b.Personality?.Label ?? "-"}";
 
-        /// <summary>En yüksek 3 geçerli eylem puanını büyükten küçüğe biçimlendirir; geçerli puan yoksa boş döner.</summary>
-        static string FormatTopScores(UtilityBrain b)
+        /// <summary>Önceliğin Türkçe adını paketin etiketiyle birleştirir.</summary>
+        static string FormatDecision(UtilityBrain b)
         {
-            if (b.Actions == null || b.LastScores == null) return "";
-            int n = Mathf.Min(b.Actions.Length, b.LastScores.Length);
-            var entries = new List<(string label, float score)>(n);
-            for (int i = 0; i < n; i++)
+            string priority = b.CurrentPriority switch
             {
-                float s = b.LastScores[i];
-                if (b.Actions[i] == null || float.IsNaN(s)) continue;
-                entries.Add((ActionLabel(b.Actions[i].name), s));
-            }
-            if (entries.Count == 0) return "";
-            entries.Sort((a, c) => c.score.CompareTo(a.score));
-            int take = Mathf.Min(3, entries.Count);
-            var parts = new string[take];
-            for (int i = 0; i < take; i++)
-                parts[i] = $"{entries[i].label} {entries[i].score:0.00}";
-            return string.Join(" · ", parts);
+                Priority.Survive => "Hayatta kal",
+                Priority.Fight => "Savaş",
+                _ => "Görev",
+            };
+            return $"{priority} · {b.CurrentPackage?.Label ?? "-"}";
         }
+
+        /// <summary>Üç öncelik puanını sabit sırayla, kısa etiketleriyle gösterir.</summary>
+        static string FormatPriorityScores(UtilityBrain b)
+        {
+            float[] scores = b.PriorityScores;
+            return $"Ha {FormatScore(scores[(int)Priority.Survive])} Sa {FormatScore(scores[(int)Priority.Fight])} Gö {FormatScore(scores[(int)Priority.Objective])}";
+        }
+
+        /// <summary>Son seçimdeki en yüksek üç geçerli paket puanını büyükten küçüğe gösterir.</summary>
+        static string FormatPackageScores(UtilityBrain b)
+        {
+            string scores = string.Join(" · ", b.PackageScores
+                .Where(entry => !float.IsNaN(entry.score))
+                .OrderByDescending(entry => entry.score)
+                .Take(3)
+                .Select(entry => $"{entry.package.Label} {FormatScore(entry.score)}"));
+            return scores.Length > 0 ? scores : "-";
+        }
+
+        /// <summary>Puanı iki ondalık basamakla, elenen seçeneği çizgiyle gösterir.</summary>
+        static string FormatScore(float score) => float.IsNaN(score) ? "-" : score.ToString("0.00", CultureInfo.InvariantCulture);
 
         /// <summary>Açık zeminde de okunsun diye yazıyı önce siyah gölge, sonra beyaz olarak çizer.</summary>
         void ShadowLabel(Rect r, string text)

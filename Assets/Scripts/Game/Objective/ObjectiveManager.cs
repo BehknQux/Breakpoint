@@ -193,6 +193,18 @@ namespace Breakpoint.Game
             character.Emit(new TowerEvent { action = "stolen", tower_id = $"tower-{tower.Id}", points = 0f });
         }
 
+        /// <summary>Karakterin şu an açtığı yatırma ya da çalma kanalının doluluğu (0-1); kanal açmıyorsa 0. Bot puanlaması için.</summary>
+        public float ChannelProgress(Character character)
+        {
+            foreach (var tower in towers)
+            {
+                if (tower == null || tower.Channeler != character) continue;
+                float duration = tower.IsEmpty ? settings.depositTime : settings.stealTime;
+                return duration > 0f ? Mathf.Clamp01((Time.time - tower.ChannelStartedAt) / duration) : 1f;
+            }
+            return 0f;
+        }
+
         /// <summary>Karakterin kule yarıçapında olup kuleye yatırabileceğini veya kuleyi çalabileceğini kontrol eder.</summary>
         bool CanChannel(Character character, Tower tower)
         {

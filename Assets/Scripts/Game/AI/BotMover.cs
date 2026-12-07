@@ -24,6 +24,7 @@ namespace Breakpoint.Game
         Vector3? destination;
         /// <summary>Yeni bir A* yol aramasının yapılabileceği en erken zaman; en fazla 0.5 saniyede bir yol yenilenir.</summary>
         float nextRepath;
+        int lastMoveFrame = -1;
 
         /// <summary>Son yol bulma isteğinin başarısız olup olmadığını bildirir; örneğin DoObjectiveAction bununla ulaşılamaz noktayı iptal eder.</summary>
         public bool Failed { get; private set; }
@@ -31,6 +32,8 @@ namespace Breakpoint.Game
         public bool HasPath => pathIndex < path.Count;
         /// <summary>Yol üzerindeki sıradaki hedef noktayı, yol yoksa botun mevcut konumunu döndürür.</summary>
         public Vector3 NextPoint => HasPath ? path[pathIndex] : self.transform.position;
+        /// <summary>Son hareketin yatay birim yönü; bot durduysa sıfırdır.</summary>
+        public Vector3 MoveDir { get; private set; }
 
         /// <summary>Botun gövdesi, harita ızgarası ve varsa hile profiliyle hareket denetleyicisini hazırlar.</summary>
         public BotMover(Character self, ArenaGrid grid, Cheat cheat)
@@ -69,12 +72,15 @@ namespace Breakpoint.Game
             destination = null;
             Failed = false;
             nextRepath = 0f;
+            MoveDir = Vector3.zero;
         }
 
         /// <summary>Her kare botu sıradaki yol noktasına doğru yürütür; 0.15 metreden yakınsa veya adım mesafesi noktayı geçiyorsa sonraki noktaya atlar.</summary>
         /// <akış>Yolda yürü</akış>
         public void Tick(float dt)
         {
+            // akış: Bu karedeki doğrudan adımı koru, önceki karenin yönünü temizle
+            if (lastMoveFrame != Time.frameCount) MoveDir = Vector3.zero;
             // akış soru: İzlenecek yol yok mu?
             if (!HasPath) return;
             float scale = SpeedScale();
@@ -97,12 +103,12 @@ namespace Breakpoint.Game
             {
                 // Land directly on the waypoint so high speed or low frame rate cannot overshoot it.
                 // akış: Tam noktanın üstüne bas, sıradakine geç
-                self.Move(to / step, dt, scale);
+                Move(to / step, dt, scale);
                 pathIndex++;
                 return;
             }
             // akış: Noktaya doğru bir adım yürü
-            self.Move(to / dist, dt, scale);
+            Move(to / dist, dt, scale);
         }
 
         /// <summary>Yol takibini iptal edip botu verilen yönde doğrudan kaydırır; 0.6 metre ileride engel varsa hareket etmez ve false döndürür.</summary>
@@ -114,8 +120,20 @@ namespace Breakpoint.Game
             Vector3 norm = dir.normalized;
             Vector2Int nextCell = grid.Cell(self.transform.position + norm * 0.6f);
             if (!grid.IsWalkable(nextCell.x, nextCell.y)) return false;
-            self.Move(norm, dt, scale * SpeedScale());
+            Move(norm, dt, scale * SpeedScale());
             return true;
+        }
+
+        /// <summary>Adımı uygular ve yalnızca gerçekleşen hareketin yönünü kaydeder.</summary>
+        void Move(Vector3 dir, float dt, float scale)
+        {
+            Vector3 before = self.transform.position;
+            self.Move(dir, dt, scale);
+            Vector3 displacement = self.transform.position - before;
+            float distance = displacement.magnitude;
+            if (distance <= 0f) return;
+            MoveDir = displacement / distance;
+            lastMoveFrame = Time.frameCount;
         }
 
         /// <summary>Cheat şu an aktifse hız çarpanını, değilse normal hız olan 1 değerini döndürür.</summary>

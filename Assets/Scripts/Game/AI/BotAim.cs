@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Breakpoint.Game
@@ -29,6 +30,13 @@ namespace Breakpoint.Game
         float acquisitionNoise = 1f;
         /// <summary>Bir sonraki atışın yapılabileceği en erken oyun zamanı; ateş hızını sınırlar.</summary>
         float nextFire;
+        /// <summary>Son atışın oyun zamanı; ilk atışa kadar negatif sonsuzdur.</summary>
+        internal float LastFireTime { get; private set; } = float.NegativeInfinity;
+        /// <summary>En son isabet eden atışın vurduğu karakter.</summary>
+        public Character LastHit;
+        /// <summary>En son isabet eden atışın oyun zamanı.</summary>
+        public float LastHitTime = float.NegativeInfinity;
+        readonly Dictionary<Character, float> lastHitByTarget = new Dictionary<Character, float>();
 
         /// <summary>Botun beceri değerini GameSettings aralıklarına yerleştirir ve her değerin üstüne ±%10 kişisel fark ekleyerek nişan profilini hazırlar.</summary>
         public BotAim(Character self, GameSettings settings, Cheat cheat, float skill, System.Random rng)
@@ -46,14 +54,17 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Botu hedefe doğru döndürür; kalan açı 3 dereceden azsa, tepki süresi dolduysa ve silah hazırsa Gauss dağılımlı sapma ekleyerek ateş eder. Aktif bir Cheat varsa dönüş, tepki ve hata çarpanlarını uygular.</summary>
+        public void AimAndFire(Character target, float seenSince, float dt) => AimAndFire(target, seenSince, dt, 1f);
+
+        /// <summary>Hedefe dönüp ateş ederken nişan sapmasına verilen çarpanı da uygular.</summary>
         /// <akış>Nişan al, ateş et</akış>
-        public void AimAndFire(Character target, float seenSince, float dt)
+        public void AimAndFire(Character target, float seenSince, float dt, float errorScale)
         {
             float now = Time.time;
             bool cheating = cheat != null && cheat.IsOn(now);
             float turnSpeed = baseTurnSpeed * (cheating ? cheat.turnScale : 1f);
             float reaction = baseReaction * (cheating ? cheat.reactionScale : 1f);
-            float aimError = baseAimError * (cheating ? cheat.errorScale : 1f);
+            float aimError = baseAimError * (cheating ? cheat.errorScale : 1f) * errorScale;
 
             // akış soru: Hedefi yeni mi gördü?
             if (seenSince != lastSeenSince)
@@ -70,9 +81,21 @@ namespace Breakpoint.Game
             {
                 nextFire = now + settings.fireInterval;
                 // akış: Ateş et | Atış hedefin biraz etrafına dağılır
-                self.Fire(self.Yaw + Gaussian() * aimError, target);
+                LastFireTime = now;
+                Character hit = self.Fire(self.Yaw + Gaussian() * aimError, target);
+                // akış soru: Atış bir karaktere isabet etti mi?
+                if (hit != null)
+                {
+                    LastHit = hit;
+                    LastHitTime = now;
+                    lastHitByTarget[hit] = now;
+                }
             }
         }
+
+        /// <summary>Verilen karaktere belirtilen andan beri isabet eden bir atış olup olmadığını söyler.</summary>
+        internal bool HitSince(Character target, float since) =>
+            lastHitByTarget.TryGetValue(target, out float hitTime) && hitTime >= since;
 
         /// <summary>Ateş etmeden botun yüzünü verilen dünya noktasına doğru kendi dönüş hızıyla çevirir; 0.05 metreden yakın noktalarda gereksiz dönüşü atlar.</summary>
         public void LookTowards(Vector3 point, float dt)

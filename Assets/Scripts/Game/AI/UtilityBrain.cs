@@ -1,58 +1,66 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Breakpoint.Game
 {
     /// <summary>
-    /// Her botun karar veren yapay zekâ beyni: çevreyi BotSenses ile tarar, uygun BotAction adaylarını puanlayıp en iyisini seçer ve çalıştırır.
-    /// MatchManager botu oluştururken bu bileşeni ekler ve Init ile bağlar; hareketi her kare BotMover.Tick üzerinden sürdürür.
+    /// Duyulardan gelen olayları zilde birleştirir, önceliği ve o önceliğin paketini seçer.
+    /// Paket, eller ve mover her kare birlikte çalışır.
     /// </summary>
     public sealed class UtilityBrain : MonoBehaviour
     {
-        /// <summary>Botun şu an yürüttüğü eylemin adı; yalnızca Unity Inspector'da çalışma anını izlemek için tutulur.</summary>
-        [Header("Runtime (read only)")]
-        [SerializeField] string currentAction;
+        enum BellLayer { None, Package, Priority }
+        enum BellReaction { None, Full, Shortest, Short }
 
-        /// <summary>Bu bota ait hafıza ve çalışma tahtası; algı ve eylemler tüm ortak verileri buradan paylaşır.</summary>
+        /// <summary>Algının, paketlerin ve ellerin paylaştığı hafıza ve çalışma tahtası.</summary>
         public BotContext Context { get; private set; }
-        /// <summary>Botun o an aktif olarak çalıştırdığı eylem varlığı; durmuş veya ölü durumdayken null olur.</summary>
-        public BotAction Current { get; private set; }
+        /// <summary>Şu an çalışan paket, paket yoksa null.</summary>
+        public BotPackage CurrentPackage => Context?.Package;
+        /// <summary>Botun izlediği öncelik.</summary>
+        public Priority CurrentPriority => Context?.Priority ?? Priority.Objective;
+        /// <summary>Son öncelik puanları, Priority sırasıyla. Seçilemeyen öncelikler NaN olur.</summary>
+        public float[] PriorityScores { get; } = new[] { float.NaN, float.NaN, float.NaN };
+        /// <summary>Son seçimde değerlendirilen paketler ve puanları.</summary>
+        public (BotPackage package, float score)[] PackageScores { get; private set; } = Array.Empty<(BotPackage, float)>();
+        /// <summary>Bekleyen zilin Türkçe adı, zil yoksa boş metin.</summary>
+        public string PendingBell { get; private set; } = "";
 
-        /// <summary>Botun kişilik profili; geliştirici paneli botları buna göre süzer.</summary>
-        public BotProfile Profile => profile;
-        /// <summary>Botun kişiliği (beceri seviyesi, beceri sayısı, amaç ve yöntem); geliştirici paneli botları buna göre süzer.</summary>
-        public BotPersonality Personality { get; private set; }
-        /// <summary>Botun gerçek beceri değeri (0-1); sadece geliştirici paneli içindir, telemetriye gitmez.</summary>
-        public float Skill => aim != null ? aim.Skill : 0f;
+        /// <summary>Botun beceri seviyesi, amacı ve yöntemi.</summary>
+        public BotPersonality Personality => Context?.Personality;
+        /// <summary>Geliştirici panelinin okuyabildiği gerçek beceri değeri (0-1).</summary>
+        public float Skill => Context?.Aim.Skill ?? 0f;
         /// <summary>Bota verilen hile; hilesizse null.</summary>
         public Cheat Cheat { get; private set; }
-        /// <summary>Puanlanan tüm eylemler; LastScores ile aynı sırada. Bot başı yazısı içindir.</summary>
-        public BotAction[] Actions => actions;
-        /// <summary>Son karardaki eylem puanları (Actions ile aynı sırada); o an yapılamayan ya da uygun olmayan eylem NaN.</summary>
-        public float[] LastScores { get; private set; }
 
-        /// <summary>Botun her karar anında puanlayıp aralarından seçim yapacağı tüm olası eylemler.</summary>
-        BotAction[] actions;
-        /// <summary>Botun hangi eylemlere ne kadar yatkın olduğunu ve karar gürültüsünü belirleyen kişilik profili.</summary>
-        BotProfile profile;
-        /// <summary>Karar gürültüsü, nişan sapması ve görev noktası seçimleri için bu bota özel ayrılan rastgele sayı üreteci.</summary>
-        System.Random rng;
-        /// <summary>Botun A* yol takibi ve yan kayma hareketlerini yürüten yardımcı sınıf.</summary>
-        BotMover mover;
-        /// <summary>Botun dönme, nişan alma ve ateş etme davranışlarını yöneten yardımcı sınıf.</summary>
-        BotAim aim;
-        /// <summary>Botun görüş alanındaki rakipleri periyodik olarak tarayan algı sistemi.</summary>
         BotSenses senses;
-        /// <summary>Ses, vurulma ve yakından geçen mermi olaylarını hafızaya yazan işitme sistemi.</summary>
         BotHearing hearing;
-        /// <summary>Görülen düşmanları gecikmeli olarak takım arkadaşlarıyla paylaşan telsiz sistemi.</summary>
         BotTeamRadio radio;
+        BotHands hands;
 
-        /// <summary>Bir sonraki rutin karar değerlendirmesinin yapılacağı oyun zamanı.</summary>
-        float nextDecide;
-        /// <summary>Önceki karede görünür bir hedef olup olmadığını tutar; hedef durumu değişince beklemeden yeni karar alınmasını tetikler.</summary>
+        readonly Dictionary<EnemyCard, (SenseKind source, float updatedAt)> cardUpdates =
+            new Dictionary<EnemyCard, (SenseKind source, float updatedAt)>();
+        readonly Dictionary<EnemyCard, (SenseKind source, float updatedAt)> cardsBeforeSight =
+            new Dictionary<EnemyCard, (SenseKind source, float updatedAt)>();
+        readonly HashSet<(EnemyCard card, Tower tower)> cardsInsideTowers = new HashSet<(EnemyCard, Tower)>();
+        readonly List<BotPackage> runnablePackages = new List<BotPackage>();
+        readonly bool[] runnablePriorities = new bool[3];
+        readonly List<(BotPackage package, float score)> scoredPackages = new List<(BotPackage, float)>();
+
+        BellLayer pendingLayer;
+        float bellAt = float.PositiveInfinity;
+        float reactionTime;
+        float nextPriorityDecision, nextPackageDecision;
+        float priorityLockedUntil;
+        bool initialDecision = true;
+        bool hasPriority;
+
+        float lastHitAt, lastHealth;
         bool hadTarget;
+        bool wasCarrying;
+        bool packageWasInvalid, packageWasFinished;
 
-        /// <summary>MatchManager tarafından bot oluşturulduğunda çağrılır; tohumla RNG kurup BotMover, BotAim, BotContext ve BotSenses bileşenlerini oluşturur.</summary>
+        /// <summary>Botun bağlamını, duyularını ve ellerini kurar, zil olaylarına abone olur.</summary>
         public void Init(
             Character character,
             MatchManager match,
@@ -64,113 +72,348 @@ namespace Breakpoint.Game
             BotPersonality personality,
             int seed)
         {
-            this.actions = actions;
-            LastScores = new float[actions.Length];
-            this.profile = profile;
-            Personality = personality;
+            // shortcut: eski eylem/profil parametreleri Faz 6'da kaldırılacak
             Cheat = cheat;
-            rng = new System.Random(seed);
-            mover = new BotMover(character, grid, cheat);
-            aim = new BotAim(character, settings, cheat, personality.Skill, rng);
-            Context = new BotContext(character, match, settings, grid, mover, aim, rng);
+            var rng = new System.Random(seed);
+            var mover = new BotMover(character, grid, cheat);
+            var aim = new BotAim(character, settings, cheat, personality.Skill, rng);
+            Context = new BotContext(character, match, settings, grid, mover, aim, rng) { Personality = personality };
             senses = new BotSenses(Context);
             hearing = new BotHearing(Context);
             radio = new BotTeamRadio(Context);
+            hands = new BotHands(Context);
+            reactionTime = Mathf.Lerp(settings.reactionTime.x, settings.reactionTime.y, aim.Skill);
+            lastHealth = BotSignals.Health(Context);
+            lastHitAt = character.LastHitAt;
+            Context.Memory.Forgotten += OnCardForgotten;
+            PerceptionBus.NearMiss += OnNearMiss;
         }
 
-        /// <summary>Her kare algıyı günceller, eylem seçer ve hareketi yürütür. Bot öldüyse ya da maç durduysa eylemi sonlandırıp hafızayı ve fark etme çubuklarını temizler.</summary>
+        /// <summary>Algıyı günceller, zamanı gelen kararları alır ve paketi, elleri ve hareketi yürütür.</summary>
         /// <akış>Botun bir karesi</akış>
         void Update()
         {
             if (Context == null) return;
-            // akış soru: Öldü mü, maç bitti mi? | Ölü botun ya da biten maçın beyni çalışmaz
+            // akış soru: Öldü mü, maç bitti mi?
             if (!Context.Self.Alive || !Context.Match.Running)
             {
-                // akış: Dur, hafızayı sil | Yaptığı işi bırakır, gördüğü düşmanı unutur, yürümeyi keser
-                if (Current != null)
-                {
-                    Current.Exit(Context);
-                    Current = null;
-                    currentAction = "";
-                }
-                Context.ClearMemory();
-                senses.Clear();
-                mover.Stop();
-                hadTarget = false;
+                // akış: Dur, hafızayı ve zili temizle
+                Stop();
                 return;
             }
 
             float now = Time.time, dt = Time.deltaTime;
-            // akış: Etrafına bak | Görünür rakipleri fark eder ve düşman hafızasını günceller
-            senses.Sense(now);
-            // akış: Takım telsizini işlet | Gecikmesi dolan düşman bilgilerini arkadaşlara iletir
-            radio.Tick(now);
+            // akış: Görüş taramasından önce gelen haber ve sesleri kaydet
+            cardsBeforeSight.Clear();
+            foreach (var card in Context.Memory.Cards)
+                cardsBeforeSight[card] = (card.Source, card.UpdatedAt);
 
-            // Re-evaluate immediately on target state change so reaction time is not masked by decideInterval.
+            // akış: Etrafına bak | Görünür rakipleri fark et ve hafızayı güncelle
+            senses.Sense(now);
+            // akış: Takım telsizini işlet | Gecikmesi dolan düşman bilgilerini ilet
+            radio.Tick(now);
+            // akış: Zil olaylarını topla
+            CollectBells(now);
+            // akış: Zamanı gelen kararı al
+            ThinkWhenDue(now);
+
+            // akış: Seçili paketi çalıştır
+            CurrentPackage?.Tick(Context, dt);
+            // akış: Paketin ateş kuralını uygula ve hareketi yürüt
+            hands.Tick(CurrentPackage, dt);
+            Context.Mover.Tick(dt);
+        }
+
+        /// <summary>Can, hasar, çekirdek, hedef ve paket durumundaki geçişleri zile yazar.</summary>
+        /// <akış>Zil olaylarını topla</akış>
+        void CollectBells(float now)
+        {
+            // akış soru: Bot vuruldu mu? | Hasar önceliğin asgari kalma süresini keser
+            float hitAt = Context.Self.LastHitAt;
+            if (hitAt != lastHitAt)
+            {
+                priorityLockedUntil = now;
+                Ring(BellLayer.Priority, BellReaction.Shortest, "Vuruldum", hitAt);
+            }
+            lastHitAt = hitAt;
+
+            float health = BotSignals.Health(Context);
+            if (lastHealth > 0.25f && health <= 0.25f)
+                Ring(BellLayer.Priority, BellReaction.None, "Can %25 eşiğini geçti", now);
+            else if (lastHealth > 0.5f && health <= 0.5f)
+                Ring(BellLayer.Priority, BellReaction.None, "Can %50 eşiğini geçti", now);
+            lastHealth = health;
+
+            bool carrying = BotSignals.Carrying(Context) > 0f;
+            if (carrying != wasCarrying)
+                Ring(BellLayer.Priority, BellReaction.None, carrying ? "Çekirdek alındı" : "Çekirdek bırakıldı", now);
+            wasCarrying = carrying;
+
             bool hasTarget = Context.HasTarget;
-            // akış soru: Yeniden düşünme vakti mi? | Belirli aralıkla; ya da düşman görünüp kaybolunca, işi yapılamaz olunca hemen
-            if (now >= nextDecide || Current == null || !Current.CanRun(Context) || hasTarget != hadTarget)
-                // akış: Ne yapayım? | Saldır, kovala, kaç ve görev arasından en uygununu seçer
-                Decide(now);
+            if (hadTarget && !hasTarget)
+                Ring(BellLayer.Package, BellReaction.Short, "Düşman gözden kayboldu", now);
             hadTarget = hasTarget;
 
-            // akış: Seçili işi yap | Saldır, kovala, kaç ya da görev: hangisi seçildiyse
-            Current?.Tick(Context, dt);
-            // akış: Yürü | Yoldaki bir sonraki noktaya doğru adım atar
-            mover.Tick(dt);
+            CollectCardBells(now);
+
+            BotPackage package = CurrentPackage;
+            if (package == null) return;
+            // akış soru: Paket yeni mi tamamlandı, yoksa artık yapılamıyor mu?
+            bool invalid = !package.CanRun(Context);
+            bool finished = !invalid && package.Finished(Context);
+            if (invalid && !packageWasInvalid)
+                Ring(BellLayer.Package, BellReaction.None, "Paket artık yapılamıyor", now);
+            else if (finished && !packageWasFinished)
+                Ring(BellLayer.Package, BellReaction.None, "Paket bitti", now);
+            packageWasInvalid = invalid;
+            packageWasFinished = finished;
         }
 
-        /// <summary>Çalışabilir tüm eylemlerin puanını eylem ağırlığı, profil ağırlığı, mevcut eylem bonusu ve rastgele gürültüyle hesaplayıp en yüksek puanlıyı seçer. Seçim değiştiyse eski eylemin Exit, yenisinin Enter metodunu çağırır.</summary>
-        /// <akış>Ne yapayım?</akış>
-        void Decide(float now)
+        /// <summary>Yeni veya işitmeyle güncellenen kartları ve dost kulelere giren kartları saptar.</summary>
+        void CollectCardBells(float now)
         {
-            nextDecide = now + Context.Settings.decideInterval;
-            BotAction best = null;
-            float bestScore = float.NegativeInfinity;
-            float bonus = Context.Settings.currentBonus;
-            float noiseScale = profile.noise;
-
-            // akış tekrar: Her seçenek için | Saldır, kovala, kaç ve görev sırayla puanlanır
-            for (int i = 0; i < actions.Length; i++)
+            var towers = Context.Match.Objective?.Towers;
+            // akış tekrar: Her düşman kartı için | Kaynağı, güncelleme anını ve kulelere girişini izle
+            foreach (var card in Context.Memory.Cards)
             {
-                BotAction a = actions[i];
-                LastScores[i] = float.NaN;
-                // akış soru: Bu iş şu an yapılamaz mı? | Örneğin düşman görünmüyorsa saldırı yapılamaz
-                if (a == null || !a.CanRun(Context)) continue;
-                // akış: Puanını hesapla | Duruma uygunluk x kişilik ağırlığı + biraz rastgelelik; şu anki işe küçük bonus
-                float product = a.Product(Context);
-                // akış soru: Bu iş şu an hiç uygun değil mi? | Uygunluk sıfırsa elenir
-                if (product <= 0f) continue;
-                float noise = (float)(rng.NextDouble() * 2.0 - 1.0) * noiseScale;
-                float score = BotAction.FinalScore(product, a.Weight * profile.WeightOf(a), a == Current, bonus, noise);
-                LastScores[i] = score;
-                // akış soru: Şimdiye kadarki en yüksek puan mı?
-                if (score > bestScore)
+                if (cardsBeforeSight.TryGetValue(card, out var before))
+                    CollectCardUpdate(card, before.source, before.updatedAt, now);
+                CollectCardUpdate(card, card.Source, card.UpdatedAt, now);
+
+                if (towers == null) continue;
+                foreach (var tower in towers)
                 {
-                    // akış: En iyisi bu diye aklında tut
-                    bestScore = score;
-                    best = a;
+                    if (tower == null) continue;
+                    var entry = (card, tower);
+                    Vector3 offset = card.Position - tower.Position;
+                    offset.y = 0f;
+                    bool inside = tower.OwnerTeam == Context.Self.Team && offset.sqrMagnitude <= tower.Radius * tower.Radius;
+                    if (!inside) cardsInsideTowers.Remove(entry);
+                    else if (cardsInsideTowers.Add(entry))
+                        Ring(BellLayer.Priority, BellReaction.Full, "Kulemize düşman girdi", now);
                 }
             }
-
-            // akış soru: Seçim değişti mi?
-            if (best != Current)
-            {
-                // akış: Eski işi bırak, yenisine başla | Bırakılan işin ve başlanan işin hazırlıkları burada yapılır
-                Current?.Exit(Context);
-                Current = best;
-                currentAction = Current != null ? Current.name : "";
-                Current?.Enter(Context);
-            }
-            // shortcut: eski 4 eylemden öncelik türetiliyor, Faz 3'te beyin çekirdeği gerçek önceliği seçince silinir
-            Context.Priority = Current is FleeAction ? Priority.Survive
-                : Current is AttackAction || Current is ChaseAction ? Priority.Fight
-                : Priority.Objective;
         }
 
-        /// <summary>Bot yok edildiğinde işitme ve takım telsizi olay aboneliklerini temizler.</summary>
+        /// <summary>Kartın yeni kaynağını veya işitmeyle güncellenmesini zile aktarır.</summary>
+        void CollectCardUpdate(EnemyCard card, SenseKind source, float updatedAt, float now)
+        {
+            bool known = cardUpdates.TryGetValue(card, out var previous);
+            if (known && previous == (source, updatedAt)) return;
+            cardUpdates[card] = (source, updatedAt);
+
+            if (!known && source == SenseKind.Sight)
+                Ring(BellLayer.Priority, BellReaction.Full, "Yeni düşman fark edildi", now);
+            else if (!known && source == SenseKind.Team)
+                Ring(BellLayer.Priority, BellReaction.None, "Takım haberi", now);
+            else if (source == SenseKind.Hearing)
+                Ring(BellLayer.Package, BellReaction.Full, "Süzgeçten geçen ses", now);
+        }
+
+        /// <summary>Unutulan kartın zilini çalar ve kartın giriş kayıtlarını siler.</summary>
+        void OnCardForgotten(EnemyCard card)
+        {
+            cardUpdates.Remove(card);
+            cardsInsideTowers.RemoveWhere(entry => entry.card == card);
+            Ring(BellLayer.Priority, BellReaction.Short, "Kart unutuldu", Time.time);
+        }
+
+        /// <summary>Bu botun yakınından geçen mermiyi öncelik ziline yazar.</summary>
+        void OnNearMiss(Character shooter, Character victim, Vector3 direction)
+        {
+            if (victim == Context.Self && victim.Alive && Context.Match.Running)
+                Ring(BellLayer.Priority, BellReaction.Shortest, "Yakından mermi geçti", Time.time);
+        }
+
+        /// <summary>Bekleyen olayları en erken tepki anında ve en yüksek karar katında birleştirir.</summary>
+        void Ring(BellLayer layer, BellReaction reaction, string label, float now)
+        {
+            float delay = reaction switch
+            {
+                BellReaction.Full => reactionTime,
+                BellReaction.Shortest => 0.6f * reactionTime,
+                BellReaction.Short => 0.5f * reactionTime,
+                _ => 0f,
+            };
+            float readyAt = now + delay;
+            // akış: Kararı öne çek ve gerekiyorsa üst kata taşı
+            if (readyAt < bellAt || (readyAt == bellAt && layer > pendingLayer)) PendingBell = label;
+            bellAt = Mathf.Min(bellAt, readyAt);
+            if (layer > pendingLayer) pendingLayer = layer;
+        }
+
+        /// <summary>Zil veya yedek saat hazır olduğunda bir kez düşünür ve kullanılan saatleri yeniden kurar.</summary>
+        /// <akış>Zamanı gelen kararı al</akış>
+        void ThinkWhenDue(float now)
+        {
+            bool bellReady = pendingLayer != BellLayer.None && now >= bellAt;
+            // akış soru: Bot tepki süresini mi bekliyor? | Beklerken mevcut paket sürer
+            if (!initialDecision && pendingLayer != BellLayer.None && !bellReady) return;
+
+            bool choosePriority = initialDecision || now >= nextPriorityDecision || (bellReady && pendingLayer == BellLayer.Priority);
+            bool choosePackage = choosePriority || now >= nextPackageDecision || bellReady;
+            if (!choosePackage) return;
+            initialDecision = false;
+            if (bellReady) ClearBell();
+
+            Priority priority = CurrentPriority;
+            CollectRunnablePackages(choosePriority ? null : priority);
+            // akış soru: Şu anki öncelikte yapılabilir paket kalmadı mı? | Öyleyse beklemeden önceliği yeniden seç
+            if (!choosePriority && runnablePackages.Count == 0)
+            {
+                choosePriority = true;
+                CollectRunnablePackages(null);
+            }
+            if (choosePriority)
+            {
+                // akış: Öncelikleri puanla | Asgari kalma süresi dolana kadar geçerli önceliği koru (o öncelikte yapılacak paket kaldıysa)
+                Priority best = ChoosePriority();
+                bool locked = hasPriority && now < priorityLockedUntil && runnablePriorities[(int)priority];
+                if (!locked) priority = best;
+                nextPriorityDecision = now + Context.Settings.priorityBackupInterval;
+            }
+            // akış: Seçili önceliğin paketlerini puanla
+            ChoosePackage(priority, now);
+            nextPackageDecision = now + Context.Settings.packageBackupInterval;
+        }
+
+        /// <summary>Karara katılabilecek paketleri ve bu paketlerin önceliklerini kaydeder.</summary>
+        void CollectRunnablePackages(Priority? onlyPriority)
+        {
+            runnablePackages.Clear();
+            Array.Clear(runnablePriorities, 0, runnablePriorities.Length);
+            foreach (var package in BotPackages.All)
+            {
+                if (package == null || (onlyPriority.HasValue && package.Priority != onlyPriority.Value) || !package.CanRun(Context))
+                    continue;
+                runnablePackages.Add(package);
+                runnablePriorities[(int)package.Priority] = true;
+            }
+        }
+
+        /// <summary>Çalışabilir paketi olan öncelikleri puanlar ve en yüksek puanlıyı döndürür.</summary>
+        Priority ChoosePriority()
+        {
+            Priority best = CurrentPriority;
+            float bestScore = float.NegativeInfinity;
+            float health = BotSignals.Health(Context);
+            Goal goal = Personality.Goal;
+
+            // akış tekrar: Her öncelik için | Çalışabilir paketi bulunmalı, savaş için düşman kartı da gerekli
+            for (int i = 0; i < PriorityScores.Length; i++)
+            {
+                var priority = (Priority)i;
+                PriorityScores[i] = float.NaN;
+                if (!runnablePriorities[i] || (priority == Priority.Fight && Context.Memory.Cards.Count == 0)) continue;
+
+                float score = Mathf.Clamp01(BasePriorityScore(priority, health)) * BotPackages.PriorityWeight(goal, priority);
+                if (hasPriority && priority == CurrentPriority) score += BotPackages.PriorityStay(goal, priority);
+                score += DecisionNoise();
+                PriorityScores[i] = score;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = priority;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>Bir önceliğin duruma uygunluğunu botun sinyallerinden hesaplar.</summary>
+        float BasePriorityScore(Priority priority, float health)
+        {
+            switch (priority)
+            {
+                case Priority.Survive:
+                    float panic = BotSignals.Panic(Context);
+                    // low health alone does not send a bot running: it weighs only as much as the known danger
+                    return 0.6f * Mathf.Pow(1f - health, 1.5f) * (0.4f + 0.6f * panic) + 0.5f * panic + 0.2f * BotSignals.SeenBy(Context)
+                           + 0.15f * BotSignals.Alone(Context) * panic + 0.15f * Context.Summary.Surrounded;
+                case Priority.Fight:
+                    return BotSignals.Confidence(Context) * (0.4f + 0.6f * BotSignals.CanHit(Context))
+                           * (0.5f + 0.5f * health) * (0.5f + BotSignals.Balance(Context));
+                default:
+                    return (0.35f + 0.35f * BotSignals.Carrying(Context) + 0.5f * BotSignals.Channel(Context))
+                           * (0.5f + 0.5f * BotSignals.Calm(Context));
+            }
+        }
+
+        /// <summary>Seçili önceliğin paketlerini puanlar ve paket değiştiyse çıkış ile girişi yürütür.</summary>
+        void ChoosePackage(Priority priority, float now)
+        {
+            BotPackage current = CurrentPackage;
+            BotPackage best = null;
+            float bestScore = float.NegativeInfinity;
+            scoredPackages.Clear();
+
+            // akış tekrar: Seçili önceliğin her çalışabilir paketi için | Uygunluk, kişilik, kalma direnci ve gürültüyü birleştir
+            foreach (var package in runnablePackages)
+            {
+                if (package.Priority != priority) continue;
+                float score = package.Score(Context) * BotPackages.PackageWeight(Personality.Goal, Personality.Method, package);
+                if (package == current) score += Context.Settings.packageStay;
+                score += DecisionNoise();
+                scoredPackages.Add((package, score));
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = package;
+                }
+            }
+            PackageScores = scoredPackages.ToArray();
+
+            // akış soru: Paket değişti mi?
+            if (best == current) return;
+            current?.Exit(Context);
+            if (best != null && (!hasPriority || priority != CurrentPriority))
+            {
+                hasPriority = true;
+                priorityLockedUntil = now + Context.Settings.minPriorityStay;
+            }
+            // akış: Yeni önceliği ve paketi bağla, paketi başlat
+            Context.Priority = priority;
+            Context.Package = best;
+            packageWasInvalid = packageWasFinished = false;
+            best?.Enter(Context);
+        }
+
+        /// <summary>Karar puanına eklenecek simetrik rastgele gürültüyü üretir.</summary>
+        float DecisionNoise() => (float)(Context.Rng.NextDouble() * 2.0 - 1.0) * Context.Settings.decisionNoise;
+
+        /// <summary>Bekleyen zilin zamanını, katını ve görünür adını temizler.</summary>
+        void ClearBell()
+        {
+            pendingLayer = BellLayer.None;
+            bellAt = float.PositiveInfinity;
+            PendingBell = "";
+        }
+
+        /// <summary>Çalışan paketi bırakır ve sonraki yaşam için algıyı, olayları ve puanları sıfırlar.</summary>
+        void Stop()
+        {
+            CurrentPackage?.Exit(Context);
+            Context.ClearMemory();
+            Context.Priority = Priority.Objective;
+            senses.Clear();
+            Context.Mover.Stop();
+            cardUpdates.Clear();
+            cardsBeforeSight.Clear();
+            cardsInsideTowers.Clear();
+            ClearBell();
+            initialDecision = true;
+            hasPriority = false;
+            lastHitAt = Context.Self.LastHitAt;
+            lastHealth = BotSignals.Health(Context);
+            hadTarget = wasCarrying = packageWasInvalid = packageWasFinished = false;
+            Array.Fill(PriorityScores, float.NaN);
+            PackageScores = Array.Empty<(BotPackage, float)>();
+        }
+
+        /// <summary>Bot yok edildiğinde zil, işitme ve telsiz aboneliklerini temizler.</summary>
         void OnDestroy()
         {
+            if (Context != null) Context.Memory.Forgotten -= OnCardForgotten;
+            PerceptionBus.NearMiss -= OnNearMiss;
             hearing?.Dispose();
             radio?.Dispose();
         }

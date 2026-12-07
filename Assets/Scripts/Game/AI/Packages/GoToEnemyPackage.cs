@@ -1,0 +1,75 @@
+using UnityEngine;
+
+namespace Breakpoint.Game
+{
+    /// <summary>Hedef menzil dışındaysa ya da gözden kaybolduysa düşmana yaklaşan savaş paketi.</summary>
+    public sealed class GoToEnemyPackage : BotPackage
+    {
+        /// <inheritdoc/>
+        public override string Id => "gotoenemy";
+        /// <inheritdoc/>
+        public override string Label => "Düşmana git";
+        /// <inheritdoc/>
+        public override Priority Priority => Priority.Fight;
+        /// <inheritdoc/>
+        public override FireRule FireRule => FireRule.Free;
+        /// <inheritdoc/>
+        public override RouteStyle Route => RouteStyle.Shortest;
+
+        /// <summary>Hafızada en az bir düşman kartı varsa çalışabilir.</summary>
+        public override bool CanRun(BotContext c) => c.Memory.Cards.Count > 0;
+
+        /// <summary>En emin kartın eminliğini menzil durumuna göre çarparak puanlar.</summary>
+        public override float Score(BotContext c)
+        {
+            EnemyCard card = PackageUtil.BestCard(c);
+            if (card == null) return 0f;
+            float conf = card.Confidence(Time.time, c.Settings.memoryFadeTime);
+            float factor = c.HasTarget ? 0.3f + 0.5f * (1f - BotSignals.CanHit(c)) : 0.8f;
+            return Mathf.Clamp01(conf * factor);
+        }
+
+        /// <summary>Hedef görünüyorsa 0.6×menzil içine girinceye kadar yürür; görünmüyorsa kartın yerine gider ve varınca unutur.</summary>
+        public override void Tick(BotContext c, float dt)
+        {
+            // akış soru: Görünür hedef var mı?
+            if (c.HasTarget)
+            {
+                Vector3 targetPos = c.Target.transform.position;
+                float approach = 0.6f * c.Range;
+                if (PackageUtil.HorizontalSqrDistance(c.Self.transform.position, targetPos) > approach * approach)
+                    c.Mover.MoveTo(targetPos);
+                else
+                    c.Mover.Stop();
+
+                c.LookPoint = targetPos;
+                return;
+            }
+
+            EnemyCard card = PackageUtil.BestCard(c);
+            // akış soru: Kart yok mu?
+            if (card == null)
+            {
+                c.Mover.Stop();
+                return;
+            }
+
+            Vector3 dest = card.Position;
+            c.LookPoint = dest;
+
+            // akış soru: Son bilinen yere vardı mı? | 1 metreden yakınsa orayı unut
+            if (PackageUtil.HorizontalSqrDistance(c.Self.transform.position, dest) <= 1f)
+            {
+                c.Memory.ForgetNear(dest, 1.5f);
+                c.Mover.Stop();
+                return;
+            }
+
+            // akış: Kartın yerine yürü
+            c.Mover.MoveTo(dest);
+        }
+
+        /// <summary>Görünür hedef yokken kartlar tükendiyse iş biter.</summary>
+        public override bool Finished(BotContext c) => !c.HasTarget && c.Memory.Cards.Count == 0;
+    }
+}

@@ -38,7 +38,7 @@ namespace Breakpoint.Watch
             cam.cullingMask &= ~(1 << HiddenLayer);
         }
 
-        void Start() => match = FindFirstObjectByType<MatchManager>();
+        void Start() => match = FindAnyObjectByType<MatchManager>();
 
         /// <summary>Serbest kamerada tıklanan botu seçer; izlerken Esc/sağ tık ile çıkar, Tab ile sıradaki bota geçer.</summary>
         void Update()
