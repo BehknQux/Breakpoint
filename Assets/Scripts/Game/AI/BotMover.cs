@@ -89,7 +89,7 @@ namespace Breakpoint.Game
                 pathIndex++;
                 return;
             }
-            float step = self.MoveSpeed * scale * dt;
+            float step = self.MoveSpeed * scale * self.FacingSpeed(to) * dt; // same slowdown Move applies, so landing stays exact
             // akış soru: Bu karede hareket edemiyor mu?
             if (step <= 0f) return;
             // akış soru: Tek adımda noktayı geçer mi?

@@ -49,6 +49,10 @@ namespace Breakpoint.Game
         public float maxHealth = 100f;
         /// <summary>Karakterin temel yürüme hızı (metre/saniye).</summary>
         public float moveSpeed = 4.5f;
+        /// <summary>Bakılan yöne dik (yana) giderken hız çarpanı; ileri 1, yana bu, geri backpedalSpeed (GDD 8.3.8).</summary>
+        public float strafeSpeed = 0.85f;
+        /// <summary>Bakılan yönün tersine (geri) giderken hız çarpanı.</summary>
+        public float backpedalSpeed = 0.7f;
 
         /// <summary>İsabet eden her tüfek atışının hedeften düşürdüğü can miktarı.</summary>
         [Header("Weapon (Rifle, hitscan)")]
@@ -60,11 +64,48 @@ namespace Breakpoint.Game
 
         /// <summary>Botun önündeki toplam görüş konisi açısı (derece).</summary>
         [Header("Perception")]
-        public float viewAngle = 120f;
+        public float viewAngle = 80f; // matches the bot camera's horizontal view (GDD 8.3.1)
         /// <summary>BotSenses'in rakipleri kaç saniyede bir yeniden tarayacağı.</summary>
         public float scanInterval = 0.1f;
+        /// <summary>Fark etme çubuğunun taban dolum hızı (saniyede); diğer çarpanlarla çarpılır (GDD 8.3.1).</summary>
+        public float noticeBaseRate = 5f;
+        /// <summary>Düşman görüşten çıkınca fark etme çubuğunun saniyede boşalma miktarı.</summary>
+        public float noticeDecayRate = 0.5f;
+        /// <summary>Kart eminliğinin solma süresi: eminlik = başlangıç × e^(−t / bu).</summary>
+        public float memoryFadeTime = 5f;
+        /// <summary>Kartın olası alan yarıçapının saniyede büyüme miktarı (metre).</summary>
+        public float memoryAreaGrowth = 2.5f;
+        /// <summary>Eminlik bunun altına düşünce kart unutulur.</summary>
+        public float memoryForgetBelow = 0.15f;
+
+        /// <summary>Seslerin duyulabildiği en uzak mesafe (metre): ateş, adım, kanal.</summary>
+        [Header("Hearing (GDD 8.3.1-2)")]
+        public float gunfireRange = 40f;
+        public float footstepRange = 8f;
+        public float channelRange = 15f;
+        /// <summary>Hareket eden karakterin kaç saniyede bir adım sesi çıkardığı.</summary>
+        public float footstepInterval = 0.4f;
+        /// <summary>Önceliğe göre duyma eşiği (ses şiddeti 0-1): hayatta kal / görev / savaş.</summary>
+        public float hearThresholdSurvive = 0.1f;
+        public float hearThresholdObjective = 0.3f;
+        public float hearThresholdFight = 0.5f;
+        /// <summary>Mermi atış hattına bu mesafeden yakın geçerse "yakından geçti" sayılır (metre).</summary>
+        public float nearMissDistance = 1.5f;
+
+        /// <summary>Takım bilgisinin arkadaşlara ulaşma gecikmesi (saniye, x–y arası rastgele).</summary>
+        [Header("Team sharing (GDD 8.3.1)")]
+        public Vector2 teamShareDelay = new Vector2(0.5f, 1f);
+        /// <summary>Her arkadaşın bilgiyi alma olasılığı.</summary>
+        public float teamShareChance = 0.8f;
+
 
         /// <summary>Beceri 0 (x) ile beceri 1 (y) arasındaki tepki süresi aralığı (saniye).</summary>
+        /// <summary>Botların acemi seviyesinde (beceri 0–0.3) doğma oranı.</summary>
+        [Header("Personality (GDD 8.3.10)")]
+        public float tierNoviceShare = 0.3f;
+        /// <summary>Botların pro seviyesinde (beceri 0.7–1) doğma oranı; kalanı orta (0.3–0.7).</summary>
+        public float tierProShare = 0.2f;
+
         [Header("Aim: x = skill 0, y = skill 1 (GDD 8.4)")]
         public Vector2 reactionTime = new Vector2(0.45f, 0.17f);
         /// <summary>Beceri 0 (x) ile beceri 1 (y) arasındaki saniyelik dönüş hızı aralığı (derece/saniye).</summary>

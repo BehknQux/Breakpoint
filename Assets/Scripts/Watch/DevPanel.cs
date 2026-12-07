@@ -16,9 +16,11 @@ namespace Breakpoint.Watch
         /// <summary>Fare panelin üstünde mi; FreeCamera ve BotCamera bu tıklamaları dünyaya iletmez.</summary>
         public static bool PointerOverPanel { get; private set; }
 
-        static readonly string[] SkillOptions = { "Hepsi", "Düşük (0–0,33)", "Orta (0,33–0,66)", "Yüksek (0,66–1)" };
+        static readonly string[] SkillOptions = { "Hepsi", "Acemi (0–0,3)", "Orta (0,3–0,7)", "Pro (0,7–1)" };
         static readonly string[] CheatOptions = { "Hepsi", "Hileli", "Temiz" };
         static readonly string[] TeamOptions = { "Hepsi", "Takım 1", "Takım 2", "Takım 3", "Takım 4" };
+        static readonly Goal[] Goals = (Goal[])System.Enum.GetValues(typeof(Goal));
+        static readonly Method[] Methods = (Method[])System.Enum.GetValues(typeof(Method));
         static readonly float[] Speeds = { 0f, 1f, 2f, 4f };
 
         BotCamera botCamera;
@@ -29,7 +31,7 @@ namespace Breakpoint.Watch
 
         Rect panelRect = new Rect(0f, 10f, 280f, 0f);
         bool collapsed, showBars = true, showLabels;
-        int profileIndex, skillIndex, cheatIndex, teamIndex;
+        int goalIndex, skillIndex, cheatIndex, teamIndex, methodIndex;
         /// <summary>Açık olan açılır listenin kimliği; -1 ise hiçbiri açık değil.</summary>
         int openDropdown = -1;
         string message = "";
@@ -97,8 +99,14 @@ namespace Breakpoint.Watch
                 }
                 if (showLabels)
                 {
-                    string action = b.Current != null ? b.Current.name : "-";
-                    ShadowLabel(new Rect(x - 70f, y - 34f, 140f, 34f), $"{c.PlayerId}\n{action}");
+                    string personality = b.Personality != null ? b.Personality.Label : "-";
+                    string action = b.Current != null ? ActionLabel(b.Current.name) : "-";
+                    string scores = FormatTopScores(b);
+                    string text = scores.Length > 0
+                        ? $"{c.PlayerId}\n{personality}\n{action}\n{scores}"
+                        : $"{c.PlayerId}\n{personality}\n{action}";
+                    float h = (scores.Length > 0 ? 4 : 3) * 16f + 4f;
+                    ShadowLabel(new Rect(x - 110f, y - h - 2f, 220f, h), text);
                 }
             }
         }
@@ -131,7 +139,7 @@ namespace Breakpoint.Watch
             DrawSpeed();
             GUILayout.Label("Göster", Bold);
             showBars = GUILayout.Toggle(showBars, " Can barları");
-            showLabels = GUILayout.Toggle(showLabels, " Bot adı ve eylemi");
+            showLabels = GUILayout.Toggle(showLabels, " Bot adı, kişiliği ve eylemi");
 
             DrawWatchFilters();
             if (botCamera.Watched != null) DrawWatchedBot();
@@ -164,27 +172,32 @@ namespace Breakpoint.Watch
             GUILayout.EndHorizontal();
         }
 
-        /// <summary>Profil, beceri, hile ve takım süzgeçleri; "rastgele izle" bu süzgeçlere uyan botlardan birini seçer.</summary>
+        /// <summary>Amaç, beceri, hile, takım ve yöntem süzgeçleri; "rastgele izle" bu süzgeçlere uyan botlardan birini seçer.</summary>
         void DrawWatchFilters()
         {
             GUILayout.Space(4f);
             GUILayout.Label("Rastgele bot izle", Bold);
 
-            var profiles = brains.Where(b => b.Profile != null).Select(b => b.Profile).Distinct().OrderBy(p => p.name).ToList();
-            var profileOptions = new List<string> { "Hepsi" };
-            profileOptions.AddRange(profiles.Select(p => $"{ProfileLabel(p.name)} ({brains.Count(b => b.Profile == p)})"));
-            profileIndex = Mathf.Min(profileIndex, profileOptions.Count - 1);
+            var goalOptions = new List<string> { "Hepsi" };
+            foreach (Goal g in Goals)
+                goalOptions.Add($"{BotPersonality.GoalLabel(g)} ({brains.Count(b => b.Personality != null && b.Personality.Goal == g)})");
 
-            profileIndex = Dropdown(0, "Profil", profileOptions, profileIndex);
+            var methodOptions = new List<string> { "Hepsi" };
+            foreach (Method m in Methods)
+                methodOptions.Add($"{BotPersonality.MethodLabel(m)} ({brains.Count(b => b.Personality != null && b.Personality.Method == m)})");
+
+            goalIndex = Dropdown(0, "Amaç", goalOptions, goalIndex);
             skillIndex = Dropdown(1, "Beceri", SkillOptions, skillIndex);
             cheatIndex = Dropdown(2, "Hile", CheatOptions, cheatIndex);
             teamIndex = Dropdown(3, "Takım", TeamOptions, teamIndex);
+            methodIndex = Dropdown(4, "Yöntem", methodOptions, methodIndex);
 
             var matches = brains.Where(b =>
-                (profileIndex == 0 || b.Profile == profiles[profileIndex - 1]) &&
-                SkillMatches(b.Skill) &&
+                (goalIndex == 0 || (b.Personality != null && b.Personality.Goal == Goals[goalIndex - 1])) &&
+                (b.Personality != null && SkillMatches(b.Personality.Tier)) &&
                 (cheatIndex == 0 || (cheatIndex == 1) == (b.Cheat != null)) &&
-                (teamIndex == 0 || b.Context.Self.Team == teamIndex - 1)).ToList();
+                (teamIndex == 0 || b.Context.Self.Team == teamIndex - 1) &&
+                (methodIndex == 0 || (b.Personality != null && b.Personality.Method == Methods[methodIndex - 1]))).ToList();
 
             if (GUILayout.Button($"Rastgele izle  ({matches.Count} uygun bot)"))
             {
@@ -209,9 +222,11 @@ namespace Breakpoint.Watch
             GUILayout.Label($"İzlenen: {c.PlayerId}", Bold);
             if (b != null)
             {
-                GUILayout.Label($"Takım {c.Team + 1} · {ProfileLabel(b.Profile != null ? b.Profile.name : "-")} · beceri {b.Skill:0.00}");
+                GUILayout.Label($"Takım {c.Team + 1} · {(b.Personality != null ? b.Personality.Label : "-")}");
+                string scores = FormatTopScores(b);
+                GUILayout.Label(scores.Length > 0 ? scores : "-");
                 GUILayout.Label($"Hile: {(b.Cheat != null ? b.Cheat.name : "yok")}");
-                GUILayout.Label($"Eylem: {(b.Current != null ? b.Current.name : "-")}");
+                GUILayout.Label($"Eylem: {(b.Current != null ? ActionLabel(b.Current.name) : "-")}");
                 GUILayout.Label($"Can: {c.Health:0} / {b.Context.MaxHealth:0}");
                 var target = b.Context.Target;
                 GUILayout.Label($"Hedef: {(target != null ? target.PlayerId : "yok")}");
@@ -222,11 +237,12 @@ namespace Breakpoint.Watch
             GUILayout.EndHorizontal();
         }
 
-        bool SkillMatches(float s) => skillIndex switch
+        /// <summary>Seçili beceri süzgecinin botun seviyesiyle eşleşip eşleşmediğini döndürür.</summary>
+        bool SkillMatches(SkillTier tier) => skillIndex switch
         {
-            1 => s < 0.33f,
-            2 => s >= 0.33f && s < 0.66f,
-            3 => s >= 0.66f,
+            1 => tier == SkillTier.Novice,
+            2 => tier == SkillTier.Mid,
+            3 => tier == SkillTier.Pro,
             _ => true,
         };
 
@@ -252,14 +268,36 @@ namespace Breakpoint.Watch
             return current;
         }
 
-        static string ProfileLabel(string asset) => asset switch
+        /// <summary>Eylem varlık adını Türkçe etikete çevirir.</summary>
+        static string ActionLabel(string name) => name switch
         {
-            "Aggressive" => "Saldırgan",
-            "Defensive" => "Savunmacı",
-            "Collector" => "Toplayıcı",
-            "Novice" => "Acemi",
-            _ => asset,
+            "Attack" => "Saldır",
+            "Chase" => "Kovala",
+            "Flee" => "Kaç",
+            "DoObjective" => "Görev",
+            _ => name,
         };
+
+        /// <summary>En yüksek 3 geçerli eylem puanını büyükten küçüğe biçimlendirir; geçerli puan yoksa boş döner.</summary>
+        static string FormatTopScores(UtilityBrain b)
+        {
+            if (b.Actions == null || b.LastScores == null) return "";
+            int n = Mathf.Min(b.Actions.Length, b.LastScores.Length);
+            var entries = new List<(string label, float score)>(n);
+            for (int i = 0; i < n; i++)
+            {
+                float s = b.LastScores[i];
+                if (b.Actions[i] == null || float.IsNaN(s)) continue;
+                entries.Add((ActionLabel(b.Actions[i].name), s));
+            }
+            if (entries.Count == 0) return "";
+            entries.Sort((a, c) => c.score.CompareTo(a.score));
+            int take = Mathf.Min(3, entries.Count);
+            var parts = new string[take];
+            for (int i = 0; i < take; i++)
+                parts[i] = $"{entries[i].label} {entries[i].score:0.00}";
+            return string.Join(" · ", parts);
+        }
 
         /// <summary>Açık zeminde de okunsun diye yazıyı önce siyah gölge, sonra beyaz olarak çizer.</summary>
         void ShadowLabel(Rect r, string text)

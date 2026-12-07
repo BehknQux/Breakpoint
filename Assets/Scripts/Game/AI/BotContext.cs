@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Breakpoint.Game
@@ -23,14 +24,22 @@ namespace Breakpoint.Game
         public readonly BotAim Aim;
         /// <summary>Görev noktası ve yan kayma süresi gibi kararlarda kullanılan bota özel rastgele sayı üreteci.</summary>
         public readonly System.Random Rng;
+        /// <summary>Düşman kartları (GDD 8.3.3); bütün duyular buraya yazar.</summary>
+        public readonly BotMemory Memory;
+        /// <summary>Son görüş taramasında hesaplanan tehdit ve takım dengesi özetleri.</summary>
+        public readonly BotSummary Summary = new BotSummary();
+        /// <summary>Son taramada fark edilmiş, görünür ve hedef olabilecek düşmanlar.</summary>
+        internal readonly List<Character> VisibleEnemies = new List<Character>();
+        /// <summary>Botun şu an izlediği öncelik; dikkat süzgecinin duyma eşiği buna bakar. Faz 3'e kadar eski eylemden türetilir.</summary>
+        public Priority Priority = Priority.Objective;
 
-        /// <summary>Botun şu an doğrudan görebildiği rakip karakter; kimseyi görmüyorsa null olur.</summary>
+        /// <summary>Botun fark ettiği görünür rakiplerin en yakını; böyle bir rakip yoksa null olur.</summary>
         public Character Target;
         /// <summary>Mevcut hedefin ilk kez görüldüğü oyun zamanı; BotAim tepki süresini buradan ölçer.</summary>
         public float SeenSince;
-        /// <summary>Rakibin en son görüldüğü dünya konumu; ChaseAction ve FleeAction burayı tehdit noktası olarak kullanır.</summary>
+        /// <summary>En güvenilir düşman kartının konumu; ChaseAction ve FleeAction burayı tehdit noktası olarak kullanır.</summary>
         public Vector3? LastSeenPosition;
-        /// <summary>Rakibin en son görüldüğü an; hafızanın ne kadar eskidiğini ölçmek için tutulur.</summary>
+        /// <summary>En güvenilir düşman kartının güncellenme anı; hafızanın yaşını ölçmek için tutulur.</summary>
         public float LastSeenTime;
         /// <summary>DoObjectiveAction'ın şu an yürümeye çalıştığı görev noktası.</summary>
         public Vector3? ObjectivePoint;
@@ -45,7 +54,7 @@ namespace Breakpoint.Game
 
         /// <summary>Botun şu an canlı ve görünür bir hedefe kilitli olup olmadığını bildirir.</summary>
         public bool HasTarget => Target != null && Target.Alive;
-        /// <summary>Hafızada takip edilecek veya kaçılacak son görülmüş bir rakip konumu bulunup bulunmadığını bildirir.</summary>
+        /// <summary>Hafızada takip edilecek veya kaçılacak bir rakip konumu bulunup bulunmadığını bildirir.</summary>
         public bool HasLastSeen => LastSeenPosition.HasValue;
         /// <summary>Botun anlık can değerini Character üzerinden okur.</summary>
         public float Health => Self.Health;
@@ -55,10 +64,10 @@ namespace Breakpoint.Game
         public float TargetDistance => HasTarget ? Vector3.Distance(Self.transform.position, Target.transform.position) : Range;
         /// <summary>Silahın ve görüşün maksimum menzilini ayarlardan okur.</summary>
         public float Range => Settings.range;
-        /// <summary>Rakip en son görüldüğünden beri geçen süreyi döndürür; hiç görülmediyse 999 saniye kabul eder.</summary>
+        /// <summary>En güvenilir kartın güncellenmesinden beri geçen süreyi döndürür; rakip konumu yoksa 999 saniye kabul eder.</summary>
         public float TimeSinceSeen => HasLastSeen ? Time.time - LastSeenTime : 999f;
 
-        /// <summary>Botun beynine ve eylemlerine gerekli tüm servis referanslarını tek bir bağlam nesnesinde toplar.</summary>
+        /// <summary>Botun servis referanslarını toplar ve düşman hafızasını maçın ayarlarıyla kurar.</summary>
         public BotContext(
             Character self,
             MatchManager match,
@@ -75,15 +84,22 @@ namespace Breakpoint.Game
             Mover = mover;
             Aim = aim;
             Rng = rng;
+            // akış: Bota özel düşman hafızasını kur
+            Memory = new BotMemory(settings);
         }
 
-        /// <summary>Bot öldüğünde veya maç bittiğinde tüm hedef, görev noktası, siper ve yan kayma hafızasını başlangıç haline sıfırlar.</summary>
+        /// <summary>Bot öldüğünde veya maç bittiğinde algı hafızasını, özetleri ve eylem verilerini sıfırlar.</summary>
         public void ClearMemory()
         {
+            // akış: Düşman kartlarını, görüş özetlerini ve son hedefi unut
+            Memory.Clear();
+            VisibleEnemies.Clear();
+            Summary.Clear(Range);
             Target = null;
             SeenSince = 0f;
             LastSeenPosition = null;
             LastSeenTime = 0f;
+            // akış: Önceki görev, siper ve yan kayma verilerini sıfırla
             ObjectivePoint = null;
             HidePoint = null;
             NextHideSearch = 0f;

@@ -13,7 +13,7 @@ namespace Breakpoint.Game
     public sealed class Character : MonoBehaviour
     {
         /// <summary>Karakterin göz ve namlu yüksekliği (0.8 m); 1 metrelik blokların altında kaldığı için duvarlar tam siper sağlar.</summary>
-        public const float EyeHeight = 0.8f; // below 1 m block tops, so blocks are full cover
+        public const float EyeHeight = 0.8f; // below 2 m block tops, so blocks are full cover
         /// <summary>Telemetride yazılan silah adı; şimdilik tek silah var.</summary>
         const string Weapon = "rifle";
 
@@ -55,6 +55,10 @@ namespace Breakpoint.Game
         /// <summary>Bir sonraki konum olayının zamanı; hız hesabı için son örneğin konumu ve zamanı.</summary>
         float nextPositionAt, lastSampleTime;
         Vector3 lastSamplePos;
+        /// <summary>Bir sonraki adım sesinin çıkarılacağı en erken oyun zamanı.</summary>
+        float nextFootstepAt;
+        /// <summary>Yakından geçen mermi kontrolü için önbelleğe alınan maç yöneticisi.</summary>
+        MatchManager match;
         /// <summary>50 ms'de bir alınan son 4 yaw örneği; en eskisi ~200 ms öncesini verir (shot.turn_angle_200ms).</summary>
         readonly float[] yawHistory = new float[4];
         int yawIndex;
@@ -112,11 +116,27 @@ namespace Breakpoint.Game
             TelemetryService.Emit(e);
         }
 
-        /// <summary>Karakteri yatay düzlemde verilen yöne doğru temel hız ve hız çarpanıyla hareket ettirir; yön vektörünü en fazla 1 uzunluğa kırpar.</summary>
+        /// <summary>Karakteri yatay düzlemde verilen yöne doğru temel hız ve hız çarpanıyla hareket ettirir; yön vektörünü en fazla 1 uzunluğa kırpar. Bakılan yönden saptıkça yavaşlar: ileri tam hız, yana strafeSpeed, geri backpedalSpeed.</summary>
         public void Move(Vector3 dir, float dt, float speedScale = 1f)
         {
             dir.y = 0f;
-            transform.position += Vector3.ClampMagnitude(dir, 1f) * settings.moveSpeed * speedScale * dt;
+            transform.position += Vector3.ClampMagnitude(dir, 1f) * settings.moveSpeed * speedScale * FacingSpeed(dir) * dt;
+            // akış soru: Karakter hareket ediyor ve adım sesi aralığı doldu mu?
+            if (dir.sqrMagnitude > 0.01f && Time.time >= nextFootstepAt)
+            {
+                nextFootstepAt = Time.time + settings.footstepInterval;
+                PerceptionBus.RaiseSound(this, transform.position, SoundKind.Footstep);
+            }
+        }
+
+        /// <summary>Gidiş yönünün bakış yönüne açısına göre hız çarpanı (GDD 8.3.8): 0° → 1, 90° → strafeSpeed, 180° → backpedalSpeed.</summary>
+        public float FacingSpeed(Vector3 dir)
+        {
+            if (dir.sqrMagnitude < 1e-6f) return 1f;
+            float a = Vector3.Angle(transform.forward, dir);
+            return a <= 90f
+                ? Mathf.Lerp(1f, settings.strafeSpeed, a / 90f)
+                : Mathf.Lerp(settings.strafeSpeed, settings.backpedalSpeed, (a - 90f) / 90f);
         }
 
         /// <summary>Karakteri saniyede en fazla maxDegPerSec hızla targetYaw açısına çevirir ve hedefe kalan açı farkını derece olarak döndürür.</summary>
@@ -160,13 +180,45 @@ namespace Breakpoint.Game
                 distance = target != null ? Vector3.Distance(transform.position, target.transform.position) : 0f,
                 hit = hit != null,
             });
+            // akış: Ateş sesini duyur
+            PerceptionBus.RaiseSound(this, Eye, SoundKind.Gunfire);
             // akış soru: Birini vurdu mu?
             if (hit != null)
             {
-                // akış: Vurulana hasar ver
+                // akış: Vurulana hasar ver ve isabeti duyur
                 hit.TakeDamage(settings.damage, this);
+                PerceptionBus.RaiseHit(this, hit, dir);
             }
+            // akış: Vuramadığı canlı rakipler için yakından geçen mermi kontrolü
+            RaiseNearMisses(dir, end, hit);
             return hit;
+        }
+
+        /// <summary>Atış ışını parçasına nearMissDistance'tan yakın olan canlı rakiplere NearMiss olayı gönderir.</summary>
+        void RaiseNearMisses(Vector3 dir, Vector3 end, Character hit)
+        {
+            if (match == null) match = FindFirstObjectByType<MatchManager>();
+            if (match == null) return;
+
+            float threshold = settings.nearMissDistance;
+            foreach (var c in match.Characters)
+            {
+                if (c == null || c == this || c == hit || !c.Alive || c.Team == Team) continue;
+                if (DistanceToSegment(Eye, end, c.Eye) < threshold)
+                    PerceptionBus.RaiseNearMiss(this, c, dir);
+            }
+        }
+
+        /// <summary>Bir noktanın a–b doğru parçasına olan en kısa mesafesini hesaplar.</summary>
+        static float DistanceToSegment(Vector3 a, Vector3 b, Vector3 p)
+        {
+            Vector3 ab = b - a;
+            float lenSq = ab.sqrMagnitude;
+            if (lenSq < 1e-6f) return Vector3.Distance(a, p);
+            float t = Vector3.Dot(p - a, ab) / lenSq;
+            if (t > 1f) return float.PositiveInfinity; // past where the bullet stopped: it never flew by
+            t = Mathf.Max(0f, t);
+            return Vector3.Distance(a + ab * t, p);
         }
 
         /// <summary>Karakterin canını verilen miktar kadar azaltır; can 0'a inerse karakteri gizler ve Died olayını ateşler.</summary>

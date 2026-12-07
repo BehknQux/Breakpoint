@@ -21,7 +21,7 @@ MonoBehaviour:
   damage: 20
   range: 25
   fireInterval: 0.25
-  viewAngle: 120
+  viewAngle: 80
   scanInterval: 0.1
   reactionTime: {x: 0.45, y: 0.17}
   turnSpeed: {x: 180, y: 540}

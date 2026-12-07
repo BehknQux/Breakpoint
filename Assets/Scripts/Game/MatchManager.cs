@@ -55,6 +55,8 @@ namespace Breakpoint.Game
 
         /// <summary>Bot becerileri, tohumları ve doğuş konumları için maç genelinde kullanılan rastgele sayı üreteci.</summary>
         System.Random rng;
+        /// <summary>Eksik profil adı uyarısının maç başına yalnızca bir kez yazılması için tutulan küme.</summary>
+        readonly HashSet<string> warnedMissingProfiles = new HashSet<string>();
 
         /// <summary>Eylem ve profil atamalarını doğruladıktan sonra maç kimliğini üretir, doğuş alanlarının bağlantısını kontrol eder, tüm botları yaratır ve geri sayımı başlatır.</summary>
         /// <akış>Maç başlar</akış>
@@ -147,12 +149,19 @@ namespace Breakpoint.Game
             character.Init(team, $"bot-{team + 1}-{index + 1}", settings, MatchId);
             character.Died += OnDied;
 
-            var profile = profiles[(team * settings.botsPerTeam + index) % profiles.Length];
+            var personality = BotPersonality.Roll(rng, settings);
+            string goalName = personality.Goal.ToString();
+            var profile = profiles.FirstOrDefault(p => p != null && p.name == goalName);
+            if (profile == null)
+            {
+                if (warnedMissingProfiles.Add(goalName))
+                    Debug.LogWarning($"[Match] BotProfile '{goalName}' not found; falling back to '{profiles[0].name}'.");
+                profile = profiles[0];
+            }
             var cheatOrNull = team == 0 && index == 0 ? cheat : null;
-            float skill = (float)rng.NextDouble();
             int seed = rng.Next();
             var brain = root.AddComponent<UtilityBrain>();
-            brain.Init(character, this, grid, settings, actions, profile, cheatOrNull, skill, seed);
+            brain.Init(character, this, grid, settings, actions, profile, cheatOrNull, personality, seed);
             Characters.Add(character);
         }
 

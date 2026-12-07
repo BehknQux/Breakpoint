@@ -33,6 +33,8 @@ namespace Breakpoint.Game
         Vector3[] avoid;
         /// <summary>Kule sahibinin rengini belirleyen takım materyalleri.</summary>
         Material[] teamMaterials;
+        /// <summary>Kulelerdeki bir sonraki kanal sesinin çıkarılacağı zaman.</summary>
+        readonly Dictionary<Tower, float> nextChannelSoundAt = new Dictionary<Tower, float>();
         /// <summary>Sıradaki çekirdeğe verilecek kimlik.</summary>
         int nextCoreId;
 
@@ -54,6 +56,7 @@ namespace Breakpoint.Game
             this.rng = rng;
             this.avoid = avoid;
             this.teamMaterials = teamMaterials;
+            nextChannelSoundAt.Clear();
             TeamPoints = new float[avoid.Length];
 
             for (int i = 0; i < settings.towerCount; i++)
@@ -161,7 +164,16 @@ namespace Breakpoint.Game
 
             float duration = tower.IsEmpty ? settings.depositTime : settings.stealTime;
             // akış soru: Kanal hâlâ sürüyor mu?
-            if (now - tower.ChannelStartedAt < duration) return;
+            if (now - tower.ChannelStartedAt < duration)
+            {
+                // akış: Kanal sürerken belirli aralıkla kanal sesi çıkar
+                if (!nextChannelSoundAt.TryGetValue(tower, out float nextSound) || now >= nextSound)
+                {
+                    nextChannelSoundAt[tower] = now + 0.5f;
+                    PerceptionBus.RaiseSound(tower.Channeler, tower.Position, SoundKind.Channel);
+                }
+                return;
+            }
 
             int team = character.Team;
             // akış soru: Çekirdek boş kuleye mi yatırılıyor?

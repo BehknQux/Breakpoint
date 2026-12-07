@@ -24,7 +24,9 @@ namespace Breakpoint.Game
             // akış soru: Son görüldüğü yere vardı mı? | 1 metreden yakınsa vardı sayılır
             if (d.sqrMagnitude <= 1f)
             {
-                // akış: Orayı unut ve dur
+                // akış: Orayı unut ve dur | Kart da silinir, yoksa sonraki taramada aynı yer geri gelir
+                // shortcut: Faz 3'te Search paketi gelince boş yeri arama haritasına yazacak
+                c.Memory.ForgetNear(dest, 1.5f);
                 c.LastSeenPosition = null;
                 c.Mover.Stop();
                 return;

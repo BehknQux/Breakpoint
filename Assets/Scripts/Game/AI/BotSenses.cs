@@ -1,93 +1,204 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Breakpoint.Game
 {
-    /// <summary>
-    /// Botun gözleri: belirli aralıklarla görüş açısı ve menzili içindeki rakipleri ışın atarak tarar ve en yakın hedefi seçer.
-    /// UtilityBrain her kare Sense metodunu çağırır; tespit edilen hedef ve son görülme konumu BotContext hafızasına yazılır.
-    /// </summary>
+    /// <summary>Rakipleri aralıklı tarar, fark etme çubuklarını ve düşman kartlarını günceller, eski eylemlere hedef seçer.</summary>
     public sealed class BotSenses
     {
-        /// <summary>Hedefin ve son görülme bilgilerinin yazılıp okunduğu bota özel hafıza.</summary>
-        readonly BotContext context;
-        /// <summary>Bir sonraki görüş taramasının yapılacağı oyun zamanı.</summary>
-        float nextScan;
+        const float EdgeAngleFactor = 0.3f;
+        const float NearDistance = 5f;
+        const float FarDistance = 40f;
+        const float FarDistanceFactor = 0.4f;
+        const float MovingSpeed = 1f;
+        const float MovingFactor = 1.5f;
+        const float StillFactor = 0.7f;
+        const float PartialVisibility = 0.6f;
+        const float FocusedAttentionFactor = 0.7f;
+        const float MinSkillFactor = 0.6f;
+        const float MaxSkillFactor = 1.4f;
+        const float BodySampleFraction = 0.5f;
+        const float SightRadius = 0.5f;
 
-        /// <summary>Algı sistemini başlatır ve tüm botların aynı karede ışın atıp işlemciyi yormaması için ilk taramayı rastgele geciktirir.</summary>
+        struct Notice
+        {
+            public float Meter;
+            public Vector3 PreviousPosition;
+        }
+
+        readonly BotContext context;
+        readonly Dictionary<Character, Notice> noticeByEnemy = new Dictionary<Character, Notice>();
+        readonly float initialScanDelay;
+        float? nextScan;
+        float? lastScan;
+
+        /// <summary>Algıyı kurar ve botların aynı karede taramasını önlemek için ilk taramayı rastgele geciktirir.</summary>
         public BotSenses(BotContext context)
         {
             this.context = context;
-            // Stagger the initial scan so bots do not all raycast in the same frame.
-            nextScan = Time.time + (float)context.Rng.NextDouble() * context.Settings.scanInterval;
+            // akış: İlk taramayı bir tarama aralığına yay
+            initialScanDelay = (float)context.Rng.NextDouble() * context.Settings.scanInterval;
         }
 
-        /// <summary>Tarama aralığı dolduğunda mevcut hedefin canlı ve görünür kalıp kalmadığını kontrol eder, gerekirse en yakın rakibi seçer ve son görülme konumunu günceller.</summary>
+        /// <summary>Görüş taraması geldiğinde fark etme çubuklarını, hedefi, hafızayı ve özetleri günceller.</summary>
         /// <akış>Etrafına bak</akış>
         public void Sense(float now)
         {
-            // akış soru: Bakma vakti gelmedi mi? | Gözler her kare değil, belirli aralıkla bakar
-            if (now < nextScan) return;
-            nextScan = now + context.Settings.scanInterval;
+            // akış soru: Tarama vakti geldi mi?
+            nextScan ??= now + initialScanDelay;
+            if (now < nextScan.Value) return;
+            GameSettings settings = context.Settings;
+            float elapsed = lastScan.HasValue ? now - lastScan.Value : settings.scanInterval;
+            lastScan = now;
+            nextScan = now + settings.scanInterval;
 
-            // akış soru: Hedef öldü mü?
-            if (context.Target != null && !context.Target.Alive)
-            {
-                // akış: Hedefi unut
-                context.Target = null;
-                context.LastSeenPosition = null;
-            }
+            Character self = context.Self;
+            Character previousTarget = context.HasTarget ? context.Target : null;
+            Character nearest = null;
+            float nearestDistanceSquared = float.PositiveInfinity;
+            float skillFactor = Mathf.Lerp(MinSkillFactor, MaxSkillFactor, context.Aim.Skill);
+            context.VisibleEnemies.Clear();
 
-            // akış soru: Hedef yok ya da artık görünmüyor mu?
-            if (context.Target == null || !CanSee(context.Target))
+            // akış: Canlı rakiplerin çubuklarını güncelle ve görünür adaylar arasından en yakını bul
+            foreach (var enemy in context.Match.Characters)
             {
-                // akış: En yakın görünen düşmanı seç | Menzil, görüş açısı ve arada duvar olup olmadığına bakılır
-                context.Target = FindNearestVisibleEnemy();
-                if (context.Target != null)
+                if (enemy.Team == self.Team) continue;
+                if (!enemy.Alive)
                 {
-                    context.SeenSince = now;
-                    context.Self.Emit(new Breakpoint.Telemetry.TargetSpottedEvent
-                    {
-                        target_id = context.Target.PlayerId,
-                        distance = Vector3.Distance(context.Self.transform.position, context.Target.transform.position),
-                    });
+                    noticeByEnemy.Remove(enemy);
+                    continue;
+                }
+
+                Vector3 position = enemy.transform.position;
+                bool sampledBefore = noticeByEnemy.TryGetValue(enemy, out Notice notice);
+                float movingDistanceSquared = (position - notice.PreviousPosition).sqrMagnitude;
+                float speedThresholdDistance = MovingSpeed * elapsed;
+                bool moving = sampledBefore && elapsed > 0f &&
+                              movingDistanceSquared > speedThresholdDistance * speedThresholdDistance;
+                notice.PreviousPosition = position;
+
+                float visibility = GetVisibility(enemy, out float angleFactor, out float distance);
+                // akış soru: Rakibin gözü ya da gövdesi görünür mü?
+                if (visibility > 0f)
+                {
+                    float distanceFactor = Mathf.Lerp(1f, FarDistanceFactor, Mathf.InverseLerp(NearDistance, FarDistance, distance));
+                    float motionFactor = moving ? MovingFactor : StillFactor;
+                    float attentionFactor = previousTarget != null && previousTarget != enemy ? FocusedAttentionFactor : 1f;
+                    float fillRate = settings.noticeBaseRate * angleFactor * distanceFactor *
+                                     motionFactor * visibility * attentionFactor * skillFactor;
+                    notice.Meter = Mathf.Clamp01(notice.Meter + fillRate * elapsed);
+                }
+                else
+                {
+                    notice.Meter = Mathf.Clamp01(notice.Meter - settings.noticeDecayRate * elapsed);
+                }
+
+                noticeByEnemy[enemy] = notice;
+                // akış soru: Görünür rakibin fark etme çubuğu doldu mu?
+                if (visibility <= 0f || notice.Meter < 1f) continue;
+
+                context.Memory.Report(enemy, position, enemy.transform.forward, 1f, SightRadius, SenseKind.Sight, now);
+                context.VisibleEnemies.Add(enemy);
+                float distanceSquared = (position - self.transform.position).sqrMagnitude;
+                if (distanceSquared < nearestDistanceSquared)
+                {
+                    nearestDistanceSquared = distanceSquared;
+                    nearest = enemy;
                 }
             }
 
-            // akış soru: Bir hedef var mı?
-            if (context.Target != null)
+            // akış: Hedef değiştiğinde tepki süresini başlat ve telemetri gönder
+            context.Target = nearest;
+            if (nearest != null && nearest != previousTarget)
             {
-                // akış: Yerini aklında tut | Gözden kaybolursa kovalamak ya da kaçmak için
-                context.LastSeenPosition = context.Target.transform.position;
-                context.LastSeenTime = now;
+                context.SeenSince = now;
+                self.Emit(new Breakpoint.Telemetry.TargetSpottedEvent
+                {
+                    target_id = nearest.PlayerId,
+                    distance = Mathf.Sqrt(nearestDistanceSquared),
+                });
             }
+
+            // akış: Unutulan kartları çıkar, eski eylemlere en güvenilir konumu aktar ve özetleri hesapla
+            context.Memory.Update(now);
+            UpdateLastSeen(now);
+            context.Summary.Compute(context, now);
         }
 
-        /// <summary>Maçtaki tüm karakterleri gezip farklı takımda, canlı ve görüş hattında olan en yakın rakibi bulur.</summary>
-        Character FindNearestVisibleEnemy()
+        /// <summary>En güvenilir düşman kartının konumunu ve güncellenme zamanını eski eylemlere aktarır.</summary>
+        void UpdateLastSeen(float now)
         {
-            Character self = context.Self;
-            Character best = null;
-            float bestDist = float.MaxValue;
-            foreach (var c in context.Match.Characters)
+            EnemyCard best = null;
+            float bestConfidence = float.NegativeInfinity;
+            // akış: Eşit eminlikte en son güncellenen kartı seç
+            foreach (var card in context.Memory.Cards)
             {
-                if (c.Team == self.Team || !c.Alive || !CanSee(c)) continue;
-                float d = (c.transform.position - self.transform.position).sqrMagnitude;
-                if (d < bestDist) { bestDist = d; best = c; }
+                float confidence = card.Confidence(now, context.Settings.memoryFadeTime);
+                if (best == null || confidence > bestConfidence ||
+                    (confidence == bestConfidence && CloserThan(card, best)))
+                {
+                    best = card;
+                    bestConfidence = confidence;
+                }
             }
-            return best;
+
+            context.LastSeenPosition = best?.Position;
+            context.LastSeenTime = best?.UpdatedAt ?? 0f;
         }
 
-        /// <summary>Hedef karakterin menzil ve görüş açısı içinde olup olmadığını denetler, ardından göz hizasından fiziksel ışın atarak arada engel olmadığını doğrular.</summary>
-        bool CanSee(Character other)
+        /// <summary>Eşit eminlikte en yakın tehdidi seçmek için iki kartın bota uzaklığını karşılaştırır.</summary>
+        bool CloserThan(EnemyCard a, EnemyCard b)
+        {
+            Vector3 p = context.Self.transform.position;
+            return (a.Position - p).sqrMagnitude < (b.Position - p).sqrMagnitude;
+        }
+
+        /// <summary>Görüş menzilini ve yatay açıyı sınar, göz ve gövde ışınlarından görünürlük oranını çıkarır.</summary>
+        float GetVisibility(Character enemy, out float angleFactor, out float distance)
         {
             Character self = context.Self;
-            Vector3 to = other.Eye - self.Eye;
-            float dist = to.magnitude;
-            if (dist > context.Settings.range) return false;
-            if (dist <= 0.0001f) return true;
-            if (Vector3.Angle(self.transform.forward, to) > context.Settings.viewAngle * 0.5f) return false;
-            return Physics.Raycast(self.Eye, to / dist, out var hit, dist + 0.5f, ~0, QueryTriggerInteraction.Ignore)
-                   && hit.collider.GetComponentInParent<Character>() == other;
+            Vector3 eye = self.Eye;
+            Vector3 enemyEye = enemy.Eye;
+            Vector3 toEnemy = enemyEye - eye;
+            distance = toEnemy.magnitude;
+            angleFactor = 0f;
+            // akış soru: Rakip menzil ve yatay görüş açısı içinde mi?
+            if (distance > context.Range) return 0f;
+
+            Vector3 forward = self.transform.forward;
+            forward.y = 0f;
+            toEnemy.y = 0f;
+            float angle = Vector3.Angle(forward, toEnemy);
+            float halfAngle = context.Settings.viewAngle * 0.5f;
+            if (angle > halfAngle) return 0f;
+            angleFactor = Mathf.Lerp(1f, EdgeAngleFactor, Mathf.InverseLerp(0f, halfAngle, angle));
+
+            // akış: Göz ve gövde için ayrı görüş ışınları at
+            Vector3 body = Vector3.Lerp(enemy.transform.position, enemyEye, BodySampleFraction);
+            bool eyeVisible = HasClearRay(eye, enemyEye, enemy);
+            bool bodyVisible = HasClearRay(eye, body, enemy);
+            if (eyeVisible && bodyVisible) return 1f;
+            return eyeVisible || bodyVisible ? PartialVisibility : 0f;
+        }
+
+        /// <summary>Örnek noktasına giden ışının ilk olarak hedef karaktere değip değmediğini sınar.</summary>
+        static bool HasClearRay(Vector3 origin, Vector3 point, Character enemy)
+        {
+            Vector3 direction = point - origin;
+            float distance = direction.magnitude;
+            // akış soru: Örnek noktası botun gözüyle aynı yerde mi?
+            if (distance <= 0.6f) return true; // ray starting inside the enemy's collider misses it; nothing fits between at this range
+            return Physics.Raycast(origin, direction / distance, out var hit, distance, ~0, QueryTriggerInteraction.Ignore)
+                   && hit.collider.GetComponentInParent<Character>() == enemy;
+        }
+
+        /// <summary>Bot öldüğünde veya maç durduğunda fark etme çubuklarını ve hız örneklerini siler.</summary>
+        internal void Clear()
+        {
+            // akış: Bir sonraki taramayı önceki yaşamın süre ve konum örneklerinden ayır
+            noticeByEnemy.Clear();
+            nextScan = null;
+            lastScan = null;
         }
     }
 }

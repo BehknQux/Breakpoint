@@ -19,10 +19,16 @@ namespace Breakpoint.Game
 
         /// <summary>Botun kişilik profili; geliştirici paneli botları buna göre süzer.</summary>
         public BotProfile Profile => profile;
+        /// <summary>Botun kişiliği (beceri seviyesi, beceri sayısı, amaç ve yöntem); geliştirici paneli botları buna göre süzer.</summary>
+        public BotPersonality Personality { get; private set; }
         /// <summary>Botun gerçek beceri değeri (0-1); sadece geliştirici paneli içindir, telemetriye gitmez.</summary>
         public float Skill => aim != null ? aim.Skill : 0f;
         /// <summary>Bota verilen hile; hilesizse null.</summary>
         public Cheat Cheat { get; private set; }
+        /// <summary>Puanlanan tüm eylemler; LastScores ile aynı sırada. Bot başı yazısı içindir.</summary>
+        public BotAction[] Actions => actions;
+        /// <summary>Son karardaki eylem puanları (Actions ile aynı sırada); o an yapılamayan ya da uygun olmayan eylem NaN.</summary>
+        public float[] LastScores { get; private set; }
 
         /// <summary>Botun her karar anında puanlayıp aralarından seçim yapacağı tüm olası eylemler.</summary>
         BotAction[] actions;
@@ -36,6 +42,10 @@ namespace Breakpoint.Game
         BotAim aim;
         /// <summary>Botun görüş alanındaki rakipleri periyodik olarak tarayan algı sistemi.</summary>
         BotSenses senses;
+        /// <summary>Ses, vurulma ve yakından geçen mermi olaylarını hafızaya yazan işitme sistemi.</summary>
+        BotHearing hearing;
+        /// <summary>Görülen düşmanları gecikmeli olarak takım arkadaşlarıyla paylaşan telsiz sistemi.</summary>
+        BotTeamRadio radio;
 
         /// <summary>Bir sonraki rutin karar değerlendirmesinin yapılacağı oyun zamanı.</summary>
         float nextDecide;
@@ -51,20 +61,24 @@ namespace Breakpoint.Game
             BotAction[] actions,
             BotProfile profile,
             Cheat cheat,
-            float skill,
+            BotPersonality personality,
             int seed)
         {
             this.actions = actions;
+            LastScores = new float[actions.Length];
             this.profile = profile;
+            Personality = personality;
             Cheat = cheat;
             rng = new System.Random(seed);
             mover = new BotMover(character, grid, cheat);
-            aim = new BotAim(character, settings, cheat, skill, rng);
+            aim = new BotAim(character, settings, cheat, personality.Skill, rng);
             Context = new BotContext(character, match, settings, grid, mover, aim, rng);
             senses = new BotSenses(Context);
+            hearing = new BotHearing(Context);
+            radio = new BotTeamRadio(Context);
         }
 
-        /// <summary>Her kare algıyı günceller, karar zamanı geldiğinde veya hedef durumu değiştiğinde yeni eylem seçer ve aktif eylemle hareketi yürütür. Bot öldüyse ya da maç durduysa mevcut eylemi sonlandırıp hafızayı temizler.</summary>
+        /// <summary>Her kare algıyı günceller, eylem seçer ve hareketi yürütür. Bot öldüyse ya da maç durduysa eylemi sonlandırıp hafızayı ve fark etme çubuklarını temizler.</summary>
         /// <akış>Botun bir karesi</akış>
         void Update()
         {
@@ -80,14 +94,17 @@ namespace Breakpoint.Game
                     currentAction = "";
                 }
                 Context.ClearMemory();
+                senses.Clear();
                 mover.Stop();
                 hadTarget = false;
                 return;
             }
 
             float now = Time.time, dt = Time.deltaTime;
-            // akış: Etrafına bak | Görünen düşmanı bulur, yerini aklında tutar
+            // akış: Etrafına bak | Görünür rakipleri fark eder ve düşman hafızasını günceller
             senses.Sense(now);
+            // akış: Takım telsizini işlet | Gecikmesi dolan düşman bilgilerini arkadaşlara iletir
+            radio.Tick(now);
 
             // Re-evaluate immediately on target state change so reaction time is not masked by decideInterval.
             bool hasTarget = Context.HasTarget;
@@ -117,6 +134,7 @@ namespace Breakpoint.Game
             for (int i = 0; i < actions.Length; i++)
             {
                 BotAction a = actions[i];
+                LastScores[i] = float.NaN;
                 // akış soru: Bu iş şu an yapılamaz mı? | Örneğin düşman görünmüyorsa saldırı yapılamaz
                 if (a == null || !a.CanRun(Context)) continue;
                 // akış: Puanını hesapla | Duruma uygunluk x kişilik ağırlığı + biraz rastgelelik; şu anki işe küçük bonus
@@ -125,6 +143,7 @@ namespace Breakpoint.Game
                 if (product <= 0f) continue;
                 float noise = (float)(rng.NextDouble() * 2.0 - 1.0) * noiseScale;
                 float score = BotAction.FinalScore(product, a.Weight * profile.WeightOf(a), a == Current, bonus, noise);
+                LastScores[i] = score;
                 // akış soru: Şimdiye kadarki en yüksek puan mı?
                 if (score > bestScore)
                 {
@@ -143,6 +162,17 @@ namespace Breakpoint.Game
                 currentAction = Current != null ? Current.name : "";
                 Current?.Enter(Context);
             }
+            // shortcut: eski 4 eylemden öncelik türetiliyor, Faz 3'te beyin çekirdeği gerçek önceliği seçince silinir
+            Context.Priority = Current is FleeAction ? Priority.Survive
+                : Current is AttackAction || Current is ChaseAction ? Priority.Fight
+                : Priority.Objective;
+        }
+
+        /// <summary>Bot yok edildiğinde işitme ve takım telsizi olay aboneliklerini temizler.</summary>
+        void OnDestroy()
+        {
+            hearing?.Dispose();
+            radio?.Dispose();
         }
     }
 }

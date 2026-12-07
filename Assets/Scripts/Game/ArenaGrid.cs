@@ -11,8 +11,8 @@ namespace Breakpoint.Game
     // Cell (x, z) covers world [x, x+1) x [z, z+1).
     public sealed class ArenaGrid : MonoBehaviour
     {
-        /// <summary>Kare arenanın bir kenarındaki 1 metrelik hücre sayısı (varsayılan 48x48 metre).</summary>
-        [SerializeField] int size = 48;
+        /// <summary>Kare arenanın bir kenarındaki 1 metrelik hücre sayısı (varsayılan 64x64 metre).</summary>
+        [SerializeField] int size = 64;
 
         /// <summary>Her (x, z) hücresinin botların yürüyebileceği açık alan olup olmadığını tutan 2B harita.</summary>
         bool[,] walkable;

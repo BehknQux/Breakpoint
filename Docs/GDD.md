@@ -157,24 +157,191 @@ Bir botun özellikleri birbirinden bağımsız üç eksende belirlenir. Örneği
 
 | Eksen | Ne belirler | Model görür mü? |
 |---|---|---|
-| **Oyun tarzı** (`Profile`) | Ne yapmayı tercih ettiği | Hayır |
-| **Beceri** (`Skill`, 0–1) | Ne kadar iyi yaptığı | Hayır |
+| **Oyun tarzı** (`Goal` + `Method`, bkz. 8.3.10) | Neye oynadığı ve nasıl oynadığı | Hayır |
+| **Beceri** (`Skill`, 0–1; seviye `SkillTier`) | Ne kadar iyi yaptığı | Hayır |
 | **Hile** (`Cheat`) | Kuralları çiğneyip çiğnemediği | Hayır |
 
 Model bunların hiçbirini doğrudan görmez, sadece davranışın izlerini görür.
 
-### 8.3 Oyun tarzları — **Karar**
+### 8.3 Bot beyni — **Karar** (2026-12-07, kodlanacak)
 
-| Profil | Davranış | Ana parametreler |
+Eski düz yapının (tek listede `Attack`, `Chase`, `Flee`, `DoObjective`, saniyede 4 karar, sadece en yakın görülen düşman) yerini alır. Yapı yine fayda tabanlı (utility AI), iki katlı seçim yapar. Kod: `Assets/Scripts/Game/AI`, veri: `Assets/Data/AI`. Bütün sayılar başlangıç değeridir. Ayar dosyalarında durur, oyunda bot başı yazısına bakılarak ayarlanır (8.3.12).
+
+```mermaid
+flowchart TD
+    S[1. Duyular: görme, işitme, vurulma, takım] --> F[2. Dikkat süzgeci]
+    F --> M[3. Hafıza kartları + takım ortak bilgisi]
+    M --> Z[4. Özetler]
+    Z --> B[5. Zil: büyük olay mı?]
+    B -->|evet, tepki süresinden sonra| P[6. Öncelik: hayatta kal / savaş / görev]
+    P --> K[7. Paket: hareket + yol tarzı + ateş kuralı]
+    K --> L[8a. Bacaklar: yer seçici + mover]
+    K --> H[8b. Eller: ateş kuralı + nişan]
+    C[Kişilik: beceri, amaç, yöntem] -.-> S & B & P & K & L & H
+```
+
+#### 8.3.1 Duyular
+
+| Duyu | Ne üretir | Başlangıç eminliği | Kurallar |
+|---|---|---|---|
+| **Görme** (`Sight`) | Tam yer + bakış yönü | %100 | Bot kamerasının gördüğü kadar (yatay ~80°, ense yok). Göz-göz ışını, 0.1 sn'de bir. Önce **fark etme çubuğu** dolmalı |
+| **İşitme** (`Hearing`) | Kaba alan (uzaklaştıkça genişler) | Yakın %60, uzak %40 | Sadece 3 ses: ateş (uzaktan), adım (yakından), kanal (yatırma/çalma, kule çevresinden). Olay anında yayılır. Sessiz yürüme yok |
+| **Vurulma** (`Hit`) | Ateş edenin yönü | %60 | Süzgeçten hep geçer |
+| **Yakından geçen mermi** (`NearMiss`) | Atış hattı boyunca uzanan alan (yön bilinir, uzaklık bilinmez) | %50 | Silah sesi duyulmasa da fark edilir, zil çalar |
+| **Takım** (`Team`) | Arkadaşın fark ettiği her düşmanın yeri | %80 | 0.5–1 sn gecikmeyle bütün takımın hafızasına yazılır. Mesaj tipi, bölge adı yok |
+
+**Fark etme çubuğu** (`NoticeMeter`): düşman görüş alanındayken dolar, 1'e ulaşınca "fark edildi" (kart %100).
+
+```
+dolum hızı = taban × açı(orta 1 … kenar 0.3) × mesafe(5 m 1 … 40 m 0.4)
+           × hareket(koşuyor 1.5, duruyor 0.7) × görünürlük(tam 1, yarım 0.6)
+           × dikkat(odaklı değil 1, odaklı 0.7) × beceri eğrisi
+```
+Görüşten çıkınca yavaşça boşalır. Örnek: ortada, 10 m, koşan → ~0.15 sn; kenarda, 30 m, duran → >1 sn.
+
+#### 8.3.2 Dikkat süzgeci
+Her sesin bota ulaşan bir şiddeti var. Her önceliğin bir **duyma eşiği** var (`HearingThreshold`): hayatta kal düşük, görev orta, savaş yüksek. Eşiğin altı duyulmaz. Vurulma ve yakından geçen mermi eşikten bağımsızdır. Takım bilgisi ilk sürümde sadece gecikir (kaçırma sonra).
+
+#### 8.3.3 Hafıza
+- **Kart** (`EnemyCard`), her bilinen düşman için: yer, bakış yönü (biliniyorsa), eminlik, olası alan yarıçapı, son güncelleme, kaynak.
+- Zamanla solar: `eminlik = başlangıç × e^(−t/5 sn)`, `yarıçap = başlangıç + 2.5 m/sn × t`. Eminlik %15'in altına düşünce kart silinir (zil çalar).
+- Aynı düşman iki kez sayılmaz: görmede kimlik bilinir, diğer kaynaklarda yer ve zaman tutuyorsa aynı kişi sayılır.
+- **Takım ortak bilgisi:** arama haritası (her hücrenin en son ne zaman görüldüğü) ve ortak pano (8.3.11).
+
+#### 8.3.4 Özetler
+Kartlar her düşünmede ağırlıklı değerlere iner. Bunlar kişi sayısı değildir.
+
+| Özet | İçerik |
+|---|---|
+| Düşman miktarı | Kartların eminlikle ağırlıklı toplamı |
+| Beni görenler | Sadece botun kendi gördüğü ve yüzü ona dönük düşmanlar + vuruluyor mu (hile yok) |
+| En yakın tehdit | En yakın kartın mesafesi |
+| Toplam tehlike | Σ eminlik × yakınlık × (bana bakıyor 1.5 / bilinmiyor 1 / bakmıyor 0.7). Panik eğrisini besler |
+| Sayı dengesi | Yakındaki dost / yakındaki düşman |
+| Kuşatılma | Düşmanlar tek yönden mi, farklı yönlerden mi |
+
+Sonra: "düşmanlar birbiriyle meşgul mü" (4 takımda üçüncü taraf fırsatı).
+
+#### 8.3.5 Zil ve yeniden düşünme
+Olay durumu değiştirmez, **sadece yeniden düşündürür.** Değişip değişmeyeceğine puanlar ve kalma direnci karar verir. Zil listesi her bot için aynıdır, kişiliğe göre değişmez.
+
+| Kat | Karar | Ne zaman yenilenir |
 |---|---|---|
-| `Aggressive` | Çatışma arar, rakip kulelere saldırır | Yüksek saldırganlık, yüksek risk alma |
-| `Defensive` | Takımının yatırdığı kulenin yanında kalır | Yüksek savunma önceliği, dar hareket alanı |
-| `Collector` | Çekirdeklere koşar, çatışmadan kaçar | Yüksek çekirdek önceliği, düşük saldırganlık |
-| `Novice` | Kararları rastgele ve verimsiz | Yüksek karar gürültüsü, düşük beceri |
+| Öncelik | Hayatta kal / savaş / görev | Büyük olayda, ayrıca 1 sn'de bir |
+| Paket | Hangi paket | Orta olayda, ayrıca 0.5 sn'de bir |
+| Hedef | Tam nereye, kime | Her duyu güncellemesinde |
 
-- Hepsi aynı karar yapısını kullanır, sadece parametreler farklıdır.
-- **Karar:** Karar yapısı fayda tabanlı (utility AI): her olası eylem bir puan alır, en yüksek puanlı seçilir, puanlara gürültü eklenir. Kod: `Assets/Scripts/Game/AI`, veri: `Assets/Data/AI`. Eylemler şimdilik `Attack`, `Chase`, `Flee`, `DoObjective`. `DoObjective` genel görev eylemidir: botun ana görevini profiline göre seçer (çekirdek, kule, rakip arama). Görev mekaniği gelene kadar rastgele yürür; botlar yalnızca gördüklerini bilir.
-- Demo için tek profil yeterli.
+| Olay | Kat | Tepki süresi |
+|---|---|---|
+| Yeni düşman fark edildi | Öncelik | Var |
+| Vuruldum / yakından mermi geçti | Öncelik | Var (en kısa) |
+| Kulemize düşman girdi | Öncelik | Var |
+| Can eşiği geçti (%50, %25) | Öncelik | Yok |
+| Çekirdek alındı / düşürüldü | Öncelik | Yok (kendi hareketi) |
+| Takım haberi | Öncelik | Telsiz gecikmesi yeterli |
+| Kart unutuldu / düşman öldü | Öncelik | Kısa |
+| Düşman gözden kayboldu (kesin → tahmin) | Paket | Kısa |
+| Süzgeçten geçen ses | Paket | Var |
+| Hedefe varıldı / kanal bitti ya da bozuldu | Paket | Yok |
+| Düşman kaydı, eminlik biraz düştü | Hedef | Yok |
+
+- Tepki süresi sadece dışarıdan gelen sürprizler için. Süre boyunca bot eski paketine devam eder. Süre içinde gelen olaylar tek bir düşünmede birleşir.
+- Yavaş değişenler (can dolması, zaman, solma) eşik geçince olay sayılır, yedek saat de yakalar.
+- Bir önceliğe geçen bot en az ~1 sn kalır (vurulma bozar).
+
+#### 8.3.6 Öncelik seçimi
+| Öncelik | Anlamı | Sorular |
+|---|---|---|
+| `Survive` | Önce ben | Can az mı? Toplam tehlike? Beni görenler? Siper yakın mı? Yalnız mıyım? Kuşatıldım mı? |
+| `Fight` | Önce düşman (görev ikinci plan) | Düşmanı ne kadar eminim? Vurabilir miyim (mesafe)? Sayı dengesi? Canım yeterli mi? |
+| `Objective` | Önce hedef | Çekirdek elimde mi? Hedef ne kadar yakın? Kanal ne kadar doldu? Puan ve süre? Etraf sakin mi? |
+
+- **Kesin kurallar:** bilinen düşman yoksa `Fight` seçilemez. `Objective` her zaman seçilebilir (hiçbir şey bilinmiyorsa `Search` çalışır). Zorla kuralı yok, kanal doluluğu puanla korur.
+- Puan: soruların çarpımı × amaç ağırlığı + kalma direnci + gürültü. Öncelik kalma direnci, paketinkinden büyüktür.
+- Öncelik bir kafes değil, yönelimdir: görevdeki ya da kaçan bot da ateş edebilir. Bunu paketin ateş kuralı belirler.
+
+#### 8.3.7 Paketler (ilk sürüm 15)
+Her paket = hareket + yol tarzı + ateş kuralı. Yöntem (8.3.10) paket eklemez, paketin nasıl yapıldığını değiştirir.
+
+| Öncelik | Paket | Hareket | Yol tarzı | Ateş kuralı |
+|---|---|---|---|---|
+| Survive | `Flee` | En yakın gizli yere | Kapalı | Yok |
+| | `RetreatFighting` | Bakarak geri | Bakarak geri | Serbest, isabetsiz |
+| | `FallBackToAllies` | En yakın dosta | Kapalı | Sadece tehdit |
+| | `HideAndHeal` | Siperde bekle, kafa çıkarma | Yerinde | Sadece tehdit |
+| Fight | `Attack` | Dur ya da yana adım | En kısa | Serbest |
+| | `GoToEnemy` | Görüyorsa menzile, görmüyorsa son bilinen yere | En kısa | Görünce serbest |
+| | `HoldCorner` | Gizli, düşmanın geleceği yolu gören yer | Kapalı | Köşeden çıkana |
+| | `HelpAlly` | Vurulan dosta | En kısa | Serbest |
+| Objective | `Search` | Arama haritasında en eski ve olası yer | En kısa | Sadece tehdit |
+| | `PickCore` | Çekirdeğe | En kısa | Sadece tehdit |
+| | `Carry` | Boş kuleye, durmadan | Kapalı | Yolu keseni |
+| | `Deposit` | Kulede kanal | Yerinde | Yok |
+| | `Steal` | Rakip kulede kanal | Yerinde | Yok |
+| | `DefendTower` | Kulenin içinde | Yerinde | Serbest |
+| | `GuardFromAfar` | Kuleyi 8–15 m'den gören gizli yer | Kapalı | Kuleye girene |
+
+Sonra: `Escort` (taşıyıcıya eşlik), `HuntCarrier` (düşman taşıyıcıyı avla).
+
+**Ateş kuralları** (`FireRule`): `Free` (gördüğü her düşman), `ThreatOnly` (ona bakan ya da ateş eden), `PathBlocker` (önüne çıkan, durmadan), `ExpectedSpot` (sadece beklediği yerde beliren: kule ya da köşe), `None`.
+
+#### 8.3.8 Nişan ve ateş
+- **Ateşe değer mi?** `vurma şansı = beceri × mesafe × görünen kısım × kendi hareketi × düşmanın hareketi`. Bedel: ateş sesi yeri ele verir, pusuyu bozar. Şans düşük ve bedel yüksekse bot bekler, yaklaşır ya da anı kollar. Mesafeye göre hasar düşüşü sonra.
+- **Yarım görünen düşman:** birkaç noktaya bakılarak görünen kısım ölçülür. Fark etme yavaşlar, sapma artar.
+- **Hareket ederken isabet:** durunca tam, yürürken ya da yana adımda düşük, geri giderken daha düşük.
+- **Geri gitme yavaş** (gövde kuralı, ileride insan oyuncuya da uygulanır): bakışa göre ileri %100, yan %85, geri %70.
+- **Hedef seçimi:** tehlike + vurma şansı + dönme payı + yaralı mı (vurduysa bilir). Hedef değiştirmenin bedeli var.
+- 8.4'teki `ReactionTime`, fark etme çubuğu ve zil tepki süresiyle birleştirilir, iki kez beklenmez. Hile çarpanları (8.5) aynen uygulanır. Görüşten ateşe kadar geçen süre telemetride ölçülebilir kalır.
+
+#### 8.3.9 Yer seçici ve mover
+- Paket "nereye?" diye **ortak yer seçiciye** sorar. Aday noktalar dört soruyla tartılır: gizli mi (bütün kartlara göre, eminlikle), hedefi görüyor mu, uzak mı, yol tehlikeli mi. Her paket kendi ağırlığını verir.
+- **Harita bilgisi** beceriye bağlıdır: acemi sadece şu an gördüğü yakın yerleri aday sayar, pro bütün haritayı bilir.
+- Paket mover'a **nereye + yol tarzı** verir. Mover rotayı kendisi çıkarır. Yol tarzları: `Shortest`, `Covered` (kartların gördüğü hücreler pahalı). Sonra: `Shadow`, `WithTeam`. `Covered` tarzı zil çaldığında rotasını yeniden çizer.
+- Bakış yönü mover'ın değil, nişanın işidir.
+- Bugünkü `ArenaGrid` (yürünebilirlik ızgarası, A*, saklanma araması, görüş hattı) bunun temelidir.
+
+#### 8.3.10 Kişilik
+**Beceri:** tek sayı. Önce seviye (acemi %30, orta %50, pro %20), sonra aralıkta rastgele değer: acemi 0–0.3, orta 0.3–0.7, pro 0.7–1. Her ayar bu sayıdan kendi eğrisiyle türer, üstüne ±%10 kişisel sapma eklenir. Ayarlar:
+
+| Ayar | Acemi | Pro |
+|---|---|---|
+| Fark etme hızı | Yavaş | Hızlı |
+| Tepki süresi | Uzun | Kısa |
+| Dönüş hızı, nişan sapması | Yavaş, çok sapar | Hızlı, az sapar |
+| Panik eğrisi (toplam tehlike → hayatta kal) | Dik | Yumuşak |
+| Ürkme (ani tehditte ~1 sn hayatta kal bonusu) | Var | Yok |
+| Harita bilgisi | Sadece gördüğü | Bütün harita |
+
+**Amaç** (`Goal`), öncelik ağırlıklarını belirler:
+
+| Amaç | Eğilim | Kalma direnci |
+|---|---|---|
+| `Aggressive` | Savaş öne çıkar | Düşük |
+| `Cautious` | Hayatta kal öne çıkar | Yüksek |
+| `Collector` | Görev öne çıkar | Görevde yüksek |
+
+Sonra: `Support` (yardım, eşlik).
+
+**Yöntem** (`Method`), paketlerin nasıl yapıldığını belirler:
+
+| Yöntem | Örnek: `Attack` | Tercih ettiği paketler |
+|---|---|---|
+| `Straight` | Durur ya da yana adım, sıkar | — |
+| `Ambusher` | Düşman yaklaşana kadar bekler, ilk ateşi açar | `HoldCorner`, `GuardFromAfar` |
+| `Shadow` | Sıkar, görünmeyen yeni yere geçer, aynı yerden iki kez ateş etmez | Kapalı yollar |
+| `HitAndRun` | Kısa sıkar, sipere girer, başka açıdan çıkar | `RetreatFighting` |
+
+Sonra: **donanım** (silah ve yetenekler, ör. yakın dövüş, roket, görünmezlik) üçüncü katman olarak eklenir. Eski `Novice` profili artık bir beceri seviyesidir. `Defensive` profili `Cautious` amacı oldu.
+
+#### 8.3.11 Ortak pano (takım kararı)
+Her bot ne yaptığını panoya yazar (telsiz gecikmesiyle).
+- **Sahiplenme:** bir çekirdeğe giden onu sahiplenir. Diğerleri aynı çekirdeğe giderse puan kaybeder. Çok daha yakın biri varsa sahiplik ona geçer, sık el değiştirmez.
+- **Kalabalık cezası:** aynı iş aynı yerde ikinci kez yapılırsa puan düşer. Savaşta yardım ise ödüllendirilir.
+- **Boşluk ödülü:** kulemizi koruyan yoksa koruma paketleri yükselir.
+- Sonra: takım hedefi ("şu kuleyi alıyoruz").
+
+#### 8.3.12 Ayar ve hata ayıklama
+Her botun başında öncelik, paket ve puanları gösteren bir yazı olur (sadece grafikli modda). "Bu bot niye böyle yaptı?" sorusu buna bakılarak cevaplanır ve formül düzeltilir.
 
 ### 8.4 Nişan modeli — **Karar**
 Bot hedefe anında kilitlenmez. Nişan, insan sınırları içinde simüle edilir. Hile tespitinin anlamlı olması buna bağlı.
@@ -232,8 +399,8 @@ motivation += win_bonus
 
 Her bot için gerçek değerleri tutan, sınavdaki cevap anahtarı gibi bir tablo:
 
-| `bot_id` | `profile` | `skill` | `patience` | `is_cheater` | `cheat_type` | `cheat_severity` | `quit_at` |
-|---|---|---|---|---|---|---|---|
+| `bot_id` | `goal` | `method` | `skill_tier` | `skill` | `patience` | `is_cheater` | `cheat_type` | `cheat_severity` | `quit_at` |
+|---|---|---|---|---|---|---|---|---|---|
 
 - Bot oluşturulurken **Kafka'ya değil ayrı bir dosyaya** yazılır.
 - Veri hattına ve modellere **hiç girmez.** Sadece sonuçları kontrol etmek için kullanılır ("Model 50 hileciden 43'ünü buldu").
@@ -425,3 +592,4 @@ Aşağıdakiler kodda sabit değil, ayar dosyalarında (ScriptableObject) durur.
 | 2026-11-28 | Harita 48×48. Tema önemsiz. Çekirdek/kule = "al, koy, süre dolana kadar koru" (hocaya para kutusu + ATM diye anlatıldı) |
 | 2026-12-03 | `Patrol` kaldırıldı, yerine genel `DoObjective` eylemi geldi. Online oyunda amaçsız devriye yok; botun ana görevini profili belirler |
 | 2026-12-05 | Kuleler ortak ve rastgele yerde; yatıran takımın olur, çalınabilir. Geri sayımda %35 tutana akar, süre dolunca %65 o an tutana. Haritada 4 kule, 2 çekirdek. Puan yalnızca görevden |
+| 2026-12-07 | Bot beyni yeniden tasarlandı (8.3): duyular + fark etme çubuğu, hafıza kartları, zil, öncelik → paket, ortak pano, yer seçici. Kişilik = beceri seviyesi + amaç + yöntem |
