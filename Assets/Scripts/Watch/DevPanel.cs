@@ -27,6 +27,10 @@ namespace Breakpoint.Watch
         BotCamera botCamera;
         Camera cam;
         MatchManager match;
+        TestScenarioRunner runner;
+        ScenarioTestSuite suite;
+        int scenarioIndex;
+        string lastMatchId;
         /// <summary>Maçtaki botların kişiliği, becerisi ve kararları bu beyinlerden okunur.</summary>
         readonly List<UtilityBrain> brains = new List<UtilityBrain>();
 
@@ -43,12 +47,32 @@ namespace Breakpoint.Watch
             cam = GetComponent<Camera>();
         }
 
-        void Start() => match = FindAnyObjectByType<MatchManager>();
+        void Start()
+        {
+            match = FindAnyObjectByType<MatchManager>();
+            EnsureRunner();
+        }
+
+        void EnsureRunner()
+        {
+            if (runner == null) runner = FindAnyObjectByType<TestScenarioRunner>();
+            if (runner == null && match != null) runner = match.gameObject.AddComponent<TestScenarioRunner>();
+            if (suite == null && match != null)
+            {
+                suite = match.GetComponent<ScenarioTestSuite>();
+                if (suite == null) suite = match.gameObject.AddComponent<ScenarioTestSuite>();
+            }
+        }
 
         void Update()
         {
             var kb = Keyboard.current;
             if (kb != null && kb.f1Key.wasPressedThisFrame) collapsed = !collapsed;
+            if (kb != null && kb.rKey.wasPressedThisFrame && runner != null && runner.IsScenarioActive && suite?.IsRunning != true)
+            {
+                var focus = runner.RestartActive();
+                if (focus != null) botCamera.Watch(focus);
+            }
 
             var mouse = Mouse.current;
             if (mouse == null || Cursor.lockState == CursorLockMode.Locked) { PointerOverPanel = false; return; }
@@ -59,20 +83,26 @@ namespace Breakpoint.Watch
         /// <summary>Bot listesi maçta değiştiyse (botlar maç başında kurulur) yeniden toplar.</summary>
         void RefreshBrains()
         {
-            if (match == null || brains.Count == match.Characters.Count) return;
+            if (match == null || (match.MatchId == lastMatchId && brains.Count == match.Characters.Count && !brains.Any(b => b == null))) return;
             brains.Clear();
             foreach (var c in match.Characters)
             {
                 var b = c.GetComponent<UtilityBrain>();
                 if (b != null) brains.Add(b);
             }
+            lastMatchId = match.MatchId;
         }
 
         void OnGUI()
         {
             RefreshBrains();
-            if (botCamera.Watched == null) DrawBars();
-            else DrawCrosshair();
+            var watched = botCamera.Watched;
+            if (watched == null || botCamera.ThirdPerson) DrawBars();
+            if (watched != null)
+            {
+                if (!watched.Alive) DrawRespawnMessage();
+                else if (!botCamera.ThirdPerson) DrawCrosshair();
+            }
 
             panelRect.width = 280f;
             panelRect.x = Screen.width - panelRect.width - 10f;
@@ -80,7 +110,7 @@ namespace Breakpoint.Watch
             panelRect = GUILayout.Window(4711, panelRect, DrawPanel, "Geliştirici paneli  (F1)", GUILayout.Width(280f));
         }
 
-        /// <summary>Serbest kamerada canlı botların üstüne can barını ve seçildiyse karar bilgilerini çizer.</summary>
+        /// <summary>Canlı botların üstüne can barını ve seçildiyse karar bilgilerini çizer.</summary>
         void DrawBars()
         {
             if (!showBars && !showLabels) return;
@@ -111,17 +141,17 @@ namespace Breakpoint.Watch
             }
         }
 
-        /// <summary>Bot gözünden bakarken ekranın ortasına nişangâh çizer; bot ölüyse bunu yazar.</summary>
+        void DrawRespawnMessage()
+        {
+            var r = new Rect(Screen.width * 0.5f - 150f, Screen.height * 0.5f - 15f, 300f, 30f);
+            Fill(r, new Color(0f, 0f, 0f, 0.6f));
+            GUI.Label(r, "Öldü, yeniden doğmayı bekliyor", CenteredLabel);
+        }
+
+        /// <summary>Bot gözünden bakarken ekranın ortasına nişangâh çizer.</summary>
         void DrawCrosshair()
         {
             float cx = Screen.width * 0.5f, cy = Screen.height * 0.5f;
-            if (!botCamera.Watched.Alive)
-            {
-                var r = new Rect(cx - 150f, cy - 15f, 300f, 30f);
-                Fill(r, new Color(0f, 0f, 0f, 0.6f));
-                GUI.Label(r, "Öldü, yeniden doğmayı bekliyor", CenteredLabel);
-                return;
-            }
             Color c = new Color(1f, 1f, 1f, 0.9f);
             Fill(new Rect(cx - 10f, cy - 1f, 7f, 2f), c);
             Fill(new Rect(cx + 3f, cy - 1f, 7f, 2f), c);
@@ -137,6 +167,7 @@ namespace Breakpoint.Watch
 
             DrawMatch();
             DrawSpeed();
+            DrawScenarios();
             GUILayout.Label("Göster", Bold);
             showBars = GUILayout.Toggle(showBars, " Can barları");
             showLabels = GUILayout.Toggle(showLabels, " Bot adı, kişiliği ve kararı");
@@ -145,7 +176,7 @@ namespace Breakpoint.Watch
             if (botCamera.Watched != null) DrawWatchedBot();
 
             GUILayout.Space(4f);
-            GUILayout.Label("Bota tıkla: gözünden izle\nEsc / sağ tık: çık · Tab: sıradaki bot\nSerbest kamerada Esc: imleci bırak", Small, GUILayout.Width(260f));
+            GUILayout.Label("Bota tıkla: izle · V: 1./3. şahıs\nEsc / sağ tık: çık · Tab: sıradaki bot\nR: senaryoyu sıfırla\nSerbest kamerada Esc: imleci bırak", Small, GUILayout.Width(260f));
             GUILayout.EndVertical();
         }
 
@@ -162,6 +193,8 @@ namespace Breakpoint.Watch
 
         void DrawSpeed()
         {
+            bool controlsEnabled = GUI.enabled;
+            GUI.enabled = controlsEnabled && suite?.IsRunning != true;
             GUILayout.Label("Oyun hızı", Bold);
             GUILayout.BeginHorizontal();
             foreach (float s in Speeds)
@@ -170,6 +203,68 @@ namespace Breakpoint.Watch
                 if (GUILayout.Toggle(on, s == 0f ? "Durdur" : $"{s}x", GUI.skin.button) && !on) Time.timeScale = s;
             }
             GUILayout.EndHorizontal();
+            GUI.enabled = controlsEnabled;
+        }
+
+        void DrawScenarios()
+        {
+            EnsureRunner();
+            var scenarios = TestScenarios.All;
+            if (scenarios == null || scenarios.Length == 0) return;
+            bool controlsEnabled = GUI.enabled;
+            GUI.enabled = controlsEnabled && suite?.IsRunning != true;
+            scenarioIndex = Mathf.Clamp(scenarioIndex, 0, scenarios.Length - 1);
+            var options = scenarios.Select(s => $"{s.Category} · {s.Name}").ToList();
+            scenarioIndex = Dropdown(5, "Senaryo", options, scenarioIndex);
+
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Başlat") && runner != null)
+            {
+                var focus = runner.RunScenario(TestScenarios.All[scenarioIndex]);
+                if (focus != null) botCamera.Watch(focus);
+                else botCamera.StopWatching();
+            }
+            if (runner != null && runner.IsScenarioActive)
+            {
+                if (GUILayout.Button("Sıfırla (R)"))
+                {
+                    var focus = runner.RestartActive();
+                    if (focus != null) botCamera.Watch(focus);
+                }
+                if (GUILayout.Button("Normal maç"))
+                {
+                    botCamera.StopWatching();
+                    runner.ReturnToNormalMatch();
+                }
+            }
+            GUILayout.EndHorizontal();
+            if (runner != null && runner.IsScenarioActive)
+                GUILayout.Label(runner.ActiveScenario.Description, Small);
+            GUI.enabled = controlsEnabled;
+
+            if (suite == null || runner == null) return;
+            if (suite.IsRunning)
+            {
+                GUILayout.Label(suite.StatusText, Small);
+                if (GUILayout.Button("Durdur")) suite.StopSuite();
+            }
+            else
+            {
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button($"Hepsini Test Et ({scenarios.Length})"))
+                {
+                    botCamera.StopWatching();
+                    suite.RunAll(runner);
+                }
+                if (GUILayout.Button("×5 Test", GUILayout.Width(65f)))
+                {
+                    botCamera.StopWatching();
+                    suite.RunAll(runner, 12f, 5);
+                }
+                GUILayout.EndHorizontal();
+            }
+
+            if (!string.IsNullOrEmpty(suite.LastSummary)) GUILayout.Label(suite.LastSummary, Small);
         }
 
         /// <summary>Amaç, beceri, hile, takım ve yöntem süzgeçleri; "rastgele izle" bu süzgeçlere uyan botlardan birini seçer.</summary>
@@ -233,6 +328,7 @@ namespace Breakpoint.Watch
                 var target = b.Context.Target;
                 GUILayout.Label($"Hedef: {(target != null ? target.PlayerId : "yok")}");
             }
+            if (GUILayout.Button(botCamera.ThirdPerson ? "1. şahıs (V)" : "3. şahıs (V)")) botCamera.ToggleViewMode();
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Sıradaki (Tab)")) botCamera.WatchNext();
             if (GUILayout.Button("Serbest kamera (Esc)")) botCamera.StopWatching();

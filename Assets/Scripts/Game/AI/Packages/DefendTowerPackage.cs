@@ -17,16 +17,17 @@ namespace Breakpoint.Game
         /// <inheritdoc/>
         public override RouteStyle Route => RouteStyle.Stay;
 
-        /// <summary>Takımın tuttuğu en az bir kule varsa çalışabilir.</summary>
-        public override bool CanRun(BotContext c) => PackageUtil.NearestTower(c, TowerFilter.Own) != null;
+        /// <summary>Bot çekirdek taşımıyorsa ve takımın tuttuğu en az bir kule varsa çalışabilir.</summary>
+        public override bool CanRun(BotContext c) =>
+            BotSignals.Carrying(c) < 0.5f && PackageUtil.NearestTower(c, TowerFilter.Own) != null;
 
         /// <summary>Kuleye 12 m'den yakın düşman kartı varsa 0.75, yoksa 0.25; koruyan yoksa +0.3, kalabalıksa düşer.</summary>
         public override float Score(BotContext c)
         {
-            Tower tower = PackageUtil.NearestTower(c, TowerFilter.Own);
+            Tower tower = PickTower(c);
             if (tower == null) return 0f;
             float now = Time.time;
-            float score = NearestCardToTower(c, tower.Position, 12f) != null ? 0.75f : 0.25f;
+            float score = NearestCardToTower(c, tower.Position, 12f) != null || TowerWatch.UnderAttack(c, tower) ? 0.75f : 0.25f;
             TeamBoard board = TeamBoard.For(c.Self.Team);
             if (!board.HasVisibleAny(tower.Position, 15f, now, "defendtower", "guardfromafar")) score += 0.3f;
             int others = board.CountOthers(c.Self, Id, tower.Position, 8f, now);
@@ -38,11 +39,20 @@ namespace Breakpoint.Game
         /// <akış>Kuleyi koru</akış>
         public override void Tick(BotContext c, float dt)
         {
-            Tower tower = PackageUtil.NearestTower(c, TowerFilter.Own);
+            Tower tower = PickTower(c);
             // akış soru: Takımın kulesi yok mu?
             if (tower == null)
             {
                 c.Mover.Stop();
+                return;
+            }
+
+            // akış soru: Kule sakinken takım yardım mı istiyor? | Kuleyi bırakıp yardıma git
+            if (TowerWatch.CalledAway(c, tower, out TeamEvent call))
+            {
+                c.ObjectivePoint = call.Position;
+                c.Mover.MoveTo(call.Position, RouteStyle.Shortest);
+                c.LookPoint = null;
                 return;
             }
 
@@ -59,19 +69,43 @@ namespace Breakpoint.Game
             EnemyCard nearestCard = NearestCardToTower(c, tower.Position, float.MaxValue);
             if (nearestCard != null)
             {
-                c.LookPoint = nearestCard.Position;
+                c.LookPoint = TowerWatch.Look(c.Grid, selfPos, nearestCard.Position);
             }
             else
             {
                 Vector3 outward = selfPos - tower.Position;
                 outward.y = 0f;
                 Vector3 dir = outward.sqrMagnitude > 0.0001f ? outward.normalized : c.Self.transform.forward;
-                c.LookPoint = selfPos + dir * 10f;
+                c.LookPoint = TowerWatch.Look(c.Grid, selfPos, selfPos + dir * 10f);
             }
         }
 
-        /// <summary>Takımın kulesi kalmadığında biter.</summary>
+        /// <summary>Bot çekirdek aldığında veya takımın kulesi kalmadığında biter.</summary>
         public override bool Finished(BotContext c) => !CanRun(c);
+
+        /// <summary>14 m içinde düşman kartı olan en yakın kendi kulesi; tehdit yoksa en yakın kendi kulesi.</summary>
+        static Tower PickTower(BotContext c)
+        {
+            var towers = c.Match.Objective?.Towers;
+            if (towers == null) return null;
+
+            Vector3 selfPos = c.Self.transform.position;
+            Tower best = null;
+            float bestSqr = float.MaxValue;
+            for (int i = 0; i < towers.Count; i++)
+            {
+                Tower tower = towers[i];
+                if (tower == null || tower.OwnerTeam != c.Self.Team) continue;
+                if (NearestCardToTower(c, tower.Position, 14f) == null) continue;
+                float sqr = PackageUtil.HorizontalSqrDistance(selfPos, tower.Position);
+                if (sqr < bestSqr)
+                {
+                    bestSqr = sqr;
+                    best = tower;
+                }
+            }
+            return best != null ? best : PackageUtil.NearestTower(c, TowerFilter.Own);
+        }
 
         /// <summary>Kuleye verilen azami mesafe içindeki en yakın düşman kartını döndürür.</summary>
         static EnemyCard NearestCardToTower(BotContext c, Vector3 towerPos, float maxDist)

@@ -48,8 +48,21 @@ namespace Breakpoint.Game
                 return;
             }
 
+            // akış soru: Kule sakinken takım yardım mı istiyor? | Kuleyi bırakıp yardıma git
+            if (TowerWatch.CalledAway(c, tower, out TeamEvent call))
+            {
+                c.ObjectivePoint = call.Position;
+                c.Mover.MoveTo(call.Position, RouteStyle.Shortest);
+                c.LookPoint = null;
+                return;
+            }
+
             Vector3 towerPos = tower.Position;
-            c.LookPoint = towerPos;
+            // Yaklaşma koridoru: en emin kartın yönü, kart yoksa arena ortası
+            float half = c.Grid.Size * 0.5f;
+            Vector3 approach = PackageUtil.BestCard(c)?.Position ?? new Vector3(half, 0f, half);
+            Vector3 watch = TowerWatch.Beside(c.Grid, towerPos, approach);
+            c.LookPoint = TowerWatch.Look(c.Grid, c.Self.transform.position, watch);
 
             // akış soru: Geçerli bir gözetleme noktası yok ve arama zamanı geldi mi?
             // the search is costly, so a failed one waits a second before trying again
@@ -58,27 +71,17 @@ namespace Breakpoint.Game
                 c.NextHideSearch = Time.time + 1f;
                 var query = new SpotQuery
                 {
-                    Anchor = towerPos, MinDist = 8f, MaxDist = 15f, Watch = towerPos,
+                    Anchor = towerPos, MinDist = 8f, MaxDist = 15f, Watch = watch,
                     Hidden = 0.7f, Sees = 1f, Near = 0.3f
                 };
-                if (SpotPicker.TryPick(c, query, out Vector3 spot))
+                bool found = SpotPicker.TryPick(c, query, out Vector3 spot);
+                // akış: Gizli açı yoksa daha geniş halkada kuleyi gören açık bir açı ara
+                if (!found)
                 {
-                    c.ObjectivePoint = spot;
+                    query.Hidden = 0f; query.MinDist = 4f;
+                    found = SpotPicker.TryPick(c, query, out spot);
                 }
-                else
-                {
-                    c.ObjectivePoint = null;
-                    // akış tekrar: Ortak seçici aday bulamadıysa eski aramayı en fazla 20 kez dene
-                    for (int i = 0; i < 20; i++)
-                    {
-                        Vector3 candidate = c.Grid.RandomWalkablePoint(c.Rng);
-                        if (IsValidGuardSpot(c, candidate, towerPos))
-                        {
-                            c.ObjectivePoint = candidate;
-                            break;
-                        }
-                    }
-                }
+                c.ObjectivePoint = found ? spot : (Vector3?)null;
             }
 
             // akış soru: Gözetleme noktası bulunamadı mı?
@@ -123,12 +126,12 @@ namespace Breakpoint.Game
             return false;
         }
 
-        /// <summary>Aday noktanın kuleye 8-15 m uzaklıkta olup kuleyi gördüğünü denetler.</summary>
+        /// <summary>Aday noktanın kuleye 4-15 m uzaklıkta olup kulenin dibini gördüğünü denetler.</summary>
         static bool IsValidGuardSpot(BotContext c, Vector3? point, Vector3 towerPos)
         {
             if (!point.HasValue) return false;
             float sqr = PackageUtil.HorizontalSqrDistance(point.Value, towerPos);
-            return sqr >= 8f * 8f && sqr <= 15f * 15f && c.Grid.LineOfSight(point.Value, towerPos);
+            return sqr >= 4f * 4f && sqr <= 15f * 15f && c.Grid.LineOfSight(point.Value, TowerWatch.Beside(c.Grid, towerPos, point.Value));
         }
     }
 }

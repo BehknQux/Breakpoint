@@ -56,11 +56,32 @@ namespace Breakpoint.Game
 
         /// <summary>İsabet eden her tüfek atışının hedeften düşürdüğü can miktarı.</summary>
         [Header("Weapon (Rifle, hitscan)")]
-        public float damage = 20f;
+        public float damage = 10f;
         /// <summary>Hem silah atışlarının hem de bot görüşünün ulaştığı en uzak mesafe (metre).</summary>
         public float range = 25f;
-        /// <summary>İki atış arasında geçmesi gereken en kısa süre (saniye).</summary>
-        public float fireInterval = 0.25f;
+        /// <summary>İki atış arasında geçmesi gereken en kısa süre (saniye, ~600 RPM tam otomatik).</summary>
+        public float fireInterval = 0.1f;
+        /// <summary>Vuruş bölgesine göre hasar çarpanları.</summary>
+        public float headDamageMultiplier = 2f;
+        public float torsoDamageMultiplier = 1f;
+        public float limbDamageMultiplier = 0.75f;
+
+        /// <summary>Her atışın namluyu yukarı kaldırdığı açı (derece, ±%20 oynar).</summary>
+        [Header("Recoil")]
+        public float recoilPitch = 0.75f;
+        /// <summary>Her atışta rastgele sağa ya da sola en fazla sapma (derece).</summary>
+        public float recoilYaw = 0.55f;
+        /// <summary>Sürekli ateşte her atışın dağılıma eklediği ve dağılımın ulaşabileceği en yüksek açı (derece).</summary>
+        public float spreadPerShot = 0.16f;
+        public float spreadMax = 2.5f;
+        /// <summary>Tam hızda yürürken eklenen dağılım (derece).</summary>
+        public float moveSpread = 3.5f;
+        /// <summary>Tetik bırakılınca tepme ve dağılımın toparlanma hızı (derece/saniye).</summary>
+        public float recoilRecovery = 20f;
+        /// <summary>Beceri 0 (x) / 1 (y): dikey tepmenin ne kadarını ezberden bastırdığı (0-1).</summary>
+        public Vector2 recoilControl = new Vector2(0.55f, 0.92f);
+        /// <summary>Beceri 0 (x) / 1 (y): namlunun yana kaydığını görme gecikmesi (saniye).</summary>
+        public Vector2 recoilSightDelay = new Vector2(0.28f, 0.12f);
 
         /// <summary>Botun önündeki toplam görüş konisi açısı (derece).</summary>
         [Header("Perception")]
@@ -126,13 +147,13 @@ namespace Breakpoint.Game
         public float currentBonus = 0.1f;
         /// <summary>Zil çalmasa da öncelik ve paketin yeniden düşünülme aralığı (saniye, GDD 8.3.5).</summary>
         public float priorityBackupInterval = 1f;
-        public float packageBackupInterval = 0.5f;
+        public float packageBackupInterval = 0.65f;
         /// <summary>Bir önceliğe geçen botun en az kalma süresi (vurulma bozar).</summary>
         public float minPriorityStay = 1f;
         /// <summary>Paket kalma direnci (öncelik direnci amaca göre BotPackages.PriorityStay'de).</summary>
-        public float packageStay = 0.08f;
+        public float packageStay = 0.11f;
         /// <summary>Öncelik ve paket puanlarına eklenen ± rastgelelik.</summary>
-        public float decisionNoise = 0.05f;
+        public float decisionNoise = 0.04f;
         /// <summary>Rakip gözden kaybolduktan sonra TimeSinceSeen girdisinin 1'e ulaşması için geçen referans hafıza süresi (saniye).</summary>
         public float memoryDuration = 8f;
     }

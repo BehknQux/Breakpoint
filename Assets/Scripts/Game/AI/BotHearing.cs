@@ -48,7 +48,7 @@ namespace Breakpoint.Game
             if (intensity < ThresholdFor(context.Priority)) return;
 
             float radius = 2f + 0.25f * distance;
-            Vector3 reportedPos = position + RandomOffsetInCircle(radius);
+            Vector3 reportedPos = context.Grid.NearestWalkable(position + RandomOffsetInCircle(radius));
             float confidence = Mathf.Lerp(0.4f, 0.6f, intensity);
 
             // akış: Duyulan sesi hafızaya yaz
@@ -61,8 +61,7 @@ namespace Breakpoint.Game
         {
             if (!context.Self.Alive || victim != context.Self || attacker == null || attacker.Team == context.Self.Team) return;
 
-            Vector3 reportedPos = victim.transform.position - bulletDir * 12f;
-            context.Memory.Report(attacker, reportedPos, null, 0.6f, 12f, SenseKind.Hit, Time.time);
+            ReportShotDirection(attacker, victim, bulletDir, 0.6f, SenseKind.Hit);
             context.LastAttacker = attacker;
             context.LastAttackedAt = Time.time;
         }
@@ -73,10 +72,35 @@ namespace Breakpoint.Game
         {
             if (!context.Self.Alive || victim != context.Self || shooter == null || shooter.Team == context.Self.Team) return;
 
-            Vector3 reportedPos = victim.transform.position - bulletDir * 12f;
-            context.Memory.Report(shooter, reportedPos, null, 0.5f, 12f, SenseKind.NearMiss, Time.time);
+            ReportShotDirection(shooter, victim, bulletDir, 0.5f, SenseKind.NearMiss);
             context.LastAttacker = shooter;
             context.LastAttackedAt = Time.time;
+        }
+
+        /// <summary>Merminin geldiği yönde 12 m'lik kaba tahmini yazar; taze ve daha dar bir görme/ses kartı varsa ona dokunmaz.</summary>
+        void ReportShotDirection(Character shooter, Character victim, Vector3 bulletDir, float confidence, SenseKind source)
+        {
+            const float GuessDistance = 12f, FreshSeconds = 0.6f;
+            float now = Time.time;
+            foreach (var card in context.Memory.Cards)
+            {
+                if (card.Enemy == shooter && now - card.UpdatedAt < FreshSeconds &&
+                    (card.Source == SenseKind.Sight || card.Source == SenseKind.Hearing) &&
+                    card.Radius(now, context.Settings.memoryAreaGrowth) < GuessDistance)
+                {
+                    context.NoteThreat(shooter, card.Position, now);
+                    return;
+                }
+            }
+
+            // The bullet flew straight, so the shooter cannot be behind a wall: pull the guess closer until it sees us
+            Vector3 at = victim.transform.position;
+            float reach = GuessDistance;
+            while (reach > 2f && !context.Grid.LineOfSight(at - bulletDir * reach, at)) reach -= 2f;
+            context.NoteThreat(shooter, context.Grid.NearestWalkable(at - bulletDir * reach), now);
+
+            Vector3 reportedPos = context.Grid.NearestWalkable(victim.transform.position - bulletDir * GuessDistance);
+            context.Memory.Report(shooter, reportedPos, null, confidence, GuessDistance, source, now);
         }
 
         /// <summary>Ses türüne göre GameSettings'ten duyulabilir azami menzili döndürür.</summary>

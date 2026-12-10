@@ -22,6 +22,10 @@ namespace Breakpoint.Game
         float memoryFadeTime;
         /// <summary>Kapalı yol aramaları arasında yeniden kullanılan bota özel hücre maliyetleri.</summary>
         float[] coveredCosts;
+        /// <summary>Botun becerisi; beyin hazır olunca bir kez okunur.</summary>
+        float? skill;
+        /// <summary>Düşman olası alanının büyüme hızı; beceriyle birlikte okunur.</summary>
+        float areaGrowth;
 
         /// <summary>Yol listesinde botun şu an yürümekte olduğu noktanın sırası.</summary>
         int pathIndex;
@@ -41,6 +45,35 @@ namespace Breakpoint.Game
         public bool HasPath => pathIndex < path.Count;
         /// <summary>Yol üzerindeki sıradaki hedef noktayı, yol yoksa botun mevcut konumunu döndürür.</summary>
         public Vector3 NextPoint => HasPath ? path[pathIndex] : self.transform.position;
+        /// <summary>Yürürken bakılacak yer: rotada görülebilen en uzak nokta (en fazla 16 m); rota köşeden dönüyorsa orta ve pro botlar köşe kenarının biraz ötesine bakar.</summary>
+        /// <akış>Rotada uzağa bak</akış>
+        public Vector3 LookAheadPoint
+        {
+            get
+            {
+                Vector3 from = self.transform.position;
+                if (!HasPath) return from;
+                int seen = pathIndex;
+                bool corner = false;
+                // akış tekrar: Rotada 16 metreye kadar ilerideki noktalar için
+                for (int i = pathIndex; i < path.Count && HorizontalSqrDistance(from, path[i]) <= 16f * 16f; i++)
+                {
+                    // akış soru: Bu nokta duvarın arkasında mı kalıyor?
+                    if (!grid.LineOfSight(from, path[i]))
+                    {
+                        corner = i > pathIndex;
+                        break;
+                    }
+                    seen = i;
+                }
+                Vector3 point = path[seen];
+                // akış soru: Köşe mi var ve bot acemi değil mi? | Köşenin açılacağı tarafa kaydır
+                if (corner && skill >= 0.3f) point += (path[seen + 1] - point).normalized;
+                // a point underfoot swings the view wildly, so keep looking where we walk
+                if (MoveDir != Vector3.zero && HorizontalSqrDistance(from, point) < 1.5f * 1.5f) return from + MoveDir * 4f;
+                return point;
+            }
+        }
         /// <summary>Son hareketin yatay birim yönü; bot durduysa sıfırdır.</summary>
         public Vector3 MoveDir { get; private set; }
 
@@ -74,6 +107,7 @@ namespace Breakpoint.Game
             if (!replanRequested && now < nextRepath) return;
 
             Vector3 from = self.transform.position;
+            target = grid.NearestWalkable(target);
             bool covered = style == RouteStyle.Covered;
             bool needPath = replanRequested || !destination.HasValue || covered != coveredPath
                 || grid.Cell(target) != grid.Cell(destination.Value)
@@ -86,15 +120,26 @@ namespace Breakpoint.Game
             replanRequested = false;
             nextRepath = now + 0.5f;
             // akış: Yeni yol bul
-            Failed = !grid.FindPath(from, target, path, covered ? BuildCoveredCosts(from, target, now) : null);
+            Failed = !grid.FindPath(from, target, path, BuildCosts(from, target, covered, now));
             pathIndex = 0;
         }
 
-        /// <summary>Bot ile hedefin arasındaki dikdörtgeni 8 m genişletir ve kartların gördüğü hücrelerin maliyetini toplar.</summary>
-        /// <akış>Düşmanın gördüğü kareleri pahalı say</akış>
-        float[] BuildCoveredCosts(Vector3 from, Vector3 target, float now)
+        /// <summary>Beceriye göre yol maliyeti: acemi duvar dibi ve dar geçitten kaçınır, orta en kısadan gider, kapalı yolda düşman bilgisi eklenir.</summary>
+        /// <akış>Beceriye göre yol maliyeti</akış>
+        float[] BuildCosts(Vector3 from, Vector3 target, bool covered, float now)
         {
-            if (memory == null || memory.Cards.Count == 0) return null;
+            if (!skill.HasValue)
+            {
+                BotContext context = self.GetComponent<UtilityBrain>()?.Context;
+                if (context != null)
+                {
+                    skill = context.Aim.Skill;
+                    areaGrowth = context.Settings.memoryAreaGrowth;
+                }
+            }
+            bool novice = skill < 0.3f;
+            bool threats = covered && memory != null && memory.Cards.Count > 0;
+            if (!novice && !threats) return null;
 
             int size = grid.Size;
             if (coveredCosts == null || coveredCosts.Length != size * size)
@@ -102,6 +147,21 @@ namespace Breakpoint.Game
             else
                 System.Array.Clear(coveredCosts, 0, coveredCosts.Length);
 
+            // akış soru: Acemi mi? | Dar yerler pahalı, geniş ana hattan yürür
+            if (novice)
+                for (int x = 0; x < size; x++)
+                for (int z = 0; z < size; z++)
+                    if (grid.ClearRadiusAt(x, z) == 1) coveredCosts[x * size + z] = 1.5f;
+
+            if (threats) BuildCoveredCosts(from, target, now);
+            return coveredCosts;
+        }
+
+        /// <summary>Bot ile hedefin arasındaki dikdörtgeni 8 m genişletir ve kartların gördüğü hücrelerin maliyetini toplar.</summary>
+        /// <akış>Düşmanın gördüğü kareleri pahalı say</akış>
+        void BuildCoveredCosts(Vector3 from, Vector3 target, float now)
+        {
+            int size = grid.Size;
             Vector2Int start = grid.Cell(from), end = grid.Cell(target);
             int minX = Mathf.Max(0, Mathf.Min(start.x, end.x) - 8);
             int maxX = Mathf.Min(size - 1, Mathf.Max(start.x, end.x) + 8);
@@ -114,8 +174,15 @@ namespace Breakpoint.Game
                 float confidence = card.Confidence(now, memoryFadeTime);
                 if (confidence < 0.2f) continue;
                 grid.AddVisibleCosts(card.Position, minX, maxX, minZ, maxZ, 4f * confidence, coveredCosts);
+
+                // akış soru: Pro mu? | Düşmanın olabileceği bölge de pahalı
+                if (!(skill >= 0.7f)) continue;
+                float radius = Mathf.Min(10f, card.Radius(now, areaGrowth));
+                for (int x = minX; x <= maxX; x++)
+                for (int z = minZ; z <= maxZ; z++)
+                    if (HorizontalSqrDistance(ArenaGrid.Center(x, z), card.Position) <= radius * radius)
+                        coveredCosts[x * size + z] += 2f * confidence;
             }
-            return coveredCosts;
         }
 
         /// <summary>Mevcut yolu, hedefi ve yeniden yol hesaplama zamanlayıcısını temizleyerek botu hemen durdurur.</summary>

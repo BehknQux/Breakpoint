@@ -15,6 +15,50 @@ namespace Breakpoint.Game
     /// <summary>Paketler için botun bildiği yürünebilir hücrelerden ortak yer seçer.</summary>
     public static class SpotPicker
     {
+        /// <summary>Bütün aktif tehditlerin görüş hattı dışındaki en yakın yürünebilir nokta; yoksa false.</summary>
+        public static bool TryFindSafeCover(BotContext c, float maxDist, out Vector3 spot) =>
+            TryFindNearest(c, maxDist, null, out spot);
+
+        /// <summary>Birincil tehdidi gören ama diğer aktif tehditlerden gizli en yakın nokta; başka tehdit yoksa false.</summary>
+        public static bool TryFindIsolation(BotContext c, Character primary, float maxDist, out Vector3 spot)
+        {
+            spot = default;
+            return c.Threats.Count >= 2 && c.Threats.Exists(t => t.Enemy == primary)
+                && TryFindNearest(c, maxDist, primary, out spot);
+        }
+
+        /// <summary>Yakındaki hücreleri tarar; primary dışındaki hiçbir tehdidin görmediği (primary'yi ise gören) en yakınını seçer.</summary>
+        static bool TryFindNearest(BotContext c, float maxDist, Character primary, out Vector3 spot)
+        {
+            spot = default;
+            if (c.Threats.Count == 0) return false;
+            Vector3 self = c.Self.transform.position;
+            Vector2Int center = c.Grid.Cell(self);
+            int r = Mathf.CeilToInt(maxDist);
+            float bestSqr = maxDist * maxDist;
+            bool found = false;
+            for (int x = center.x - r; x <= center.x + r; x++)
+            for (int z = center.y - r; z <= center.y + r; z++)
+            {
+                if (!c.Grid.IsWalkable(x, z)) continue;
+                Vector3 candidate = ArenaGrid.Center(x, z);
+                float sqr = PackageUtil.HorizontalSqrDistance(self, candidate);
+                if (sqr > bestSqr) continue;
+                bool fits = true;
+                foreach (var threat in c.Threats)
+                {
+                    if (c.Grid.LineOfSight(threat.Position, candidate) == (threat.Enemy == primary)) continue;
+                    fits = false;
+                    break;
+                }
+                if (!fits) continue;
+                bestSqr = sqr;
+                spot = candidate;
+                found = true;
+            }
+            return found;
+        }
+
         /// <summary>Arama halkasından en fazla 40 farklı aday seçip gizlilik, görüş ve yakınlık puanıyla sıralar.</summary>
         /// <akış>Yer seç</akış>
         public static bool TryPick(BotContext c, SpotQuery q, out Vector3 spot)

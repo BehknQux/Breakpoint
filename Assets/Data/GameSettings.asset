@@ -31,9 +31,9 @@ MonoBehaviour:
   moveSpeed: 4.5
   strafeSpeed: 0.85
   backpedalSpeed: 0.7
-  damage: 20
+  damage: 10
   range: 25
-  fireInterval: 0.25
+  fireInterval: 0.1
   viewAngle: 80
   scanInterval: 0.1
   noticeBaseRate: 5
@@ -61,8 +61,8 @@ MonoBehaviour:
   decideInterval: 0.25
   currentBonus: 0.1
   priorityBackupInterval: 1
-  packageBackupInterval: 0.5
+  packageBackupInterval: 0.65
   minPriorityStay: 1
-  packageStay: 0.08
-  decisionNoise: 0.05
+  packageStay: 0.11
+  decisionNoise: 0.04
   memoryDuration: 8

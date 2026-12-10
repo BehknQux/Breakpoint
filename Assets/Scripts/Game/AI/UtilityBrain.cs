@@ -53,8 +53,11 @@ namespace Breakpoint.Game
         float nextPriorityDecision, nextPackageDecision;
         float nextSearchMarkAt, nextBoardPostAt;
         float priorityLockedUntil;
+        float nextHearingBellAt;
         bool initialDecision = true;
         bool hasPriority;
+        float reflexAt = float.PositiveInfinity, reflexUntil;
+        Vector3? reflexSpot;
 
         float lastHitAt, lastHealth;
         bool hadTarget;
@@ -109,6 +112,9 @@ namespace Breakpoint.Game
 
             // akış: Etrafına bak | Görünür rakipleri fark et ve hafızayı güncelle
             senses.Sense(now);
+            // akış: Görünen düşmanları aktif tehdit listesine yaz
+            foreach (var enemy in Context.VisibleEnemies)
+                if (enemy != null && enemy.Alive) Context.NoteThreat(enemy, enemy.transform.position, now);
             if (now >= nextSearchMarkAt)
             {
                 nextSearchMarkAt = now + 0.25f;
@@ -121,8 +127,10 @@ namespace Breakpoint.Game
             // akış: Zamanı gelen kararı al
             ThinkWhenDue(now);
 
-            // akış: Seçili paketi çalıştır
-            CurrentPackage?.Tick(Context, dt);
+            // akış soru: Vurulma refleksi bacakları devraldı mı? | Paket silinmez, yalnızca bu sırada yürütülmez
+            if (!TickHitReflex(now))
+                // akış: Seçili paketi çalıştır
+                CurrentPackage?.Tick(Context, dt);
             if (Context.Package != null && now >= nextBoardPostAt)
             {
                 nextBoardPostAt = now + 0.5f;
@@ -131,6 +139,56 @@ namespace Breakpoint.Game
             // akış: Paketin ateş kuralını uygula ve hareketi yürüt
             hands.Tick(CurrentPackage, dt);
             Context.Mover.Tick(dt);
+        }
+
+        /// <summary>Vurulan botu çapraz ateşte açı izolasyonuna, yoksa güvenli sipere yürütür; yürütürken true döner.</summary>
+        /// <akış>Vurulma refleksi</akış>
+        bool TickHitReflex(float now)
+        {
+            // akış soru: Refleks vakti geldi mi ve bot zaten sipere koşmuyor mu?
+            if (now >= reflexAt)
+            {
+                reflexAt = float.PositiveInfinity;
+                if (!reflexSpot.HasValue && TryPickReflexSpot(now, out Vector3 spot, out Vector3 look))
+                {
+                    reflexSpot = spot;
+                    reflexUntil = now + 2f;
+                    Context.LookPoint = look;
+                    if (CurrentPackage is AttackPackage) AttackPackage.TakeCover(Context, spot, look);
+                    Context.Mover.Stop();
+                }
+            }
+            if (!reflexSpot.HasValue) return false;
+
+            Context.Mover.MoveTo(reflexSpot.Value, RouteStyle.Shortest);
+            // akış soru: Sipere vardı, yol bitti ya da süre doldu mu?
+            if (now < reflexUntil && Context.Mover.HasPath &&
+                PackageUtil.HorizontalSqrDistance(Context.Self.transform.position, reflexSpot.Value) > 0.36f)
+                return true;
+            reflexSpot = null;
+            Context.Mover.Stop();
+            return false;
+        }
+
+        /// <summary>Önce hedefi tek başına bırakan açıyı, olmazsa tam güvenli siperi arar; açıkta kalındıysa false.</summary>
+        bool TryPickReflexSpot(float now, out Vector3 spot, out Vector3 look)
+        {
+            const float ReflexReach = 6f;
+            spot = look = default;
+            Context.PruneThreats(now);
+            if (Context.Threats.Count == 0) return false;
+
+            Character first = Context.HasTarget ? Context.Target : Context.LastAttacker;
+            int primary = Mathf.Max(0, Context.Threats.FindIndex(t => t.Enemy == first));
+            look = Context.Threats[primary].Position;
+            if (SpotPicker.TryFindIsolation(Context, Context.Threats[primary].Enemy, ReflexReach, out spot)) return true;
+            foreach (var threat in Context.Threats)
+            {
+                if (!SpotPicker.TryFindIsolation(Context, threat.Enemy, ReflexReach, out spot)) continue;
+                look = threat.Position;
+                return true;
+            }
+            return SpotPicker.TryFindSafeCover(Context, ReflexReach, out spot);
         }
 
         /// <summary>Can, hasar, çekirdek, hedef ve paket durumundaki geçişleri zile yazar.</summary>
@@ -142,6 +200,8 @@ namespace Breakpoint.Game
             if (hitAt != lastHitAt)
             {
                 priorityLockedUntil = now;
+                // Novices react later, but everyone reacts
+                reflexAt = Mathf.Min(reflexAt, now + Mathf.Lerp(0.5f, 0.1f, Personality.Skill));
                 Ring(BellLayer.Priority, BellReaction.Shortest, "Vuruldum", hitAt);
             }
             lastHitAt = hitAt;
@@ -216,8 +276,12 @@ namespace Breakpoint.Game
                 Ring(BellLayer.Priority, BellReaction.Full, "Yeni düşman fark edildi", now);
             else if (!known && source == SenseKind.Team)
                 Ring(BellLayer.Priority, BellReaction.None, "Takım haberi", now);
-            else if (source == SenseKind.Hearing)
+            else if (source == SenseKind.Hearing && now >= nextHearingBellAt)
+            {
+                // Sürekli adım sesi botu durmadan yeniden karar aldırmasın
+                nextHearingBellAt = now + 0.4f;
                 Ring(BellLayer.Package, BellReaction.Full, "Süzgeçten geçen ses", now);
+            }
         }
 
         /// <summary>Unutulan kartın zilini çalar ve kartın giriş kayıtlarını siler.</summary>
@@ -365,7 +429,8 @@ namespace Breakpoint.Game
             {
                 if (package.Priority != priority) continue;
                 float score = package.Score(Context) * BotPackages.PackageWeight(Personality.Goal, Personality.Method, package);
-                if (package == current) score += Context.Settings.packageStay;
+                // Yeni biten paket kalma bonusu almaz
+                if (package == current && !packageWasFinished) score += Context.Settings.packageStay;
                 score += DecisionNoise();
                 scoredPackages.Add((package, score));
                 if (score > bestScore)
@@ -422,6 +487,8 @@ namespace Breakpoint.Game
             ClearBell();
             initialDecision = true;
             hasPriority = false;
+            reflexAt = float.PositiveInfinity;
+            reflexSpot = null;
             lastHitAt = Context.Self.LastHitAt;
             lastHealth = BotSignals.Health(Context);
             hadTarget = wasCarrying = packageWasInvalid = packageWasFinished = false;

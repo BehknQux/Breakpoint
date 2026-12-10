@@ -3,6 +3,20 @@ using UnityEngine;
 
 namespace Breakpoint.Game
 {
+    /// <summary>Telsizden yapılabilecek takım çağrıları.</summary>
+    public enum TeamEventKind { AllGood, NeedHelp, TowerUnderAttack, Pushing, Retreating }
+
+    /// <summary>Tek bir telsiz çağrısı: gönderen, konum, zaman, duyulma ve geçerlilik anı; yardım çağrısında bilinen düşman.</summary>
+    public struct TeamEvent
+    {
+        public TeamEventKind Kind;
+        public Character Sender;
+        public Vector3 Position;
+        public float Time, VisibleAt, ExpiresAt;
+        public Character Enemy;
+        public Vector3 EnemyPosition;
+    }
+
     /// <summary>
     /// Tek bir takımın ortak karar panosu (GDD 8.3.11).
     /// Her bot yaptığı işi ve hedef yerini telsiz gecikmesiyle panoya yazar; diğer botlar sahiplenme, kalabalık ve boşluk için burayı okur.
@@ -29,7 +43,51 @@ namespace Breakpoint.Game
         readonly Dictionary<Character, BotEntry> entries = new Dictionary<Character, BotEntry>();
         readonly Dictionary<(Character bot, Core core), float> reclaimBlockedUntil = new Dictionary<(Character, Core), float>();
 
+        readonly List<TeamEvent> events = new List<TeamEvent>();
+
         TeamBoard() { }
+
+        /// <summary>Çağrıyı telsiz gecikmesiyle yayınlar; aynı kişinin süren aynı çağrısı tazelenir, duyulma anı geri atılmaz.</summary>
+        public void Raise(TeamEvent e, float now, float delay, float duration)
+        {
+            e.Time = now;
+            e.VisibleAt = now + delay;
+            for (int i = events.Count - 1; i >= 0; i--)
+            {
+                TeamEvent old = events[i];
+                bool same = old.Sender == e.Sender && old.Kind == e.Kind;
+                if (same && now < old.ExpiresAt) e.VisibleAt = Mathf.Min(e.VisibleAt, old.VisibleAt);
+                if (same || now >= old.ExpiresAt) events.RemoveAt(i);
+            }
+            e.ExpiresAt = Mathf.Max(now, e.VisibleAt) + duration;
+            events.Add(e);
+        }
+
+        /// <summary>Askerin duyduğu, başkasına ait en yakın geçerli çağrıyı verir; beceri düştükçe çağrı daha geç fark edilir.</summary>
+        public bool TryRead(Character asker, TeamEventKind kind, float skill, float now, out TeamEvent found, float maxDist = float.MaxValue)
+        {
+            found = default;
+            float lag = Mathf.Lerp(1.5f, 0f, skill);
+            float bestSqr = float.MaxValue;
+            foreach (TeamEvent e in events)
+            {
+                if (e.Kind != kind || e.Sender == asker || e.Sender == null || !e.Sender.Alive) continue;
+                if (now < e.VisibleAt + lag || now >= e.ExpiresAt) continue;
+                float sqr = PackageUtil.HorizontalSqrDistance(asker.transform.position, e.Position);
+                if (sqr >= bestSqr || Mathf.Sqrt(sqr) > maxDist) continue;
+                bestSqr = sqr;
+                found = e;
+            }
+            return bestSqr < float.MaxValue;
+        }
+
+        /// <summary>Takımda süren (henüz duyulmamış olsa da) bir çağrı var mı.</summary>
+        public bool HasActive(TeamEventKind kind, float now)
+        {
+            foreach (TeamEvent e in events)
+                if (e.Kind == kind && now < e.ExpiresAt && e.Sender != null && e.Sender.Alive) return true;
+            return false;
+        }
 
         /// <summary>Verilen takımın ortak panosunu döndürür; yoksa oluşturur.</summary>
         public static TeamBoard For(int team)
@@ -49,12 +107,17 @@ namespace Breakpoint.Game
             {
                 board.entries.Clear();
                 board.reclaimBlockedUntil.Clear();
+                board.events.Clear();
             }
             Boards.Clear();
         }
 
         /// <summary>Ölen botun kaydını siler; yeniden doğunca eski işi (ör. çekirdek sahipliği) panoda kalmasın.</summary>
-        public void Remove(Character bot) => entries.Remove(bot);
+        public void Remove(Character bot)
+        {
+            entries.Remove(bot);
+            events.RemoveAll(e => e.Sender == bot);
+        }
 
         /// <summary>Botun şu anki paketini ve hedef yerini panoya yazar; kayıt gecikme süresi dolunca diğerlerine görünür.</summary>
         /// <akış>Panoya yaz</akış>

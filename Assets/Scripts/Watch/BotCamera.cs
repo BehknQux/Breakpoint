@@ -5,8 +5,8 @@ using UnityEngine.InputSystem;
 namespace Breakpoint.Watch
 {
     /// <summary>
-    /// İzleme kamerasını serbest uçuş ile bir botun kendi gözü (birinci şahıs) arasında geçirir.
-    /// Bota tıklayınca kamera botun göz hizasına oturur ve botun baktığı yöne bakar; Esc ya da sağ tık serbest kameraya döner, Tab sıradaki bota geçer.
+    /// Serbest uçuş ve bot izleme arasında geçiş yapar.
+    /// V kamera modunu değiştirir, Tab sıradaki bota geçer, Esc veya sağ tık serbest kameraya döner.
     /// </summary>
     [RequireComponent(typeof(FreeCamera), typeof(Camera))]
     public sealed class BotCamera : MonoBehaviour
@@ -14,8 +14,11 @@ namespace Breakpoint.Watch
         /// <summary>İzlenen botun kendi gövdesinin taşındığı katman; kamera bu katmanı çizmez, böylece gövde görüşü kapatmaz.</summary>
         const int HiddenLayer = 31;
 
-        /// <summary>Şu an gözünden bakılan bot; serbest kamerada null.</summary>
+        /// <summary>Şu an izlenen bot; serbest kamerada null.</summary>
         public Character Watched { get; private set; }
+        UtilityBrain watchedBrain;
+
+        public bool ThirdPerson { get; private set; } = true;
 
         /// <summary>Bot izlenirken kapatılan serbest uçuş kamerası.</summary>
         FreeCamera free;
@@ -40,7 +43,7 @@ namespace Breakpoint.Watch
 
         void Start() => match = FindAnyObjectByType<MatchManager>();
 
-        /// <summary>Serbest kamerada tıklanan botu seçer; izlerken Esc/sağ tık ile çıkar, Tab ile sıradaki bota geçer.</summary>
+        /// <summary>Serbest kamerada bot seçimini ve izleme sırasında kullanılan kısayolları işler.</summary>
         void Update()
         {
             var kb = Keyboard.current;
@@ -51,6 +54,7 @@ namespace Breakpoint.Watch
             {
                 if (kb.escapeKey.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame) StopWatching();
                 else if (kb.tabKey.wasPressedThisFrame) WatchNext();
+                else if (kb.vKey.wasPressedThisFrame) ToggleViewMode();
                 return;
             }
 
@@ -66,13 +70,43 @@ namespace Breakpoint.Watch
             }
         }
 
-        /// <summary>Kamerayı izlenen botun gözüne ve baktığı yöne oturtur; botlar Update'te hareket ettiği için LateUpdate'te yapılır.</summary>
+        /// <summary>Botun hareketi tamamlandıktan sonra kamerayı seçili moda göre konumlandırır.</summary>
         void LateUpdate()
         {
-            if (Watched != null) transform.SetPositionAndRotation(Watched.Eye, Watched.transform.rotation);
+            if (Watched == null) return;
+
+            Transform bot = Watched.transform;
+            Vector3 eye = Watched.Eye;
+            if (!ThirdPerson)
+            {
+                BotAim aim = watchedBrain != null ? watchedBrain.Context?.Aim : null;
+                Quaternion rot = aim != null
+                    ? Quaternion.Euler(-aim.ViewPitch, aim.ViewYaw, 0f)
+                    : bot.rotation;
+                transform.SetPositionAndRotation(eye, rot);
+                return;
+            }
+
+            Vector3 forward = bot.forward;
+            Vector3 pivot = eye + Vector3.up * 0.25f + bot.right * 0.55f;
+            Vector3 direction = -forward;
+            const float distance = 3.4f;
+            float nearestObstacle = float.PositiveInfinity;
+            foreach (var hit in Physics.SphereCastAll(pivot, 0.2f, direction, distance, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.collider.transform.IsChildOf(bot)) continue;
+                nearestObstacle = Mathf.Min(nearestObstacle, hit.distance);
+            }
+
+            float cameraDistance = float.IsPositiveInfinity(nearestObstacle)
+                ? distance
+                : Mathf.Max(0.4f, nearestObstacle - 0.15f);
+            Vector3 position = pivot + direction * cameraDistance;
+            Vector3 lookTarget = eye + forward * 25f;
+            transform.SetPositionAndRotation(position, Quaternion.LookRotation(lookTarget - position));
         }
 
-        /// <summary>Verilen botun gözünden bakmaya başlar; panel kullanılabilsin diye imleci serbest bırakır.</summary>
+        /// <summary>Verilen botu izlemeye başlar ve panel için imleci serbest bırakır.</summary>
         public void Watch(Character c)
         {
             if (c == null) return;
@@ -81,20 +115,34 @@ namespace Breakpoint.Watch
                 freePos = transform.position;
                 freeRot = transform.rotation;
             }
-            else Unhide();
+            Unhide();
 
             Watched = c;
+            watchedBrain = c.GetComponent<UtilityBrain>();
             free.enabled = false;
             Cursor.lockState = CursorLockMode.None;
+            if (!ThirdPerson) HideWatchedRenderers();
+        }
 
+        public void SetThirdPerson(bool thirdPerson)
+        {
+            if (ThirdPerson == thirdPerson) return;
+            ThirdPerson = thirdPerson;
+            if (ThirdPerson) Unhide();
+            else if (Watched != null) HideWatchedRenderers();
+        }
+
+        public void ToggleViewMode() => SetThirdPerson(!ThirdPerson);
+
+        void HideWatchedRenderers()
+        {
             // Includes the shot tracer: drawn from the eye it would fill the screen as a wedge.
-            hidden = c.GetComponentsInChildren<Renderer>();
+            hidden = Watched.GetComponentsInChildren<Renderer>(true);
             hiddenLayers = new int[hidden.Length];
             for (int i = 0; i < hidden.Length; i++)
-            {
                 hiddenLayers[i] = hidden[i].gameObject.layer;
-                hidden[i].gameObject.layer = HiddenLayer;
-            }
+            foreach (var renderer in hidden)
+                renderer.gameObject.layer = HiddenLayer;
         }
 
         /// <summary>Maç listesinde izlenen bottan sonraki bota geçer.</summary>
@@ -111,6 +159,7 @@ namespace Breakpoint.Watch
             if (Watched == null) return;
             Unhide();
             Watched = null;
+            watchedBrain = null;
             transform.SetPositionAndRotation(freePos, freeRot);
             free.enabled = true;
         }

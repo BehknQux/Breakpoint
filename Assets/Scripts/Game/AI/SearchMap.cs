@@ -115,7 +115,9 @@ namespace Breakpoint.Game
                 float dist = PackageUtil.HorizontalDistance(botPos, p);
                 float proximity = Mathf.Clamp01(1f - dist / 60f);
                 float cardBonus = HasNearbyCard(p, cards, 12f) ? 0.3f : 0f;
-                float score = normAge * 0.7f + proximity * 0.3f + cardBonus;
+                // Öndeki adaylara küçük pay: arama başında durduk yere sırt dönülmesin
+                float frontBonus = Vector3.Dot(bot.transform.forward, (p - botPos).normalized) > 0.2f ? 0.15f : 0f;
+                float score = normAge * 0.7f + proximity * 0.3f + cardBonus + frontBonus;
 
                 if (score > bestScore)
                 {

@@ -12,8 +12,8 @@ namespace Breakpoint.Game
     // a player later — GDD 8.1) only calls these methods.
     public sealed class Character : MonoBehaviour
     {
-        /// <summary>Karakterin göz ve namlu yüksekliği (0.8 m); 1 metrelik blokların altında kaldığı için duvarlar tam siper sağlar.</summary>
-        public const float EyeHeight = 0.8f; // below 2 m block tops, so blocks are full cover
+        /// <summary>Karakterin göz ve namlu yüksekliği (1.45 m); 2 metrelik blokların altında kaldığı için duvarlar tam siper sağlar.</summary>
+        public const float EyeHeight = 1.45f; // below 2 m block tops, so blocks are full cover
         /// <summary>Telemetride yazılan silah adı; şimdilik tek silah var.</summary>
         const string Weapon = "rifle";
 
@@ -36,6 +36,12 @@ namespace Breakpoint.Game
 
         /// <summary>Karakter öldüğünde kurban ve katil bilgisiyle tetiklenen olay; MatchManager bunu dinleyip skor tutar ve yeniden doğuş başlatır.</summary>
         public event Action<Character, Character> Died; // victim, killer
+        /// <summary>Karakter yeniden doğduğunda tetiklenen olay; BotAnimator ölüm duruşunu sıfırlamak için dinler.</summary>
+        public event Action<Character> Respawned;
+        /// <summary>Her atışta ışının çıkışı, bitiş noktası ve vurulan karakterle (yoksa null) tetiklenen olay; görsel efektler dinler.</summary>
+        public event Action<Vector3, Vector3, Character> Fired; // origin, end, hit
+        /// <summary>True ise ölümde gövde görselleri açık kalır, böylece ölüm animasyonu görünür.</summary>
+        public bool KeepVisualsOnDeath { get; set; }
 
         /// <summary>Can, hız, hasar, menzil ve can yenilenmesi gibi değerleri sağlayan oyun ayarları.</summary>
         GameSettings settings;
@@ -43,10 +49,6 @@ namespace Breakpoint.Game
         Renderer[] renderers;
         /// <summary>Karakterin fiziksel çarpışma kapsülü; ölüyken ışın ve çarpışma almaması için kapatılır.</summary>
         Collider body;
-        /// <summary>Atış anında namludan isabet noktasına 0.05 saniye boyunca çizilen görsel mermi izi; başsız (batch) modda oluşturulmaz.</summary>
-        LineRenderer tracer;
-        /// <summary>Mermi izi çizgisinin ekrandan silineceği oyun zamanı.</summary>
-        float tracerUntil;
         /// <summary>Karakterin en son hasar aldığı an; can yenilenmesi için bekleme süresini ölçer.</summary>
         float lastHitAt;
 
@@ -64,29 +66,22 @@ namespace Breakpoint.Game
         int yawIndex;
         float nextYawSample;
 
-        /// <summary>MatchManager botu kurarken çağrılır; takım, kimlik ve canı atar, görsellerle çarpıştırıcıyı önbelleğe alır ve ekranlı modda mermi izini ekler.</summary>
-        public void Init(int team, string playerId, GameSettings s, string matchId)
+        /// <summary>MatchManager botu kurarken çağrılır; takım, kimlik ve canı atar, görsellerle çarpıştırıcıyı önbelleğe alır.</summary>
+        public void Init(int team, string playerId, GameSettings s, string matchId, Material tracerMaterial = null)
         {
             Team = team; PlayerId = playerId; settings = s;
             this.matchId = matchId;
             sessionId = $"s_{playerId}_1"; // shortcut: one session per bot until sessions exist (GDD 8.7)
             Health = s.maxHealth;
+            Debug.Assert(ZoneAt(1.45f, 0f) == BodyZone.Head && ZoneAt(1f, 0f) == BodyZone.Torso
+                && ZoneAt(1f, 0.3f) == BodyZone.Limb && ZoneAt(0.3f, 0f) == BodyZone.Limb);
             renderers = GetComponentsInChildren<Renderer>();
             body = GetComponent<Collider>();
-            if (!Application.isBatchMode)
-            {
-                tracer = gameObject.AddComponent<LineRenderer>();
-                tracer.widthMultiplier = 0.05f;
-                tracer.positionCount = 2;
-                tracer.sharedMaterial = renderers[0].sharedMaterial;
-                tracer.enabled = false;
-            }
         }
 
-        /// <summary>Her kare süresi dolan mermi izini kapatır ve açıksa hasarsız geçen süre dolduktan sonra canı yavaşça yeniler.</summary>
+        /// <summary>Her kare, açıksa hasarsız geçen süre dolduktan sonra canı yavaşça yeniler.</summary>
         void Update()
         {
-            if (tracer != null && tracer.enabled && Time.time >= tracerUntil) tracer.enabled = false;
             if (Alive && settings.regenRate > 0f && Time.time - lastHitAt > settings.regenDelay)
                 Health = Mathf.Min(settings.maxHealth, Health + settings.regenRate * Time.deltaTime);
 
@@ -148,13 +143,14 @@ namespace Breakpoint.Game
             return Mathf.Abs(Mathf.DeltaAngle(y, targetYaw));
         }
 
-        /// <summary>Göz hizasından verilen yaw açısı yönünde menzil boyunca ışın atar, 0.05 saniyelik mermi izi çizer ve canlı bir karakter vurulursa hasar verip onu döndürür.</summary>
+        /// <summary>Göz hizasından verilen yaw ve pitch (yukarı pozitif) yönünde menzil boyunca ışın atar, atışı Fired olayıyla duyurur ve canlı bir karakter vurulursa vurulan bölgeye göre hasar verip onu döndürür.</summary>
         /// <akış>Ateş et</akış>
-        // Fires along the given yaw. Returns the character hit, or null.
-        public Character Fire(float yaw, Character aimedAt = null)
+        // Fires along the given yaw and pitch (degrees, positive = up). Returns the character hit, or null.
+        public Character Fire(float yaw, Character aimedAt = null, float pitch = 0f)
         {
             float turned = Mathf.Abs(Mathf.DeltaAngle(yawHistory[yawIndex], Yaw)); // oldest sample
-            Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+            Vector3 dir = Quaternion.Euler(-pitch, yaw, 0f) * Vector3.forward;
+            Vector3 flatDir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward; // hit/near-miss listeners think on the ground plane
             Vector3 end = Eye + dir * settings.range;
             Character hit = null;
             // akış: Nişan alınan yöne ışın at, ne vurduğuna bak
@@ -164,12 +160,8 @@ namespace Breakpoint.Game
                 hit = info.collider.GetComponentInParent<Character>();
                 if (hit != null && (hit == this || !hit.Alive)) hit = null;
             }
-            // akış: Mermi izini ekranda göster
-            if (tracer != null)
-            {
-                tracer.SetPosition(0, Eye); tracer.SetPosition(1, end);
-                tracer.enabled = true; tracerUntil = Time.time + 0.05f;
-            }
+            // akış: Atışı görsel efektlere bildir
+            Fired?.Invoke(Eye, end, hit);
             Character target = hit != null ? hit : aimedAt;
             // akış: Atış bilgisini kaydet
             Emit(new ShotEvent
@@ -185,13 +177,28 @@ namespace Breakpoint.Game
             // akış soru: Birini vurdu mu?
             if (hit != null)
             {
-                // akış: Vurulana hasar ver ve isabeti duyur
-                hit.TakeDamage(settings.damage, this);
-                PerceptionBus.RaiseHit(this, hit, dir);
+                // akış: Vurulan bölgeye göre (kafa, gövde, kol-bacak) hasar ver ve isabeti duyur
+                Vector3 to = hit.transform.position - Eye;
+                float side = Mathf.Abs(to.x * flatDir.z - to.z * flatDir.x); // how far from the body's centre line the ray passes
+                BodyZone zone = ZoneAt(end.y - hit.transform.position.y, side);
+                hit.TakeDamage(settings.damage * (zone == BodyZone.Head ? settings.headDamageMultiplier
+                    : zone == BodyZone.Torso ? settings.torsoDamageMultiplier
+                    : settings.limbDamageMultiplier), this);
+                PerceptionBus.RaiseHit(this, hit, flatDir);
             }
             // akış: Vuramadığı canlı rakipler için yakından geçen mermi kontrolü
-            RaiseNearMisses(dir, end, hit);
+            RaiseNearMisses(flatDir, end, hit);
             return hit;
+        }
+
+        enum BodyZone { Head, Torso, Limb }
+
+        /// <summary>Vuruşun ayaklardan yüksekliği ve gövde ekseninden yana uzaklığına göre vücut bölgesi (1.6 m'lik kapsül).</summary>
+        // shortcut: zones are bands on the capsule, not bone colliders; use bone hitboxes when poses (crouch) exist.
+        static BodyZone ZoneAt(float height, float side)
+        {
+            if (height >= 1.3f) return side <= 0.2f ? BodyZone.Head : BodyZone.Limb;
+            return height >= 0.65f && side <= 0.23f ? BodyZone.Torso : BodyZone.Limb;
         }
 
         /// <summary>Atış ışını parçasına nearMissDistance'tan yakın olan canlı rakiplere NearMiss olayı gönderir.</summary>
@@ -242,7 +249,8 @@ namespace Breakpoint.Game
                     killer_id = attackerId, victim_id = PlayerId, weapon = Weapon,
                     x = transform.position.x, y = transform.position.z,
                 });
-                SetVisible(false);
+                if (KeepVisualsOnDeath) body.enabled = false;
+                else SetVisible(false);
                 Died?.Invoke(this, attacker);
             }
         }
@@ -256,14 +264,20 @@ namespace Breakpoint.Game
             lastSamplePos = position; lastSampleTime = Time.time; // teleport must not read as speed
             for (int i = 0; i < yawHistory.Length; i++) yawHistory[i] = yaw;
             Emit(new RespawnEvent { x = position.x, y = position.z });
+            Respawned?.Invoke(this);
         }
 
-        /// <summary>Karakterin çarpıştırıcısını, tüm görsellerini ve kapanırken mermi izini topluca açıp kapatır.</summary>
+        /// <summary>Test senaryoları için canı [1, maxHealth] aralığında ayarlar; markRecentHit true ise az önce vurulmuş sayılır ve yenilenme beklemeye girer.</summary>
+        public void SetHealth(float health, bool markRecentHit = false)
+        {
+            Health = Mathf.Clamp(health, 1f, settings.maxHealth);
+            if (markRecentHit) lastHitAt = Time.time;
+        }
+
+        /// <summary>Karakterin çarpıştırıcısını ve tüm görsellerini topluca açıp kapatır.</summary>
         void SetVisible(bool on)
         {
             body.enabled = on;
-            foreach (var r in renderers) r.enabled = on;
-            if (tracer != null && !on) tracer.enabled = false;
-        }
+            foreach (var r in renderers) r.enabled = on;        }
     }
 }

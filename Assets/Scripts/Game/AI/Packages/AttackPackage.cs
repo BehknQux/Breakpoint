@@ -9,6 +9,7 @@ namespace Breakpoint.Game
         const float ShadowSameSpotSqr = 2f * 2f;
         const float ShadowMinShiftSqr = 4f * 4f;
         const float ShadowSearchWindow = 0.6f;
+        const float ShadowFireHoldWindow = 0.8f;
 
         /// <inheritdoc/>
         public override string Id => "attack";
@@ -21,11 +22,24 @@ namespace Breakpoint.Game
         /// <inheritdoc/>
         public override RouteStyle Route => RouteStyle.Shortest;
 
-        /// <summary>Canlı ve görünür bir hedef varsa çalışabilir.</summary>
-        public override bool CanRun(BotContext c) => c.HasTarget;
+        /// <summary>Canlı ve görünür bir hedef varsa, ya da siper döngüsünde hedef kısa süreliğine gözden çıktıysa çalışabilir.</summary>
+        public override bool CanRun(BotContext c) => c.HasTarget || InPeek(c);
 
-        /// <summary>Sabit yüksek saldırı puanı (0.9).</summary>
-        public override float Score(BotContext c) => 0.9f;
+        /// <summary>Siper döngüsünü bırakır.</summary>
+        public override void Exit(BotContext c) => c.Peek = PeekPhase.None;
+
+        static bool InPeek(BotContext c) =>
+            c.Peek != PeekPhase.None && c.PeekEnemy != null && c.PeekEnemy.Alive && Time.time < c.PeekExpires;
+
+        /// <summary>Hedef menzil payının dışındaysa yaklaşmaya öncelik verir.</summary>
+        public override float Score(BotContext c)
+        {
+            if (c.HasTarget && PackageUtil.HorizontalDistance(c.Self.transform.position, c.Target.transform.position)
+                > c.Settings.range + 1.5f)
+                return 0f;
+
+            return 0.9f;
+        }
 
         /// <summary>Yeni çatışma başında yönteme özel geçici durumları sıfırlar.</summary>
         public override void Enter(BotContext c)
@@ -42,12 +56,20 @@ namespace Breakpoint.Game
             state.HitRunPhase = HitAndRunPhase.Burst;
             state.HitRunBurstCount = 0;
             state.HitRunLastFireTime = c.Aim.LastFireTime;
+            c.Peek = PeekPhase.None;
         }
 
         /// <summary>Botun yöntemine göre hareketi ve ateş iznini yönetir.</summary>
         /// <akış>Saldır</akış>
         public override void Tick(BotContext c, float dt)
         {
+            // akış soru: Siper döngüsü sürüyor mu?
+            if (InPeek(c))
+            {
+                TickPeek(c);
+                return;
+            }
+            c.Peek = PeekPhase.None;
             // akış soru: Hedef yok mu?
             if (!c.HasTarget) return;
 
@@ -55,6 +77,8 @@ namespace Breakpoint.Game
             {
                 case Method.Ambusher:
                     TickAmbusher(c);
+                    // akış soru: Pusu açıldıysa yakında siper var mı?
+                    if (MethodState.For(c).AmbushOpened) TryStartPeek(c);
                     break;
                 case Method.Shadow:
                     TickShadow(c);
@@ -63,7 +87,119 @@ namespace Breakpoint.Game
                     TickHitAndRun(c);
                     break;
                 default:
-                    TickStraight(c, dt);
+                    // akış soru: Yakında siper yok mu? | Açık alanda yana kayarak çatışır
+                    if (!TryStartPeek(c))
+                        TickStraight(c, dt);
+                    break;
+            }
+        }
+
+        /// <summary>4 m içinde siper varsa bulunduğu yeri çıkış noktası yapıp döngüyü başlatır.</summary>
+        static bool TryStartPeek(BotContext c)
+        {
+            float now = Time.time;
+            // the cover search is costly, so a failed one waits before trying again
+            if (now < c.NextHideSearch) return false;
+            c.NextHideSearch = now + 0.3f;
+            if (!SpotPicker.TryFindSafeCover(c, 4f, out Vector3 cover)) return false;
+            c.PeekEnemy = c.Target;
+            c.PeekSpot = c.Self.transform.position;
+            c.PeekCover = cover;
+            c.PeekLook = c.Target.transform.position;
+            c.PeekSawTarget = true;
+            StartOut(c, now);
+            return true;
+        }
+
+        /// <summary>Vurulma refleksi sipere kaçarken döngüyü oraya bağlar; pro bot sonraki çıkışta açı değiştirir.</summary>
+        public static void TakeCover(BotContext c, Vector3 cover, Vector3 look)
+        {
+            Character enemy = c.HasTarget ? c.Target : c.PeekEnemy;
+            if (enemy == null) return;
+            if (c.Peek == PeekPhase.None) c.PeekSpot = c.Self.transform.position;
+            c.PeekEnemy = enemy;
+            c.PeekCover = cover;
+            c.PeekLook = look;
+            if (c.Personality.Tier == SkillTier.Pro && SpotPicker.TryPick(c, new SpotQuery
+                { Anchor = c.PeekSpot, MinDist = 2f, MaxDist = 6f, Watch = look, Sees = 1f, Near = 0.8f }, out Vector3 angle))
+                c.PeekSpot = angle;
+            c.Peek = PeekPhase.Back;
+            c.PeekExpires = Time.time + 4f;
+        }
+
+        static void StartOut(BotContext c, float now)
+        {
+            c.Peek = PeekPhase.Out;
+            c.PeekShots = 0;
+            c.PeekLastFireTime = c.Aim.LastFireTime;
+            c.PeekPhaseUntil = now + Mathf.Lerp(3f, 1.5f, c.Personality.Skill);
+            c.PeekExpires = now + 4f;
+        }
+
+        /// <summary>Çık, kısa ateş et, sipere gir. Beceri düştükçe dışarıda daha uzun kalır ve sipere geç döner.</summary>
+        /// <akış>Siperden çık-vur-gir</akış>
+        static void TickPeek(BotContext c)
+        {
+            float now = Time.time, skill = c.Personality.Skill;
+            Vector3 selfPos = c.Self.transform.position;
+            if (c.HasTarget)
+            {
+                c.PeekEnemy = c.Target;
+                c.PeekLook = c.Target.transform.position;
+                c.PeekSawTarget = true;
+            }
+            c.LookPoint = c.PeekLook;
+
+            switch (c.Peek)
+            {
+                case PeekPhase.Out:
+                    c.Mover.Stop();
+                    // akış soru: Yeni bir atış yapıldı mı?
+                    if (c.Aim.LastFireTime > c.PeekLastFireTime)
+                    {
+                        c.PeekLastFireTime = c.Aim.LastFireTime;
+                        // akış soru: Tarama serisi tamamlandı mı? | Acemi sipere dönmekte gecikir
+                        if (++c.PeekShots == Mathf.RoundToInt(Mathf.Lerp(10f, 5f, skill)))
+                            c.PeekPhaseUntil = now + Mathf.Lerp(0.5f, 0f, skill);
+                    }
+                    if (now < c.PeekPhaseUntil) return;
+                    // akış soru: Çıkışta rakip hiç görünmedi mi? | Çekilmiş, döngü biter
+                    if (!c.PeekSawTarget)
+                    {
+                        c.Peek = PeekPhase.None;
+                        return;
+                    }
+                    c.Peek = PeekPhase.Back;
+                    c.PeekExpires = now + 4f;
+                    c.Mover.Replan();
+                    break;
+
+                case PeekPhase.Back:
+                    // akış: Sipere dön
+                    c.Mover.MoveTo(c.PeekCover, RouteStyle.Shortest);
+                    if (c.Mover.Failed) { c.Peek = PeekPhase.None; return; }
+                    if (!ReachedOrStopped(c, selfPos, c.PeekCover)) return;
+                    c.Mover.Stop();
+                    c.Peek = PeekPhase.In;
+                    c.PeekPhaseUntil = now + Mathf.Lerp(1.4f, 0.4f, skill) + (float)c.Rng.NextDouble() * 0.3f;
+                    break;
+
+                case PeekPhase.In:
+                    // akış: Siperde bekle
+                    c.Mover.Stop();
+                    if (now < c.PeekPhaseUntil) return;
+                    c.Peek = PeekPhase.Go;
+                    c.PeekSawTarget = false;
+                    c.Mover.Replan();
+                    break;
+
+                case PeekPhase.Go:
+                    // akış: Çıkış noktasına yürü
+                    c.Mover.MoveTo(c.PeekSpot, RouteStyle.Shortest);
+                    if (c.Mover.Failed) { c.Peek = PeekPhase.None; return; }
+                    if (!ReachedOrStopped(c, selfPos, c.PeekSpot)) return;
+                    c.Mover.Stop();
+                    StartOut(c, now);
                     break;
             }
         }
@@ -132,7 +268,7 @@ namespace Breakpoint.Game
                 HoldFire(c);
         }
 
-        /// <summary>Gölge yöntem: ateş ettikten sonra gizli yeni yere geçer, aynı yerden ikinci ateşi açmaz.</summary>
+        /// <summary>Gölge yöntem: atıştan sonra yer değiştirir, uzaklaşamazsa süre dolunca yeniden ateş edebilir.</summary>
         /// <akış>Gölge saldırısı</akış>
         static void TickShadow(BotContext c)
         {
@@ -151,6 +287,15 @@ namespace Breakpoint.Game
                 state.ShadowHasFirePos = true;
                 state.ShadowRelocating = false;
                 state.ShadowSearchDeadline = now + ShadowSearchWindow;
+            }
+
+            bool atSameSpot = state.ShadowHasFirePos
+                && PackageUtil.HorizontalSqrDistance(selfPos, state.ShadowLastFirePos) < ShadowSameSpotSqr;
+            if (atSameSpot && now >= state.ShadowLastFireTime + ShadowFireHoldWindow)
+            {
+                state.ShadowRelocating = false;
+                c.Mover.Stop();
+                return;
             }
 
             // akış soru: Seçilen yeni yere gidiliyor mu?
@@ -172,8 +317,6 @@ namespace Breakpoint.Game
                 }
             }
 
-            bool atSameSpot = state.ShadowHasFirePos
-                && PackageUtil.HorizontalSqrDistance(selfPos, state.ShadowLastFirePos) < ShadowSameSpotSqr;
             // akış soru: Hâlâ son ateş edilen yere 2 metreden yakın mı?
             if (atSameSpot)
             {

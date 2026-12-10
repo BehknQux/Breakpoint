@@ -44,6 +44,25 @@ namespace Breakpoint.Game
         /// <summary>BFS aramasında 4 ana yöne ilerlemek için Z ekseni adımları.</summary>
         static readonly int[] BfsDz = { 0, 0, 1, -1 };
 
+        /// <summary>Doluysa yalnızca [minX, maxX) x [minZ, maxZ) hücreleri yürünür sayılır (test odası).</summary>
+        bool hasBounds;
+        int minX, minZ, maxX, maxZ;
+
+        /// <summary>Yürünür alanı verilen dikdörtgenle sınırlayıp ızgarayı yeniden kurar.</summary>
+        public void SetPlayableBounds(int minX, int minZ, int maxX, int maxZ)
+        {
+            this.minX = minX; this.minZ = minZ; this.maxX = maxX; this.maxZ = maxZ;
+            hasBounds = true;
+            Build();
+        }
+
+        /// <summary>Sınırı kaldırıp ızgarayı tüm arena için yeniden kurar.</summary>
+        public void ClearPlayableBounds()
+        {
+            hasBounds = false;
+            Build();
+        }
+
         /// <summary>Izgaranın bir kenar uzunluğunu hücre ve metre cinsinden dışarıya verir.</summary>
         public int Size => size;
 
@@ -62,7 +81,8 @@ namespace Breakpoint.Game
             for (int x = 0; x < size; x++)
             for (int z = 0; z < size; z++)
             {
-                bool w = !Physics.CheckBox(new Vector3(x + 0.5f, 0.5f, z + 0.5f), half, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+                bool outside = hasBounds && (x < minX || x >= maxX || z < minZ || z >= maxZ);
+                bool w = !outside && !Physics.CheckBox(new Vector3(x + 0.5f, 0.5f, z + 0.5f), half, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
                 walkable[x, z] = w;
                 if (w) walkableCells[walkableCount++] = x * size + z;
             }
@@ -102,10 +122,36 @@ namespace Breakpoint.Game
 
         /// <summary>Verilen (x, z) koordinatının harita sınırları içinde ve engelsiz olup olmadığını döndürür.</summary>
         public bool IsWalkable(int x, int z) => x >= 0 && z >= 0 && x < size && z < size && walkable[x, z];
+        /// <summary>Hücrenin en yakın engele kare cinsinden uzaklığı; engelli ya da harita dışıysa 0.</summary>
+        public int ClearRadiusAt(int x, int z) => IsWalkable(x, z) ? clearRadius[x, z] : 0;
         /// <summary>Bir dünya konumunun hangi tam sayı ızgara hücresine düştüğünü hesaplar.</summary>
         public Vector2Int Cell(Vector3 p) => new Vector2Int(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.z));
         /// <summary>Verilen ızgara hücresinin zemindeki tam orta noktasını dünya koordinatı olarak döndürür.</summary>
         public static Vector3 Center(int x, int z) => new Vector3(x + 0.5f, 0f, z + 0.5f);
+
+        /// <summary>Nokta yürünür hücredeyse aynen, değilse en yakın yürünür hücrenin merkezini döndürür.</summary>
+        public Vector3 NearestWalkable(Vector3 desired)
+        {
+            Vector2Int c = Cell(desired);
+            if (IsWalkable(c.x, c.y)) return desired;
+            c.Clamp(Vector2Int.zero, new Vector2Int(size - 1, size - 1));
+
+            Vector3 best = desired;
+            float bestSqr = float.PositiveInfinity;
+            // Halkaları genişlet; sonraki halka eldekinden yakın olamayacaksa dur
+            for (int r = 0; r < size && (r - 0.5f <= 0f || (r - 0.5f) * (r - 0.5f) < bestSqr); r++)
+            for (int x = c.x - r; x <= c.x + r; x++)
+            for (int z = c.y - r; z <= c.y + r; z++)
+            {
+                if (Mathf.Max(Mathf.Abs(x - c.x), Mathf.Abs(z - c.y)) != r || !IsWalkable(x, z)) continue;
+                float dx = x + 0.5f - desired.x, dz = z + 0.5f - desired.z;
+                float sqr = dx * dx + dz * dz;
+                if (sqr >= bestSqr) continue;
+                bestSqr = sqr;
+                best = Center(x, z);
+            }
+            return best;
+        }
 
         /// <summary>İki nokta arasındaki çizgiyi 0.15 metrelik adımlarla tarayıp arada engelli hücre yoksa açık görüş hattı (true) olduğunu bildirir.</summary>
         // Blocks are full cover, so stepping along the 2D grid is a valid sight test.

@@ -59,18 +59,63 @@ namespace Breakpoint.Game
             nextChannelSoundAt.Clear();
             TeamPoints = new float[avoid.Length];
 
-            for (int i = 0; i < settings.towerCount; i++)
-            {
-                var root = new GameObject($"Tower {i}");
-                root.transform.SetParent(transform, false);
-                root.transform.position = SpawnPoint();
-                var body = CreateVisual(root.transform, PrimitiveType.Cylinder, 1f, new Vector3(1.5f, 1f, 1.5f));
-                var tower = root.AddComponent<Tower>();
-                tower.Init(i, settings.towerRadius, body);
-                towers.Add(tower);
-            }
+            for (int i = 0; i < settings.towerCount; i++) CreateTower(i, SpawnPoint());
+
+            // Towers are runtime obstacles, so include them in the walkability grid before spawning cores.
+            grid.Build();
 
             for (int i = 0; i < settings.coreCount; i++) SpawnCore();
+        }
+
+        /// <summary>Test senaryosu için kuleleri ve çekirdekleri verilen yerlere, verilen sahip ve taşıyıcıyla kurar.</summary>
+        public void InitCustom(MatchManager match, ArenaGrid grid, GameSettings settings, System.Random rng, int teamCount, Material[] teamMaterials,
+            IReadOnlyList<TowerSpec> towerSpecs, IReadOnlyList<CoreSpec> coreSpecs, IReadOnlyList<Character> spawnedBots)
+        {
+            this.match = match;
+            this.grid = grid;
+            this.settings = settings;
+            this.rng = rng;
+            avoid = System.Array.Empty<Vector3>(); // senaryoda doğuş alanından kaçınma yok
+            this.teamMaterials = teamMaterials;
+            nextChannelSoundAt.Clear();
+            TeamPoints = new float[Mathf.Max(2, teamCount)];
+
+            for (int i = 0; i < (towerSpecs?.Count ?? 0); i++)
+            {
+                var spec = towerSpecs[i];
+                var tower = CreateTower(i, TestScenario.ResolveWalkable(grid, spec.Position));
+                if (spec.OwnerTeam >= 0)
+                    tower.SetOwner(spec.OwnerTeam, teamMaterials[spec.OwnerTeam], spec.TimeLeft > 0f ? spec.TimeLeft : settings.cashoutTime);
+            }
+
+            // Test towers are also created after ArenaGrid.Awake().
+            grid.Build();
+
+            for (int i = 0; i < (coreSpecs?.Count ?? 0); i++)
+            {
+                var spec = coreSpecs[i];
+                var core = CreateCore(TestScenario.ResolveWalkable(grid, spec.Position));
+                if (spec.CarrierBotIndex >= 0 && spec.CarrierBotIndex < spawnedBots.Count)
+                    core.PickUp(spawnedBots[spec.CarrierBotIndex]);
+            }
+        }
+
+        /// <summary>Verilen yerde boş bir kule kurar.</summary>
+        Tower CreateTower(int id, Vector3 position)
+        {
+            var root = new GameObject($"Tower {id}");
+            root.transform.SetParent(transform, false);
+            root.transform.position = position;
+            var body = CreateVisual(root.transform, PrimitiveType.Cylinder, 1f, new Vector3(1.5f, 1f, 1.5f));
+            var collider = root.AddComponent<CapsuleCollider>();
+            collider.direction = 1;
+            collider.center = Vector3.up;
+            collider.radius = 0.75f;
+            collider.height = 2f;
+            var tower = root.AddComponent<Tower>();
+            tower.Init(id, settings.towerRadius, body);
+            towers.Add(tower);
+            return tower;
         }
 
         /// <summary>Maç sürerken çekirdekleri, kule kanallarını ve geri sayımı ilerletir.</summary>
@@ -244,20 +289,26 @@ namespace Breakpoint.Game
             });
             tower.SetOwner(-1, null, 0f);
             tower.transform.position = SpawnPoint(tower);
+            Physics.SyncTransforms();
+            grid.Build();
             SpawnCore();
         }
 
         /// <summary>Yürünebilir bir noktaya yeni bir çekirdek bırakır.</summary>
-        void SpawnCore()
+        void SpawnCore() => CreateCore(SpawnPoint());
+
+        /// <summary>Verilen yerde yeni bir çekirdek kurar.</summary>
+        Core CreateCore(Vector3 position)
         {
             int id = nextCoreId++;
             var root = new GameObject($"Core {id}");
             root.transform.SetParent(transform, false);
-            root.transform.position = SpawnPoint();
+            root.transform.position = position;
             CreateVisual(root.transform, PrimitiveType.Cube, 0.2f, Vector3.one * 0.4f);
             var core = root.AddComponent<Core>();
             core.Init(id);
             cores.Add(core);
+            return core;
         }
 
         /// <summary>Doğuşlardan ve kulelerden uzak yürünebilir bir yer arar; 50 denemede bulamazsa son yeri verir.</summary>
@@ -283,7 +334,7 @@ namespace Breakpoint.Game
             return offset.sqrMagnitude <= radius * radius;
         }
 
-        /// <summary>Görev nesnesine fiziksel engel oluşturmayan bir gövde ekler.</summary>
+        /// <summary>Yalnızca görsel gövde oluşturur; kule çarpışması kök nesnededir.</summary>
         static Renderer CreateVisual(Transform parent, PrimitiveType shape, float height, Vector3 scale)
         {
             var visual = GameObject.CreatePrimitive(shape);

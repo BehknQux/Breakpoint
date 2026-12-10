@@ -24,6 +24,8 @@ namespace Breakpoint.Game
         [SerializeField] Transform[] teamSpawns = new Transform[4]; // 3x3 pads, index = team
         /// <summary>Her takımın botlarını sahnede renkle ayırt etmek için kullanılan materyaller.</summary>
         [SerializeField] Material[] teamMaterials = new Material[4];
+        /// <summary>Bot prefabı; atanmamışsa veya batch modda kapsül fallback kullanılır.</summary>
+        [SerializeField] GameObject botPrefab;
 
         /// <summary>Atanırsa yalnızca T1-1 botuna verilen hile profili; boş bırakılırsa maçta hileci bulunmaz.</summary>
         [Header("Cheat")]
@@ -49,15 +51,28 @@ namespace Breakpoint.Game
         /// <summary>Maçın kulelerini, çekirdeklerini ve görev puanlarını yönetir.</summary>
         public ObjectiveManager Objective { get; private set; }
 
+        /// <summary>Maçın kural ayarları.</summary>
+        public GameSettings Settings => settings;
+        /// <summary>Maçın harita ızgarası.</summary>
+        public ArenaGrid Grid => grid;
+
+        /// <summary>Ölen botların yeniden doğup doğmayacağı; test senaryoları kapatabilir.</summary>
+        bool respawnEnabled = true;
+
         /// <summary>Bot becerileri, tohumları ve doğuş konumları için maç genelinde kullanılan rastgele sayı üreteci.</summary>
         System.Random rng;
 
+        /// <summary>Sahne açılınca normal maçı başlatır.</summary>
+        void Start() => StartNormalMatch();
+
         /// <summary>Maç kimliğini üretir, doğuş alanlarının bağlantısını kontrol eder, tüm botları yaratır ve geri sayımı başlatır.</summary>
         /// <akış>Maç başlar</akış>
-        void Start()
+        public void StartNormalMatch()
         {
+            ClearMatch();
+            RestoreArenaBlocks();
+            respawnEnabled = true;
             MatchId = Guid.NewGuid().ToString();
-            TeamBoard.ClearAll(); SearchMap.ClearAll();
             rng = new System.Random(settings.seed != 0 ? settings.seed : Environment.TickCount);
             // The Arena scene has no TelemetryService object; create one so every match streams to Kafka.
             if (TelemetryService.Instance == null) new GameObject("Telemetry").AddComponent<TelemetryService>();
@@ -87,6 +102,110 @@ namespace Breakpoint.Game
             Running = true;
         }
 
+        /// <summary>Süren maçı ya da senaryoyu botları, görev nesneleri ve takım hafızasıyla birlikte siler.</summary>
+        void ClearMatch()
+        {
+            StopAllCoroutines();
+            Running = false;
+            // Destroy kare sonunda işler; eski botlar bu karede çalışmasın ve ışına takılmasın diye önce kapat.
+            // PerceptionBus.Clear çağrılmaz: beyinler OnDestroy'da kendi aboneliklerini bırakır.
+            foreach (var c in Characters)
+                if (c != null) { c.gameObject.SetActive(false); Destroy(c.gameObject); }
+            Characters.Clear();
+            if (Objective != null) { Objective.gameObject.SetActive(false); Destroy(Objective.gameObject); }
+            Objective = null;
+            TeamBoard.ClearAll(); SearchMap.ClearAll();
+            Array.Clear(teamKills, 0, teamKills.Length);
+        }
+
+        /// <summary>Senaryo için kurulan test odasının kökü.</summary>
+        GameObject testRoomRoot;
+        /// <summary>Test odası açıkken gizlenen arena engelleri ("Blocks").</summary>
+        GameObject hiddenBlocks;
+
+        /// <summary>Arena engellerini gizleyip 24x24 m'lik (20..44) test odasını kurar; FullArena normal arenaya döner.</summary>
+        void SetupTestRoom(TestRoomLayout layout)
+        {
+            if (layout == TestRoomLayout.FullArena) { RestoreArenaBlocks(); return; }
+            // DestroyImmediate: Destroy kare sonuna kalır ve eski duvarlar yeni ızgaraya girer.
+            if (testRoomRoot != null) DestroyImmediate(testRoomRoot);
+            if (hiddenBlocks == null) hiddenBlocks = GameObject.Find("Blocks");
+            if (hiddenBlocks != null) hiddenBlocks.SetActive(false);
+
+            testRoomRoot = new GameObject("TestRoom");
+            AddWall(19.5f, 32f, 1f, 26f);
+            AddWall(44.5f, 32f, 1f, 26f);
+            AddWall(32f, 19.5f, 26f, 1f);
+            AddWall(32f, 44.5f, 26f, 1f);
+            switch (layout)
+            {
+                case TestRoomLayout.CenterCover:
+                    AddWall(32f, 29f, 2f, 2f);
+                    AddWall(32f, 35f, 2f, 2f);
+                    break;
+                case TestRoomLayout.CornerWall:
+                    AddWall(32f, 32f, 6f, 1f);
+                    AddWall(29.5f, 29.5f, 1f, 6f);
+                    break;
+                case TestRoomLayout.SplitWall:
+                    AddWall(32f, 32f, 1f, 10f);
+                    break;
+            }
+            Physics.SyncTransforms();
+            grid.SetPlayableBounds(20, 20, 44, 44);
+        }
+
+        /// <summary>Test odasına 2.5 m yüksekliğinde bir duvar bloğu ekler.</summary>
+        void AddWall(float x, float z, float sizeX, float sizeZ)
+        {
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.transform.SetParent(testRoomRoot.transform, false);
+            wall.transform.position = new Vector3(x, 1.25f, z);
+            wall.transform.localScale = new Vector3(sizeX, 2.5f, sizeZ);
+        }
+
+        /// <summary>Test odasını siler, arena engellerini geri açar ve ızgarayı tüm arena için yeniden kurar.</summary>
+        void RestoreArenaBlocks()
+        {
+            if (testRoomRoot != null) { DestroyImmediate(testRoomRoot); testRoomRoot = null; }
+            if (hiddenBlocks != null) hiddenBlocks.SetActive(true);
+            Physics.SyncTransforms();
+            grid.ClearPlayableBounds();
+        }
+
+        /// <summary>Süren maçı silip verilen test senaryosunu kurar. match_start olayı gönderilmez; maç kimliği "test-" ile başlar.</summary>
+        public void StartScenario(TestScenario scenario)
+        {
+            ClearMatch();
+            SetupTestRoom(scenario.RoomLayout);
+            MatchId = "test-" + scenario.Id + "-" + Guid.NewGuid().ToString("N").Substring(0, 6);
+            respawnEnabled = scenario.RespawnEnabled;
+            rng = new System.Random(scenario.Seed != 0 ? scenario.Seed : 42);
+
+            foreach (var spec in scenario.Bots)
+            {
+                int index = Characters.Count(c => c.Team == spec.Team);
+                var character = CreateBody(spec.Team, index, string.IsNullOrEmpty(spec.Id) ? $"bot-{spec.Team + 1}-{index + 1}" : spec.Id);
+                if (spec.Mode == BotMode.Active)
+                {
+                    if (!character.TryGetComponent(out UtilityBrain brain)) brain = character.gameObject.AddComponent<UtilityBrain>();
+                    brain.Init(character, this, grid, settings, null, spec.CreatePersonality(), rng.Next());
+                }
+                else if (spec.Mode == BotMode.DummyPeriodicFire)
+                    character.gameObject.AddComponent<DummyBotDriver>().Init(character, this, spec.FireInterval, spec.FireTargetBotIndex);
+                Characters.Add(character);
+                character.Respawn(TestScenario.ResolveWalkable(grid, spec.Position), spec.Yaw);
+                if (spec.HealthRatio < 1f) character.SetHealth(settings.maxHealth * spec.HealthRatio, spec.MarkRecentHit);
+            }
+
+            Objective = new GameObject("Objective").AddComponent<ObjectiveManager>();
+            Objective.transform.SetParent(transform, true);
+            Objective.InitCustom(this, grid, settings, rng, teamSpawns.Length, teamMaterials, scenario.Towers, scenario.Cores, Characters);
+            scenario.OnSetup?.Invoke(this, grid);
+            timeLeft = scenario.Duration > 0f ? scenario.Duration : 120f;
+            Running = true;
+        }
+
         /// <summary>Maç sürerken kalan süreyi düşürür; süre sıfırlanınca maçı durdurup takım skorlarını konsola yazar.</summary>
         /// <akış>Maç saati</akış>
         void Update()
@@ -113,37 +232,75 @@ namespace Breakpoint.Game
             }
         }
 
-        /// <summary>Kapsül gövdesi, yön gösteren burun küpü, Character ve UtilityBrain bileşenleriyle tek bir bot kurup takım doğuş alanında hayata geçirir. İlk takımın ilk botuna (T1-1) atanmışsa Cheat profilini verir.</summary>
+        /// <summary>Normal maç için gövdeyi kurup UtilityBrain ve rastgele kişilik takar. İlk takımın ilk botuna (T1-1) atanmışsa Cheat profilini verir.</summary>
         void CreateBot(int team, int index)
         {
-            var root = new GameObject($"Bot T{team + 1}-{index + 1}");
-            var col = root.AddComponent<CapsuleCollider>();
-            col.center = new Vector3(0f, 0.8f, 0f); col.height = 1.6f; col.radius = 0.35f;
-
-            var bodyMesh = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            Destroy(bodyMesh.GetComponent<Collider>());
-            bodyMesh.transform.SetParent(root.transform, false);
-            bodyMesh.transform.localPosition = new Vector3(0f, 0.8f, 0f);
-            bodyMesh.transform.localScale = new Vector3(0.7f, 0.8f, 0.7f);
-            bodyMesh.GetComponent<Renderer>().sharedMaterial = teamMaterials[team];
-
-            var nose = GameObject.CreatePrimitive(PrimitiveType.Cube); // shows facing direction
-            Destroy(nose.GetComponent<Collider>());
-            nose.transform.SetParent(root.transform, false);
-            nose.transform.localPosition = new Vector3(0f, Character.EyeHeight, 0.4f);
-            nose.transform.localScale = new Vector3(0.15f, 0.15f, 0.3f);
-            nose.GetComponent<Renderer>().sharedMaterial = teamMaterials[team];
-
-            var character = root.AddComponent<Character>();
-            character.Init(team, $"bot-{team + 1}-{index + 1}", settings, MatchId);
-            character.Died += OnDied;
+            var character = CreateBody(team, index, $"bot-{team + 1}-{index + 1}");
+            if (!character.TryGetComponent(out UtilityBrain brain)) brain = character.gameObject.AddComponent<UtilityBrain>();
 
             var personality = BotPersonality.Roll(rng, settings);
             var cheatOrNull = team == 0 && index == 0 ? cheat : null;
             int seed = rng.Next();
-            var brain = root.AddComponent<UtilityBrain>();
             brain.Init(character, this, grid, settings, cheatOrNull, personality, seed);
             Characters.Add(character);
+        }
+
+        /// <summary>Prefabdan (yoksa kapsül ve burun küpünden) beyinsiz bir bot gövdesi kurar ve ölümünü dinler.</summary>
+        Character CreateBody(int team, int index, string playerId)
+        {
+            GameObject root;
+            Character character;
+            BotAnimator botAnimator = null;
+            // ?? kullanılmaz: Unity'de eksik bileşen editörde "sahte null" dönebilir.
+            if (botPrefab != null && !Application.isBatchMode)
+            {
+                root = Instantiate(botPrefab);
+                root.name = $"Bot T{team + 1}-{index + 1}";
+                // Takım rengi gövde yüzeyine; o isimde parça yoksa tüm modele. Tüfek çubuğu skinned olmadığı için etkilenmez.
+                var skins = root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                var surfaces = skins.Where(r => r.name.Contains("Alpha_Surface")).ToArray();
+                foreach (var r in surfaces.Length > 0 ? surfaces : skins) r.sharedMaterial = teamMaterials[team];
+                var animator = root.GetComponentInChildren<Animator>();
+                var rifleStick = root.transform.Find("RifleStick");
+
+                if (!root.TryGetComponent(out character)) character = root.AddComponent<Character>();
+                character.Init(team, playerId, settings, MatchId, teamMaterials[team]);
+                if (animator != null)
+                {
+                    if (!root.TryGetComponent(out botAnimator)) botAnimator = root.AddComponent<BotAnimator>();
+                    botAnimator.Init(character, animator, rifleStick);
+                }
+            }
+            else
+            {
+                root = new GameObject($"Bot T{team + 1}-{index + 1}");
+                var col = root.AddComponent<CapsuleCollider>();
+                col.center = new Vector3(0f, 0.8f, 0f); col.height = 1.6f; col.radius = 0.35f;
+
+                var bodyMesh = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                Destroy(bodyMesh.GetComponent<Collider>());
+                bodyMesh.transform.SetParent(root.transform, false);
+                bodyMesh.transform.localPosition = new Vector3(0f, 0.8f, 0f);
+                bodyMesh.transform.localScale = new Vector3(0.7f, 0.8f, 0.7f);
+                bodyMesh.GetComponent<Renderer>().sharedMaterial = teamMaterials[team];
+
+                var nose = GameObject.CreatePrimitive(PrimitiveType.Cube); // shows facing direction
+                Destroy(nose.GetComponent<Collider>());
+                nose.transform.SetParent(root.transform, false);
+                nose.transform.localPosition = new Vector3(0f, Character.EyeHeight, 0.4f);
+                nose.transform.localScale = new Vector3(0.15f, 0.15f, 0.3f);
+                nose.GetComponent<Renderer>().sharedMaterial = teamMaterials[team];
+
+                character = root.AddComponent<Character>();
+                character.Init(team, playerId, settings, MatchId, teamMaterials[team]);
+            }
+            if (!Application.isBatchMode)
+            {
+                if (!root.TryGetComponent(out ShotEffects effects)) effects = root.AddComponent<ShotEffects>();
+                effects.Init(character, botAnimator, teamMaterials[team] != null ? teamMaterials[team].color : Color.white);
+            }
+            character.Died += OnDied;
+            return character;
         }
 
         /// <summary>Maça ait (oyuncuya ait olmayan) olayı gönderir: player_id boş, team_id -1.</summary>
@@ -161,7 +318,7 @@ namespace Breakpoint.Game
             // akış soru: Rakip takım mı öldürdü? | Öyleyse öldüren takımın skoru artar
             if (killer != null && killer.Team != victim.Team) teamKills[killer.Team]++;
             // akış: Gecikmeli yeniden doğuşu başlat | Süre dolunca kendi doğuş alanına döner
-            StartCoroutine(RespawnLater(victim));
+            if (respawnEnabled) StartCoroutine(RespawnLater(victim));
         }
 
         /// <summary>Ayarlanan yeniden doğuş süresi kadar bekler ve maç hâlâ sürüyorsa botu kendi takımının doğuş alanında tekrar oyuna sokar.</summary>

@@ -26,6 +26,8 @@ namespace Breakpoint.Game
             if (card == null) return 0f;
             float conf = card.Confidence(Time.time, c.Settings.memoryFadeTime);
             float factor = c.HasTarget ? 0.3f + 0.5f * (1f - BotSignals.CanHit(c)) : 0.8f;
+            // sabırlı kule nöbetçisi peşe düşmez
+            if (TowerWatch.IsPatient(c, out _)) factor *= 0.1f;
             return Mathf.Clamp01(conf * factor);
         }
 
@@ -67,8 +69,8 @@ namespace Breakpoint.Game
                 return;
             }
 
-            // akış: Kartın yerine yürü
-            c.Mover.MoveTo(dest, Route);
+            // akış: Kartın yerine yürü | Pro açığa çıkmayan yoldan gider
+            c.Mover.MoveTo(dest, c.Aim.Skill >= 0.7f ? RouteStyle.Covered : Route);
         }
 
         /// <summary>Görünür hedef yokken kartlar tükendiyse iş biter.</summary>

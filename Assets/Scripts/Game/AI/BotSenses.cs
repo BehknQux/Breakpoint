@@ -87,6 +87,9 @@ namespace Breakpoint.Game
                     float attentionFactor = previousTarget != null && previousTarget != enemy ? FocusedAttentionFactor : 1f;
                     float fillRate = settings.noticeBaseRate * angleFactor * distanceFactor *
                                      motionFactor * visibility * attentionFactor * skillFactor;
+                    // Tam karşıdaki yakın rakip daha çabuk fark edilir
+                    if (angleFactor > 0.85f)
+                        fillRate *= Mathf.Lerp(1.8f, 1f, Mathf.InverseLerp(4f, 12f, distance));
                     notice.Meter = Mathf.Clamp01(notice.Meter + fillRate * elapsed);
                 }
                 else

@@ -19,9 +19,15 @@ namespace Breakpoint.Game
         /// <summary>Canlı ve görünür bir hedef varsa çalışabilir.</summary>
         public override bool CanRun(BotContext c) => c.HasTarget;
 
-        /// <summary>Can ve vurma şansı yüksekken tercih edilir.</summary>
-        public override float Score(BotContext c) =>
-            Mathf.Clamp01(0.3f + 0.4f * BotSignals.Health(c) + 0.3f * BotSignals.CanHit(c));
+        /// <summary>Can ve vurma şansı yüksekken tercih edilir; can %20 üstündeyken Kaç puanının hemen altından aşağı düşmez.</summary>
+        public override float Score(BotContext c)
+        {
+            float health = BotSignals.Health(c);
+            float score = 0.3f + 0.4f * health + 0.3f * BotSignals.CanHit(c);
+            // CanRun already guarantees a visible target; the floor sits just under Flee's 0.6 + 0.4 * missing health
+            if (health > 0.2f) score = Mathf.Max(score, 0.55f + 0.4f * (1f - health));
+            return Mathf.Clamp01(score);
+        }
 
         /// <summary>Vur-kaç geri çekilme seri sayacını sıfırlar.</summary>
         public override void Enter(BotContext c)

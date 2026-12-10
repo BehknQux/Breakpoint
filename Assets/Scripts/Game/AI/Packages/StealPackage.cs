@@ -16,13 +16,13 @@ namespace Breakpoint.Game
         /// <inheritdoc/>
         public override RouteStyle Route => RouteStyle.Stay;
 
-        /// <summary>Haritada rakip takımın tuttuğu en az bir kule varsa çalışabilir.</summary>
-        public override bool CanRun(BotContext c) => PackageUtil.NearestTower(c, TowerFilter.Enemy) != null;
+        /// <summary>Süresi çalmaya yeten en az bir rakip kule varsa çalışabilir.</summary>
+        public override bool CanRun(BotContext c) => PickTower(c) != null;
 
         /// <summary>Kanal doluluğu ve kule yakınlığına göre çalma puanı; aynı kulede kalabalık varsa düşer.</summary>
         public override float Score(BotContext c)
         {
-            Tower tower = PackageUtil.NearestTower(c, TowerFilter.Enemy);
+            Tower tower = PickTower(c);
             if (tower == null) return 0f;
             float dist = PackageUtil.HorizontalDistance(c.Self.transform.position, tower.Position);
             float score = 0.4f + 0.5f * BotSignals.Channel(c) + 0.1f * Mathf.Clamp01(1f - dist / 40f);
@@ -35,7 +35,7 @@ namespace Breakpoint.Game
         /// <akış>Çal</akış>
         public override void Tick(BotContext c, float dt)
         {
-            Tower tower = PackageUtil.NearestTower(c, TowerFilter.Enemy);
+            Tower tower = PickTower(c);
             // akış soru: Rakip kule yok mu?
             if (tower == null)
             {
@@ -54,7 +54,34 @@ namespace Breakpoint.Game
             c.LookPoint = null;
         }
 
-        /// <summary>Rakip kule kalmadığında biter.</summary>
+        /// <summary>Çalınabilir rakip kule kalmadığında biter.</summary>
         public override bool Finished(BotContext c) => !CanRun(c);
+
+        /// <summary>Geri sayımı kalan çalma süresine yeten en yakın rakip kule; yoksa null.</summary>
+        static Tower PickTower(BotContext c)
+        {
+            var objective = c.Match.Objective;
+            if (objective == null || objective.Towers == null) return null;
+
+            Vector3 selfPos = c.Self.transform.position;
+            Tower best = null;
+            float bestSqr = float.MaxValue;
+            for (int i = 0; i < objective.Towers.Count; i++)
+            {
+                Tower tower = objective.Towers[i];
+                if (tower == null || tower.IsEmpty || tower.OwnerTeam == c.Self.Team) continue;
+                // the countdown keeps running during a steal, so a started channel only needs its remaining part
+                float needed = c.Settings.stealTime;
+                if (tower.Channeler == c.Self) needed *= 1f - objective.ChannelProgress(c.Self);
+                if (tower.TimeLeft < needed) continue;
+                float sqr = PackageUtil.HorizontalSqrDistance(selfPos, tower.Position);
+                if (sqr < bestSqr)
+                {
+                    bestSqr = sqr;
+                    best = tower;
+                }
+            }
+            return best;
+        }
     }
 }

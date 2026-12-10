@@ -54,9 +54,9 @@ namespace Breakpoint.Game
             float goalWeight = PriorityWeight(goal, package.Priority);
             float methodWeight = (method, package.Id) switch
             {
-                (Method.Ambusher, "holdcorner") => 1.3f,
+                (Method.Ambusher, "holdcorner") => 1.7f,
                 (Method.Ambusher, "guardfromafar") => 1.3f,
-                (Method.HitAndRun, "retreatfighting") => 1.3f,
+                (Method.HitAndRun, "retreatfighting") => 1.65f,
                 _ => 1f,
             };
             return goalWeight * methodWeight;

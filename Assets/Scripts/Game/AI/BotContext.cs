@@ -3,6 +3,9 @@ using UnityEngine;
 
 namespace Breakpoint.Game
 {
+    /// <summary>Siper döngüsünün aşaması: dışarıda ateş, sipere dönüş, siperde bekleme, yeniden çıkış.</summary>
+    public enum PeekPhase { None, Out, Back, In, Go }
+
     /// <summary>
     /// Tek bir botun hafızası ve çalışma tahtası (blackboard); paylaşılan paket nesneleri yerine bota özel tüm veriler burada tutulur.
     /// UtilityBrain bunu oluşturur; BotSenses algı sonuçlarını buraya yazar, Inputs ve eylemler buradan okuyup günceller.
@@ -41,6 +44,43 @@ namespace Breakpoint.Game
         /// <summary>Bota en son ateş eden (vuran ya da mermisi yakından geçen) düşman ve zamanı; "sadece tehdit" ateş kuralı içindir.</summary>
         public Character LastAttacker;
         public float LastAttackedAt;
+        /// <summary>Son 4 saniyede görülen, vuran ya da mermisi yakından geçen düşmanlar; her düşman için tek kayıt.</summary>
+        public readonly List<(Character Enemy, Vector3 Position, float At)> Threats =
+            new List<(Character Enemy, Vector3 Position, float At)>();
+        const float ThreatSeconds = 4f;
+
+        /// <summary>Düşmanın tehdit kaydını ekler ya da yeniler; diğer düşmanların kaydı korunur.</summary>
+        public void NoteThreat(Character enemy, Vector3 position, float now)
+        {
+            PruneThreats(now);
+            for (int i = 0; i < Threats.Count; i++)
+            {
+                if (Threats[i].Enemy != enemy) continue;
+                Threats[i] = (enemy, position, now);
+                return;
+            }
+            Threats.Add((enemy, position, now));
+        }
+
+        /// <summary>Süresi dolan ve ölen tehditleri atar.</summary>
+        public void PruneThreats(float now)
+        {
+            for (int i = Threats.Count - 1; i >= 0; i--)
+            {
+                var t = Threats[i];
+                if (t.Enemy == null || !t.Enemy.Alive || now - t.At > ThreatSeconds)
+                    Threats.RemoveAt(i);
+            }
+        }
+
+        /// <summary>Saldır paketinin siperden çık-vur-gir döngüsü; None ise döngü yok.</summary>
+        public PeekPhase Peek;
+        public Character PeekEnemy;
+        public Vector3 PeekSpot, PeekCover, PeekLook;
+        public float PeekPhaseUntil, PeekExpires, PeekLastFireTime;
+        public int PeekShots;
+        public bool PeekSawTarget;
+
         /// <summary>Botun şu an izlediği öncelik; dikkat süzgecinin duyma eşiği buna bakar. Faz 3'e kadar eski eylemden türetilir.</summary>
         public Priority Priority = Priority.Objective;
 
@@ -109,6 +149,9 @@ namespace Breakpoint.Game
             Package = null;
             LookPoint = null;
             LastAttacker = null;
+            Threats.Clear();
+            Peek = PeekPhase.None;
+            PeekEnemy = null;
             Summary.Clear(Range);
             Target = null;
             SeenSince = 0f;
