@@ -35,11 +35,12 @@ namespace Breakpoint.Game
         /// <akış>Çal</akış>
         public override void Tick(BotContext c, float dt)
         {
+            c.Intent = new BotIntent { HasIntent = true, Approach = Approach.Cautious, MoveGoal = null, WatchPoint = null, Route = RouteStyle.Stay };
             Tower tower = PickTower(c);
             // akış soru: Rakip kule yok mu?
             if (tower == null)
             {
-                c.Mover.Stop();
+                c.Intent.MoveGoal = null;
                 return;
             }
 
@@ -47,11 +48,14 @@ namespace Breakpoint.Game
             float stopRadius = tower.Radius * 0.4f;
             // akış soru: Kulenin yeterince içinde mi? | %40 içindeyse dur
             if (PackageUtil.HorizontalSqrDistance(c.Self.transform.position, tower.Position) <= stopRadius * stopRadius)
-                c.Mover.Stop();
+                c.Intent.MoveGoal = null;
             else
-                c.Mover.MoveTo(tower.Position, Route);
+            {
+                c.Intent.MoveGoal = tower.Position;
+                c.Intent.Route = Route;
+            }
 
-            c.LookPoint = null;
+            c.Intent.WatchPoint = null;
         }
 
         /// <summary>Çalınabilir rakip kule kalmadığında biter.</summary>

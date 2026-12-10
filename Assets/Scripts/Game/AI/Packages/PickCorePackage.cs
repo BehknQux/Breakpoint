@@ -38,18 +38,19 @@ namespace Breakpoint.Game
         /// <akış>Çekirdek al</akış>
         public override void Tick(BotContext c, float dt)
         {
+            c.Intent = new BotIntent { HasIntent = true, Approach = Approach.Travel, MoveGoal = null, WatchPoint = null, Route = RouteStyle.Shortest };
             Core core = PickTargetCore(c, Time.time, out _);
             // akış soru: Yerde çekirdek kalmadı mı?
             if (core == null)
             {
-                c.Mover.Stop();
+                c.Intent.MoveGoal = null;
                 return;
             }
 
             // akış: Çekirdeğe yürü ve hedef yeri panoya yansıması için kaydet
             c.ObjectivePoint = core.Position;
-            c.Mover.MoveTo(core.Position, Route);
-            c.LookPoint = null;
+            c.Intent.MoveGoal = core.Position; c.Intent.Route = Route;
+            c.Intent.WatchPoint = null;
         }
 
         /// <summary>Takım arkadaşınca sahiplenilmemiş en yakın yerdeki çekirdeği döndürür; hepsi sahiplenilmişse en yakınına döner.</summary>

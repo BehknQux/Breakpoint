@@ -60,7 +60,7 @@ namespace Breakpoint.Game
         static Tower Post(BotContext c)
         {
             string id = c.Package?.Id;
-            if (c.Personality.Method != Method.Ambusher && id != "defendtower" && id != "guardfromafar" && id != "holdcorner") return null;
+            if ((c.Settings == null || !c.Settings.enableMethods || c.Personality.Method != Method.Ambusher) && id != "defendtower" && id != "guardfromafar" && id != "holdcorner") return null;
             Tower tower = PackageUtil.NearestTower(c, TowerFilter.Own);
             return tower != null && PackageUtil.HorizontalSqrDistance(c.Self.transform.position, tower.Position) <= 16f * 16f ? tower : null;
         }
@@ -130,6 +130,7 @@ namespace Breakpoint.Game
         /// <akış>Köşe tut</akış>
         public override void Tick(BotContext c, float dt)
         {
+            c.Intent = new BotIntent { HasIntent = true, Approach = Approach.HoldAngle, MoveGoal = null, WatchPoint = null, Route = RouteStyle.Covered };
             EnemyCard card = PackageUtil.BestCard(c);
             // akış soru: Kart yok mu?
             if (card == null) return;
@@ -139,8 +140,7 @@ namespace Breakpoint.Game
             // akış soru: Sakin kule nöbetinde mi? | Öyleyse düşmanın peşine değil kulenin yaklaşma açısına yerleş
             if (TowerWatch.IsPatient(c, out Tower post))
                 enemyPos = TowerWatch.Beside(c.Grid, post.Position, enemyPos);
-            c.LookPoint = TowerWatch.Look(c.Grid, selfPos, enemyPos);
-
+            Vector3 watchPoint = TowerWatch.Look(c.Grid, selfPos, enemyPos);
             float now = Time.time;
             if (now >= c.NextHideSearch || !c.HidePoint.HasValue)
             {
@@ -167,7 +167,7 @@ namespace Breakpoint.Game
                     else
                     {
                         c.HidePoint = null;
-                        c.Mover.Stop();
+                        c.Intent.MoveGoal = null;
                     }
                 }
             }
@@ -176,9 +176,21 @@ namespace Breakpoint.Game
             if (c.HidePoint.HasValue)
             {
                 if (PackageUtil.HorizontalSqrDistance(selfPos, c.HidePoint.Value) <= 1f)
-                    c.Mover.Stop();
+                {
+                    c.Intent.MoveGoal = null;
+                    c.Intent.WatchPoint = watchPoint;
+                }
                 else
-                    c.Mover.MoveTo(c.HidePoint.Value, Route);
+                {
+                    c.Intent.MoveGoal = c.HidePoint.Value;
+                    c.Intent.Route = Route;
+                    c.Intent.WatchPoint = null;
+                }
+            }
+            else
+            {
+                c.Intent.MoveGoal = null;
+                c.Intent.WatchPoint = watchPoint;
             }
         }
 

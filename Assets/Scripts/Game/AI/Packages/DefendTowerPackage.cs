@@ -39,11 +39,12 @@ namespace Breakpoint.Game
         /// <akış>Kuleyi koru</akış>
         public override void Tick(BotContext c, float dt)
         {
+            c.Intent = new BotIntent { HasIntent = true, Approach = Approach.HoldAngle, MoveGoal = null, WatchPoint = null, Route = RouteStyle.Stay };
             Tower tower = PickTower(c);
             // akış soru: Takımın kulesi yok mu?
             if (tower == null)
             {
-                c.Mover.Stop();
+                c.Intent.MoveGoal = null;
                 return;
             }
 
@@ -51,8 +52,8 @@ namespace Breakpoint.Game
             if (TowerWatch.CalledAway(c, tower, out TeamEvent call))
             {
                 c.ObjectivePoint = call.Position;
-                c.Mover.MoveTo(call.Position, RouteStyle.Shortest);
-                c.LookPoint = null;
+                c.Intent.MoveGoal = call.Position; c.Intent.Route = RouteStyle.Shortest;
+                c.Intent.WatchPoint = null;
                 return;
             }
 
@@ -61,22 +62,25 @@ namespace Breakpoint.Game
             float stopRadius = tower.Radius * 0.5f;
             // akış soru: Kulenin %50'si içinde mi?
             if (PackageUtil.HorizontalSqrDistance(selfPos, tower.Position) <= stopRadius * stopRadius)
-                c.Mover.Stop();
+                c.Intent.MoveGoal = null;
             else
-                c.Mover.MoveTo(tower.Position, Route);
+            {
+                c.Intent.MoveGoal = tower.Position;
+                c.Intent.Route = Route;
+            }
 
             // akış: Kuleye en yakın karta bak, yoksa kuleden dışarı (kuleden bota doğru yön)
             EnemyCard nearestCard = NearestCardToTower(c, tower.Position, float.MaxValue);
             if (nearestCard != null)
             {
-                c.LookPoint = TowerWatch.Look(c.Grid, selfPos, nearestCard.Position);
+                if (!c.Intent.MoveGoal.HasValue) c.Intent.WatchPoint = TowerWatch.Look(c.Grid, selfPos, nearestCard.Position);
             }
             else
             {
                 Vector3 outward = selfPos - tower.Position;
                 outward.y = 0f;
                 Vector3 dir = outward.sqrMagnitude > 0.0001f ? outward.normalized : c.Self.transform.forward;
-                c.LookPoint = TowerWatch.Look(c.Grid, selfPos, selfPos + dir * 10f);
+                if (!c.Intent.MoveGoal.HasValue) c.Intent.WatchPoint = TowerWatch.Look(c.Grid, selfPos, selfPos + dir * 10f);
             }
         }
 

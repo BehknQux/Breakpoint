@@ -33,22 +33,26 @@ namespace Breakpoint.Game
         /// <akış>Yatır</akış>
         public override void Tick(BotContext c, float dt)
         {
+            c.Intent = new BotIntent { HasIntent = true, Approach = Approach.Travel, MoveGoal = null, WatchPoint = null, Route = RouteStyle.Stay };
             Tower tower = PackageUtil.NearestTower(c, TowerFilter.Empty);
             // akış soru: Boş kule yok mu?
             if (tower == null)
             {
-                c.Mover.Stop();
+                c.Intent.MoveGoal = null;
                 return;
             }
 
             float stopRadius = tower.Radius * 0.4f;
             // akış soru: Merkeze yeterince yakın mı? | %40 içindeyse dur
             if (PackageUtil.HorizontalSqrDistance(c.Self.transform.position, tower.Position) <= stopRadius * stopRadius)
-                c.Mover.Stop();
+                c.Intent.MoveGoal = null;
             else
-                c.Mover.MoveTo(tower.Position, Route);
+            {
+                c.Intent.MoveGoal = tower.Position;
+                c.Intent.Route = Route;
+            }
 
-            c.LookPoint = null;
+            c.Intent.WatchPoint = null;
         }
 
         /// <summary>Yatırma koşulları bozulduğunda ya da tamamlandığında biter.</summary>

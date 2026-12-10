@@ -32,17 +32,18 @@ namespace Breakpoint.Game
         /// <akış>Dosta yardım</akış>
         public override void Tick(BotContext c, float dt)
         {
+            c.Intent = new BotIntent { HasIntent = true, Approach = Approach.Cautious, MoveGoal = null, WatchPoint = null, Route = RouteStyle.Shortest };
             // akış soru: Yardım edilecek yer yok mu?
             if (!TryHelpPoint(c, out Vector3 point))
             {
-                c.Mover.Stop();
+                c.Intent.MoveGoal = null;
                 return;
             }
 
             // akış: Dosta doğru yürü ve hedef yeri panoya yansıması için kaydet
             c.ObjectivePoint = point;
-            c.Mover.MoveTo(point, Route);
-            c.LookPoint = null;
+            c.Intent.MoveGoal = point; c.Intent.Route = Route;
+            c.Intent.WatchPoint = null;
         }
 
         /// <summary>Vurulan takım arkadaşının 5 metre içine girildiyse ya da gidilecek yer kalmadıysa biter.</summary>

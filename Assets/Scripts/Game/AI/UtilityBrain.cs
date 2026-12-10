@@ -58,6 +58,7 @@ namespace Breakpoint.Game
         bool hasPriority;
         float reflexAt = float.PositiveInfinity, reflexUntil;
         Vector3? reflexSpot;
+        Vector3 reflexLook;
 
         float lastHitAt, lastHealth;
         bool hadTarget;
@@ -128,7 +129,17 @@ namespace Breakpoint.Game
             ThinkWhenDue(now);
 
             // akış soru: Vurulma refleksi bacakları devraldı mı? | Paket silinmez, yalnızca bu sırada yürütülmez
-            if (!TickHitReflex(now))
+            BotIntent previousIntent = Context.Intent;
+            Context.Intent = default;
+            bool reflexWalking = TickHitReflex(now);
+            if (reflexWalking)
+                // refleks bacakları ve bakışı devralır; çatıştığı düşman bilgisi silinmez
+                Context.Intent = new BotIntent
+                {
+                    HasIntent = true, Approach = Approach.Evade, Route = RouteStyle.Shortest,
+                    MoveGoal = reflexSpot, WatchPoint = reflexLook, FocusEnemy = previousIntent.FocusEnemy,
+                };
+            else
                 // akış: Seçili paketi çalıştır
                 CurrentPackage?.Tick(Context, dt);
             if (Context.Package != null && now >= nextBoardPostAt)
@@ -136,9 +147,24 @@ namespace Breakpoint.Game
                 nextBoardPostAt = now + 0.5f;
                 TeamBoard.For(Context.Self.Team).Post(Context.Self, Context.Package.Id, Context.ObjectivePoint ?? Context.HidePoint ?? Context.Self.transform.position, now, Context.Settings.teamShareDelay.x);
             }
-            // akış: Paketin ateş kuralını uygula ve hareketi yürüt
+            // akış: Niyete göre yürü | Paketin ateş kuralını ve bakışı uygula
+            ApplyLocomotion(reflexWalking);
             hands.Tick(CurrentPackage, dt);
             Context.Mover.Tick(dt);
+        }
+
+        /// <summary>Yürümenin tek merkezi: refleks yürüyorsa dokunmaz, yoksa niyetin hedefine yürür ya da durur.</summary>
+        /// <akış>Niyete göre yürü</akış>
+        void ApplyLocomotion(bool reflexWalking)
+        {
+            // refleks sipere kendi yürüyüşünü TickHitReflex içinde yaptı; eski paketler de kendi Mover çağrılarını yaptı
+            if (reflexWalking || !Context.Intent.HasIntent) return;
+            BotIntent intent = Context.Intent;
+            if (intent.MoveGoal.HasValue)
+                Context.Mover.MoveTo(intent.MoveGoal.Value, intent.Route);
+            // paket bu kare doğrudan yana kaydıysa (strafe, geri yürüme) onu ezme
+            else if (!Context.Mover.MovedDirectly)
+                Context.Mover.Stop();
         }
 
         /// <summary>Vurulan botu çapraz ateşte açı izolasyonuna, yoksa güvenli sipere yürütür; yürütürken true döner.</summary>
@@ -153,6 +179,7 @@ namespace Breakpoint.Game
                 {
                     reflexSpot = spot;
                     reflexUntil = now + 2f;
+                    reflexLook = look;
                     Context.LookPoint = look;
                     if (CurrentPackage is AttackPackage) AttackPackage.TakeCover(Context, spot, look);
                     Context.Mover.Stop();

@@ -44,6 +44,18 @@ namespace Breakpoint.Game
         public int CarrierBotIndex = -1;
     }
 
+    /// <summary>Bakış/yönelme senaryolarının kabul sınırları.</summary>
+    public sealed class OrientationLimits
+    {
+        public Approach? ExpectedApproach;
+        public float MaxWallStareRatio;
+        public int MaxYawWhipCount;
+        public float MaxWalkLookMismatchRatio;
+        public int MaxPackageSwitches;
+        public int MaxGoalJumps;
+        public bool RequireCornerReveal;
+    }
+
     /// <summary>Arena sahnesinde tek tıkla kurulan izole bot testi.</summary>
     public sealed class TestScenario
     {
@@ -66,6 +78,7 @@ namespace Breakpoint.Game
         public bool ExpectShots;
         /// <summary>Otomatik testin senaryoyu izleyeceği saniye.</summary>
         public float TestDuration = 12f;
+        public OrientationLimits Orientation;
 
         /// <summary>İstenen noktanın hücresi yürünürse merkezini, değilse halka halka genişleyerek en yakın yürünür hücrenin merkezini döndürür.</summary>
         public static Vector3 ResolveWalkable(ArenaGrid grid, Vector3 desired)

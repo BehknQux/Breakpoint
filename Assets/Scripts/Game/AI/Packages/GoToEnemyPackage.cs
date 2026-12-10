@@ -35,6 +35,7 @@ namespace Breakpoint.Game
         /// <akış>Düşmana git</akış>
         public override void Tick(BotContext c, float dt)
         {
+            c.Intent = new BotIntent { HasIntent = true, Approach = Approach.Cautious, MoveGoal = null, WatchPoint = null, Route = RouteStyle.Shortest };
             // akış soru: Görünür hedef var mı?
             if (c.HasTarget)
             {
@@ -42,11 +43,16 @@ namespace Breakpoint.Game
                 float approach = 0.6f * c.Range;
                 // akış soru: Hedef yaklaşma mesafesinden uzakta mı?
                 if (PackageUtil.HorizontalSqrDistance(c.Self.transform.position, targetPos) > approach * approach)
-                    c.Mover.MoveTo(targetPos, Route);
+                {
+                    c.Intent.MoveGoal = targetPos;
+                    c.Intent.Route = Route;
+                }
                 else
-                    c.Mover.Stop();
+                {
+                    c.Intent.MoveGoal = null;
+                }
 
-                c.LookPoint = targetPos;
+                c.Intent.WatchPoint = targetPos;
                 return;
             }
 
@@ -54,23 +60,23 @@ namespace Breakpoint.Game
             // akış soru: Kart yok mu?
             if (card == null)
             {
-                c.Mover.Stop();
+                c.Intent.MoveGoal = null;
                 return;
             }
 
             Vector3 dest = card.Position;
-            c.LookPoint = dest;
+            c.Intent.WatchPoint = dest;
 
             // akış soru: Son bilinen yere vardı mı? | 1 metreden yakınsa orayı unut
             if (PackageUtil.HorizontalSqrDistance(c.Self.transform.position, dest) <= 1f)
             {
                 c.Memory.ForgetNear(dest, 1.5f);
-                c.Mover.Stop();
+                c.Intent.MoveGoal = null;
                 return;
             }
 
             // akış: Kartın yerine yürü | Pro açığa çıkmayan yoldan gider
-            c.Mover.MoveTo(dest, c.Aim.Skill >= 0.7f ? RouteStyle.Covered : Route);
+            c.Intent.MoveGoal = dest; c.Intent.Route = c.Aim.Skill >= 0.7f ? RouteStyle.Covered : Route;
         }
 
         /// <summary>Görünür hedef yokken kartlar tükendiyse iş biter.</summary>

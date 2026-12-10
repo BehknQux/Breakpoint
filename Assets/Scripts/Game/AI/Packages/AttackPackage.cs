@@ -63,6 +63,12 @@ namespace Breakpoint.Game
         /// <akış>Saldır</akış>
         public override void Tick(BotContext c, float dt)
         {
+            // niyet: çatışma yaklaşımı; bakış noktası ve varsa yürüme hedefi aşağıdaki akışlarda eklenir
+            c.Intent = new BotIntent
+            {
+                HasIntent = true, Approach = Approach.Engage, Route = RouteStyle.Shortest,
+                FocusEnemy = c.HasTarget ? c.Target : c.PeekEnemy,
+            };
             // akış soru: Siper döngüsü sürüyor mu?
             if (InPeek(c))
             {
@@ -72,6 +78,13 @@ namespace Breakpoint.Game
             c.Peek = PeekPhase.None;
             // akış soru: Hedef yok mu?
             if (!c.HasTarget) return;
+
+            if (c.Settings == null || !c.Settings.enableMethods)
+            {
+                if (!TryStartPeek(c))
+                    TickStraight(c, dt);
+                return;
+            }
 
             switch (c.Personality.Method)
             {
@@ -148,12 +161,12 @@ namespace Breakpoint.Game
                 c.PeekLook = c.Target.transform.position;
                 c.PeekSawTarget = true;
             }
-            c.LookPoint = c.PeekLook;
+            c.Intent.WatchPoint = c.PeekLook;
 
             switch (c.Peek)
             {
                 case PeekPhase.Out:
-                    c.Mover.Stop();
+                    Halt(c);
                     // akış soru: Yeni bir atış yapıldı mı?
                     if (c.Aim.LastFireTime > c.PeekLastFireTime)
                     {
@@ -176,17 +189,17 @@ namespace Breakpoint.Game
 
                 case PeekPhase.Back:
                     // akış: Sipere dön
-                    c.Mover.MoveTo(c.PeekCover, RouteStyle.Shortest);
+                    Go(c, c.PeekCover, RouteStyle.Shortest);
                     if (c.Mover.Failed) { c.Peek = PeekPhase.None; return; }
                     if (!ReachedOrStopped(c, selfPos, c.PeekCover)) return;
-                    c.Mover.Stop();
+                    Halt(c);
                     c.Peek = PeekPhase.In;
                     c.PeekPhaseUntil = now + Mathf.Lerp(1.4f, 0.4f, skill) + (float)c.Rng.NextDouble() * 0.3f;
                     break;
 
                 case PeekPhase.In:
                     // akış: Siperde bekle
-                    c.Mover.Stop();
+                    Halt(c);
                     if (now < c.PeekPhaseUntil) return;
                     c.Peek = PeekPhase.Go;
                     c.PeekSawTarget = false;
@@ -195,10 +208,10 @@ namespace Breakpoint.Game
 
                 case PeekPhase.Go:
                     // akış: Çıkış noktasına yürü
-                    c.Mover.MoveTo(c.PeekSpot, RouteStyle.Shortest);
+                    Go(c, c.PeekSpot, RouteStyle.Shortest);
                     if (c.Mover.Failed) { c.Peek = PeekPhase.None; return; }
                     if (!ReachedOrStopped(c, selfPos, c.PeekSpot)) return;
-                    c.Mover.Stop();
+                    Halt(c);
                     StartOut(c, now);
                     break;
             }
@@ -228,7 +241,7 @@ namespace Breakpoint.Game
                     c.StrafeSide = -c.StrafeSide;
             }
 
-            c.LookPoint = targetPos;
+            c.Intent.WatchPoint = targetPos;
         }
 
         /// <summary>Pusucu yöntem: kımıldamaz; hedef uzaktaysa ve bota bakmıyorsa ilk ateşi bekletir.</summary>
@@ -240,8 +253,8 @@ namespace Breakpoint.Game
             Vector3 targetPos = c.Target.transform.position;
 
             // akış: Pusuda kımıldama, hedefi izle
-            c.Mover.Stop();
-            c.LookPoint = targetPos;
+            Halt(c);
+            c.Intent.WatchPoint = targetPos;
 
             // akış soru: Bu çatışmada ateş açıldı mı?
             if (c.Aim.LastFireTime > state.AmbushLastFireTime)
@@ -277,7 +290,7 @@ namespace Breakpoint.Game
             Vector3 targetPos = c.Target.transform.position;
             float now = Time.time;
 
-            c.LookPoint = targetPos;
+            c.Intent.WatchPoint = targetPos;
 
             // akış soru: Az önce ateş edildi mi?
             if (c.Aim.LastFireTime > state.ShadowLastFireTime)
@@ -294,20 +307,20 @@ namespace Breakpoint.Game
             if (atSameSpot && now >= state.ShadowLastFireTime + ShadowFireHoldWindow)
             {
                 state.ShadowRelocating = false;
-                c.Mover.Stop();
+                Halt(c);
                 return;
             }
 
             // akış soru: Seçilen yeni yere gidiliyor mu?
             if (state.ShadowRelocating)
             {
-                c.Mover.MoveTo(state.ShadowSpot, RouteStyle.Covered);
+                Go(c, state.ShadowSpot, RouteStyle.Covered);
                 // akış soru: Yeni yere vardı ya da durdu mu?
                 if (ReachedOrStopped(c, selfPos, state.ShadowSpot))
                 {
                     // akış: Yeni yere varıldı, dur
                     state.ShadowRelocating = false;
-                    c.Mover.Stop();
+                    Halt(c);
                 }
                 else
                 {
@@ -331,13 +344,13 @@ namespace Breakpoint.Game
                     state.ShadowSpot = spot;
                     state.ShadowRelocating = true;
                     c.Mover.Replan();
-                    c.Mover.MoveTo(spot, RouteStyle.Covered);
+                    Go(c, spot, RouteStyle.Covered);
                 }
                 return;
             }
 
             // akış: Yeni konumda sabit dur, ateş serbest
-            c.Mover.Stop();
+            Halt(c);
         }
 
         /// <summary>Gölge için son ateş yerinden en az 4 m uzak, hedefi gören ve gizli yeni bir yer seçer.</summary>
@@ -387,12 +400,12 @@ namespace Breakpoint.Game
             Vector3 targetPos = c.Target.transform.position;
             float now = Time.time;
 
-            c.LookPoint = targetPos;
+            c.Intent.WatchPoint = targetPos;
 
             switch (state.HitRunPhase)
             {
                 case HitAndRunPhase.Burst:
-                    c.Mover.Stop();
+                    Halt(c);
                     // akış soru: Yeni bir atış yapıldı mı?
                     if (c.Aim.LastFireTime > state.HitRunLastFireTime)
                     {
@@ -409,7 +422,7 @@ namespace Breakpoint.Game
                             state.HitRunSpot = cover;
                             state.HitRunPhase = HitAndRunPhase.ToCover;
                             c.Mover.Replan();
-                            c.Mover.MoveTo(cover, RouteStyle.Covered);
+                            Go(c, cover, RouteStyle.Covered);
                             HoldFire(c);
                         }
                         else
@@ -422,11 +435,11 @@ namespace Breakpoint.Game
                 case HitAndRunPhase.ToCover:
                     // akış: Sipere giderken ateş etme
                     HoldFire(c);
-                    c.Mover.MoveTo(state.HitRunSpot, RouteStyle.Covered);
+                    Go(c, state.HitRunSpot, RouteStyle.Covered);
                     // akış soru: Sipere vardı ya da durdu mu?
                     if (ReachedOrStopped(c, selfPos, state.HitRunSpot))
                     {
-                        c.Mover.Stop();
+                        Halt(c);
                         state.HitRunPhase = HitAndRunPhase.InCover;
                         state.HitRunWaitUntil = now + 1f + (float)c.Rng.NextDouble() * 0.5f;
                     }
@@ -435,7 +448,7 @@ namespace Breakpoint.Game
                 case HitAndRunPhase.InCover:
                     // akış: Siperde bekle, ateş etme
                     HoldFire(c);
-                    c.Mover.Stop();
+                    Halt(c);
                     // akış soru: Siperde bekleme süresi doldu mu?
                     if (now >= state.HitRunWaitUntil)
                     {
@@ -456,7 +469,7 @@ namespace Breakpoint.Game
                             state.HitRunSpot = peek;
                             state.HitRunPhase = HitAndRunPhase.Peek;
                             c.Mover.Replan();
-                            c.Mover.MoveTo(peek, RouteStyle.Shortest);
+                            Go(c, peek, RouteStyle.Shortest);
                         }
                         else
                         {
@@ -470,11 +483,11 @@ namespace Breakpoint.Game
                 case HitAndRunPhase.Peek:
                     // akış: Yeni çıkış açısına yürü; varınca yeni seriye başla
                     HoldFire(c);
-                    c.Mover.MoveTo(state.HitRunSpot, RouteStyle.Shortest);
+                    Go(c, state.HitRunSpot, RouteStyle.Shortest);
                     // akış soru: Çıkış açısına vardı ya da durdu mu?
                     if (ReachedOrStopped(c, selfPos, state.HitRunSpot))
                     {
-                        c.Mover.Stop();
+                        Halt(c);
                         state.HitRunBurstCount = 0;
                         state.HitRunLastFireTime = c.Aim.LastFireTime;
                         state.HitRunPhase = HitAndRunPhase.Burst;
@@ -503,6 +516,21 @@ namespace Breakpoint.Game
         /// <summary>Botun seçili noktaya vardığını veya yolun sonlandığını denetler.</summary>
         static bool ReachedOrStopped(BotContext c, Vector3 selfPos, Vector3 dest) =>
             PackageUtil.HorizontalSqrDistance(selfPos, dest) <= ArrivalSqr || !c.Mover.HasPath || c.Mover.Failed;
+
+        /// <summary>Botu durdurur ve niyetteki yürüme hedefini siler; yoksa yürüme katmanı aynı kare yeniden yürütür.</summary>
+        static void Halt(BotContext c)
+        {
+            c.Intent.MoveGoal = null;
+            c.Mover.Stop();
+        }
+
+        /// <summary>Hedefe yürümeyi niyete yazar ve yolu hemen kurar (varış denetimi aynı karede yolu görsün); yürüme katmanı aynı çağrıyı sonra yineler.</summary>
+        static void Go(BotContext c, Vector3 goal, RouteStyle route)
+        {
+            c.Intent.MoveGoal = goal;
+            c.Intent.Route = route;
+            c.Mover.MoveTo(goal, route);
+        }
 
         /// <summary>Bu kare ellerin ateş açmasını durdurur.</summary>
         static void HoldFire(BotContext c)

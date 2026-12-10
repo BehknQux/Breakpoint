@@ -38,11 +38,16 @@ namespace Breakpoint.Game
         /// <summary>Bir sonraki yol isteğinde bekleme süresini ve mevcut yolu atlar.</summary>
         bool replanRequested;
         int lastMoveFrame = -1;
+        int directFrame = -1;
+        /// <summary>Bakış noktası olarak seçilen yol sırası; köşede görüş hattı zıplasa da geri sıçramaz.</summary>
+        int lookIndex;
 
         /// <summary>Son yol bulma isteğinin başarısız olup olmadığını bildirir; örneğin DoObjectiveAction bununla ulaşılamaz noktayı iptal eder.</summary>
         public bool Failed { get; private set; }
         /// <summary>Botun hâlâ takip etmesi gereken bir yol noktası olup olmadığını söyler.</summary>
         public bool HasPath => pathIndex < path.Count;
+        /// <summary>Bu karede MoveDirection çağrıldı; yürüme katmanı bu durumda botu durdurmaz.</summary>
+        public bool MovedDirectly => directFrame == Time.frameCount;
         /// <summary>Yol üzerindeki sıradaki hedef noktayı, yol yoksa botun mevcut konumunu döndürür.</summary>
         public Vector3 NextPoint => HasPath ? path[pathIndex] : self.transform.position;
         /// <summary>Yürürken bakılacak yer: rotada görülebilen en uzak nokta (en fazla 16 m); rota köşeden dönüyorsa orta ve pro botlar köşe kenarının biraz ötesine bakar.</summary>
@@ -66,9 +71,15 @@ namespace Breakpoint.Game
                     }
                     seen = i;
                 }
+                // hücre sınırında 1-2 karelik görüş kırpışmasında eski noktayı koru; duvar arkasına düştüyse bırak
+                if (lookIndex > seen && lookIndex <= seen + 2 && lookIndex >= pathIndex && lookIndex < path.Count
+                    && HorizontalSqrDistance(from, path[lookIndex]) >= 2f * 2f && grid.LineOfSight(from, path[lookIndex]))
+                    seen = lookIndex;
+                else
+                    lookIndex = seen;
                 Vector3 point = path[seen];
                 // akış soru: Köşe mi var ve bot acemi değil mi? | Köşenin açılacağı tarafa kaydır
-                if (corner && skill >= 0.3f) point += (path[seen + 1] - point).normalized;
+                if (corner && skill >= 0.3f && seen + 1 < path.Count) point += (path[seen + 1] - point).normalized;
                 // a point underfoot swings the view wildly, so keep looking where we walk
                 if (MoveDir != Vector3.zero && HorizontalSqrDistance(from, point) < 1.5f * 1.5f) return from + MoveDir * 4f;
                 return point;
@@ -122,6 +133,7 @@ namespace Breakpoint.Game
             // akış: Yeni yol bul
             Failed = !grid.FindPath(from, target, path, BuildCosts(from, target, covered, now));
             pathIndex = 0;
+            lookIndex = 0;
         }
 
         /// <summary>Beceriye göre yol maliyeti: acemi duvar dibi ve dar geçitten kaçınır, orta en kısadan gider, kapalı yolda düşman bilgisi eklenir.</summary>
@@ -190,6 +202,7 @@ namespace Breakpoint.Game
         {
             path.Clear();
             pathIndex = 0;
+            lookIndex = 0;
             destination = null;
             Failed = false;
             nextRepath = 0f;
@@ -236,6 +249,7 @@ namespace Breakpoint.Game
         public bool MoveDirection(Vector3 dir, float scale, float dt)
         {
             Stop();
+            directFrame = Time.frameCount;
             dir.y = 0f;
             if (dir.sqrMagnitude < 0.0001f) return false;
             Vector3 norm = dir.normalized;

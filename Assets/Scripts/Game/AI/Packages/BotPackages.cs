@@ -3,6 +3,9 @@ namespace Breakpoint.Game
     /// <summary>Bütün paketlerin tek listesi ve amaç / yöntem ağırlıkları (tasarım sitesi "profile" listesi).</summary>
     public static class BotPackages
     {
+        /// <summary>Yontem bazli paket agirliklarini acip kapatir.</summary>
+        public static bool MethodsEnabled = false;
+
         /// <summary>İlk sürümün 15 paketi; bütün botlar aynı örnekleri paylaşır.</summary>
         public static readonly BotPackage[] All =
         {
@@ -52,6 +55,7 @@ namespace Breakpoint.Game
         {
             if (package == null) return 1f;
             float goalWeight = PriorityWeight(goal, package.Priority);
+            if (!MethodsEnabled) return goalWeight;
             float methodWeight = (method, package.Id) switch
             {
                 (Method.Ambusher, "holdcorner") => 1.7f,

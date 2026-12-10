@@ -34,13 +34,14 @@ namespace Breakpoint.Game
         /// <akış>Saklan</akış>
         public override void Tick(BotContext c, float dt)
         {
+            c.Intent = new BotIntent { HasIntent = true, Approach = Approach.Evade, MoveGoal = null, WatchPoint = null, Route = RouteStyle.Stay };
             EnemyCard card = PackageUtil.BestCard(c);
             // akış soru: Kart yok mu?
             if (card == null) return;
 
             Vector3 threat = card.Position;
             Vector3 selfPos = c.Self.transform.position;
-            c.LookPoint = threat;
+            c.Intent.WatchPoint = threat;
 
             // akış soru: Tehdit şu an görüş hattında mı?
             if (c.Grid.LineOfSight(selfPos, threat))
@@ -62,15 +63,27 @@ namespace Breakpoint.Game
 
                 // akış: Saklanma noktası varsa oraya git, yoksa dur
                 if (c.HidePoint.HasValue)
-                    c.Mover.MoveTo(c.HidePoint.Value, Route);
+                {
+                    c.Intent.MoveGoal = c.HidePoint.Value;
+                    c.Intent.Route = Route;
+                    c.Intent.WatchPoint = null;
+                }
+                else if (c.HidePoint.HasValue)
+                {
+                    c.Intent.MoveGoal = null;
+                    c.Intent.WatchPoint = threat;
+                }
                 else
-                    c.Mover.Stop();
+                {
+                    c.Intent.MoveGoal = null;
+                    c.Intent.WatchPoint = threat;
+                }
             }
             else
             {
                 // akış: Zaten görüş dışı, yerinde dur
                 c.HidePoint = null;
-                c.Mover.Stop();
+                c.Intent.MoveGoal = null;
             }
         }
     }

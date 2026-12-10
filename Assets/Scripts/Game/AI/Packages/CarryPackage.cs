@@ -31,17 +31,18 @@ namespace Breakpoint.Game
         /// <akış>Taşı</akış>
         public override void Tick(BotContext c, float dt)
         {
+            c.Intent = new BotIntent { HasIntent = true, Approach = Approach.Travel, MoveGoal = null, WatchPoint = null, Route = RouteStyle.Covered };
             Tower tower = PackageUtil.NearestTower(c, TowerFilter.Empty);
             // akış soru: Boş kule yok mu?
             if (tower == null)
             {
-                c.Mover.Stop();
+                c.Intent.MoveGoal = null;
                 return;
             }
 
             // akış: Boş kuleye yürü
-            c.Mover.MoveTo(tower.Position, Route);
-            c.LookPoint = null;
+            c.Intent.MoveGoal = tower.Position; c.Intent.Route = Route;
+            c.Intent.WatchPoint = null;
         }
 
         /// <summary>Kulenin içine girildiğinde ya da çekirdek düştüğünde biter.</summary>

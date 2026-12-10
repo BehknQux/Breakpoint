@@ -123,6 +123,8 @@ namespace Breakpoint.Game
         /// <summary>Beceri 0 (x) ile beceri 1 (y) arasındaki tepki süresi aralığı (saniye).</summary>
         /// <summary>Botların acemi seviyesinde (beceri 0–0.3) doğma oranı.</summary>
         [Header("Personality (GDD 8.3.10)")]
+        /// <summary>True ise yontem bazli bot davranis ve agirlik ayrimlari calisir; false iken tum botlar standart davranis kullanir.</summary>
+        public bool enableMethods = false;
         public float tierNoviceShare = 0.3f;
         /// <summary>Botların pro seviyesinde (beceri 0.7–1) doğma oranı; kalanı orta (0.3–0.7).</summary>
         public float tierProShare = 0.2f;

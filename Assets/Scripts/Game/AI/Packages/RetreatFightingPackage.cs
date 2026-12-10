@@ -42,6 +42,10 @@ namespace Breakpoint.Game
         /// <akış>Çekilerek savaş</akış>
         public override void Tick(BotContext c, float dt)
         {
+            c.Intent = new BotIntent
+            {
+                HasIntent = true, Approach = Approach.Engage, Route = RouteStyle.Backpedal, FocusEnemy = c.Target,
+            };
             // akış soru: Hedef yok mu?
             if (!c.HasTarget) return;
 
@@ -61,10 +65,10 @@ namespace Breakpoint.Game
             }
 
             // akış: Yüzü hedefe dönük tut
-            c.LookPoint = targetPos;
+            c.Intent.WatchPoint = targetPos;
 
             // akış soru: Yöntem vur-kaç mı? | 2 atışlık seri, sonra 0.8 sn ateşsiz geri çekil
-            if (c.Personality.Method == Method.HitAndRun)
+            if (c.Settings != null && c.Settings.enableMethods && c.Personality.Method == Method.HitAndRun)
                 TickHitAndRunBurst(c);
         }
 

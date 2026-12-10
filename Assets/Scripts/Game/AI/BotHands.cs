@@ -102,6 +102,12 @@ namespace Breakpoint.Game
             // akış soru: Ateş edilecek hedef yok mu?
             if (FireTarget == null)
             {
+                // akış soru: Paket niyet bildirdi mi? | Bakışı yaklaşım biçimine göre tek yerden ver
+                if (context.Intent.HasIntent)
+                {
+                    LookByApproach(now, dt, moveDir);
+                    return;
+                }
                 // akış soru: Az önce kaybolan düşmanın köşesi hâlâ tutuluyor mu?
                 if (HoldsLostCorner(now, moveDir))
                 {
@@ -112,7 +118,7 @@ namespace Breakpoint.Game
                     context.Aim.LookTowards(lastCombatPos, dt);
                 }
                 // akış soru: Beklerken yan koridora kısa bakış zamanı mı?
-                else if (TryGlance(package, now, moveDir))
+                else if (TryGlance(package, now, moveDir, context.LookPoint, false))
                     context.Aim.LookTowards(glancePoint, dt);
                 else if (context.LookPoint.HasValue)
                     context.Aim.LookTowards(Steady(context.LookPoint.Value, now), dt);
@@ -148,6 +154,79 @@ namespace Breakpoint.Game
             }
         }
 
+        /// <summary>Ateş edilecek kimse yokken niyetin yaklaşım biçimine göre tek bir bakış kararı verir.</summary>
+        /// <akış>Yaklaşıma göre bak</akış>
+        void LookByApproach(float now, float dt, Vector3 moveDir)
+        {
+            BotIntent intent = context.Intent;
+            Vector3 self = context.Self.transform.position;
+            Vector3? watch = intent.WatchPoint;
+            bool moving = moveDir != Vector3.zero;
+            // yürüyüş yönü: yol varsa rotanın ilerisi, yoksa son adımın yönü
+            Vector3? ahead = context.Mover.HasPath ? context.Mover.LookAheadPoint : moving ? self + moveDir : (Vector3?)null;
+            Vector3? look = null;
+            bool glanceAllowed = false;
+
+            switch (intent.Approach)
+            {
+                case Approach.Travel:
+                    look = ahead;
+                    break;
+                case Approach.Cautious:
+                    look = watch.HasValue && OpenView(watch.Value, 16f, true) ? watch : ahead;
+                    break;
+                case Approach.HoldAngle:
+                    look = watch.HasValue && OpenDirection(watch.Value, 2.5f) ? watch : ahead;
+                    break;
+                case Approach.Engage:
+                    if (HoldsLostCorner(now, moveDir))
+                    {
+                        nextGlanceAt = glanceUntil = 0f;
+                        Vector3 toLost = lastCombatPos - self;
+                        toLost.y = 0f;
+                        if (toLost.sqrMagnitude > 0.001f) gazeDir = toLost.normalized;
+                        context.Aim.LookTowards(lastCombatPos, dt);
+                        return;
+                    }
+                    look = watch.HasValue && OpenView(watch.Value, float.MaxValue, false) ? watch : ahead;
+                    glanceAllowed = !moving && now - lastCombatAt > 2f;
+                    break;
+                case Approach.Evade:
+                    look = (moving || context.Mover.HasPath) ? ahead : watch;
+                    break;
+            }
+
+            if (glanceAllowed && TryGlance(null, now, moveDir, look ?? self + context.Self.transform.forward, true))
+            {
+                context.Aim.LookTowards(glancePoint, dt);
+                return;
+            }
+            if (!glanceAllowed) nextGlanceAt = glanceUntil = 0f;
+            if (look.HasValue) context.Aim.LookTowards(Steady(look.Value, now), dt);
+        }
+
+        /// <summary>Verilen nokta yönünde en az minClear metre önü açık mı (duvara bakmamak için)?</summary>
+        bool OpenDirection(Vector3 point, float minClear)
+        {
+            Vector3 self = context.Self.transform.position;
+            Vector3 dir = point - self;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.01f) return false;
+            float dist = Mathf.Min(dir.magnitude, minClear);
+            return context.Grid.LineOfSight(self, self + dir.normalized * dist);
+        }
+
+        /// <summary>Noktaya engelsiz görüş var mı, mesafe sınırı içinde mi ve (istenirse) botun önünde mi?</summary>
+        bool OpenView(Vector3 point, float maxDistance, bool inFront)
+        {
+            Transform self = context.Self.transform;
+            Vector3 offset = point - self.position;
+            offset.y = 0f;
+            if (offset.sqrMagnitude > maxDistance * maxDistance) return false;
+            if (inFront && offset.sqrMagnitude > 0.01f && Vector3.Angle(self.forward, offset) > 90f) return false;
+            return context.Grid.LineOfSight(self.position, point);
+        }
+
         /// <summary>Hedef siper arkasına girdiyse beceriye göre 1.2-2.4 sn kaybolduğu köşeye bakmayı sürdürür (ters yöne kaçmıyorsa).</summary>
         bool HoldsLostCorner(float now, Vector3 moveDir)
         {
@@ -162,7 +241,7 @@ namespace Breakpoint.Game
             return toLost.sqrMagnitude < 8f * 8f || context.Grid.LineOfSight(self, lastCombatPos);
         }
 
-        /// <summary>Savaş dışında bakış 0.3 saniyede birden fazla büyük sıçrama yapmaz; yön saklayarak geçilen noktaya geri dönmeyi önler.</summary>
+        /// <summary>Savaş dışında bakış 0.6 saniyede birden fazla büyük sıçrama yapmaz; yön saklayarak geçilen noktaya geri dönmeyi önler.</summary>
         Vector3 Steady(Vector3 point, float now)
         {
             Vector3 self = context.Self.transform.position;
@@ -172,7 +251,7 @@ namespace Breakpoint.Game
             Vector3 nextDir = next.normalized;
             if (gazeDir.sqrMagnitude > 0.5f && Vector3.Angle(nextDir, gazeDir) > 20f)
             {
-                if (now - gazeSwitchedAt < 0.3f) return self + gazeDir * 10f;
+                if (now - gazeSwitchedAt < 0.6f) return self + gazeDir * 10f;
                 gazeSwitchedAt = now;
             }
             gazeDir = nextDir;
@@ -181,10 +260,10 @@ namespace Breakpoint.Game
 
         /// <summary>Görünen düşman yokken yerinde bekleyen bot seyrek olarak yandaki en uzun açık koridora kısaca bakar; nöbet paketlerinde daha da seyrek.</summary>
         /// <akış>Yan koridoru kontrol et</akış>
-        bool TryGlance(BotPackage package, float now, Vector3 moveDir)
+        bool TryGlance(BotPackage package, float now, Vector3 moveDir, Vector3? mainPoint, bool engage)
         {
             // akış soru: Düşman görünüyor, yürüyor ya da ana açısı yok mu?
-            if (context.VisibleEnemies.Count > 0 || !context.LookPoint.HasValue || moveDir != Vector3.zero)
+            if (context.VisibleEnemies.Count > 0 || !mainPoint.HasValue || moveDir != Vector3.zero)
             {
                 nextGlanceAt = glanceUntil = 0f;
                 return false;
@@ -196,7 +275,8 @@ namespace Breakpoint.Game
             float skill = context.Personality.Skill;
             float roll = (float)context.Rng.NextDouble();
             // akış: Bekleme süresini seç | Nöbette 7-10 sn, pro 4.5-6, orta 5.5-7.5, acemi çok seyrek
-            float wait = guarding ? Mathf.Lerp(7f, 10f, roll)
+            float wait = engage ? Mathf.Lerp(5f, 8f, roll)
+                : guarding ? Mathf.Lerp(7f, 10f, roll)
                 : skill >= 0.7f ? Mathf.Lerp(4.5f, 6f, roll)
                 : Mathf.Lerp(5.5f, 7.5f, roll) * (skill < 0.3f ? 3f : 1f);
             if (nextGlanceAt == 0f) nextGlanceAt = now + wait;
@@ -204,7 +284,7 @@ namespace Breakpoint.Game
             nextGlanceAt = now + wait;
 
             Vector3 self = context.Self.transform.position;
-            Vector3 main = context.LookPoint.Value - self;
+            Vector3 main = mainPoint.Value - self;
             main.y = 0f;
             if (main.sqrMagnitude < 0.01f) main = context.Self.transform.forward;
             main.Normalize();

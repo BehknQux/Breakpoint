@@ -41,6 +41,8 @@ namespace Breakpoint.Game
         public BotPackage Package;
         /// <summary>Ateş edilecek kimse yokken bakılacak yer; paket her kare yazar, BotHands uygular. Null ise yürüdüğü yöne bakar.</summary>
         public Vector3? LookPoint;
+        /// <summary>Paketin bu karedeki niyeti; her kare paket Tick öncesi sıfırlanır.</summary>
+        public BotIntent Intent;
         /// <summary>Bota en son ateş eden (vuran ya da mermisi yakından geçen) düşman ve zamanı; "sadece tehdit" ateş kuralı içindir.</summary>
         public Character LastAttacker;
         public float LastAttackedAt;
@@ -148,6 +150,7 @@ namespace Breakpoint.Game
             VisibleParts.Clear();
             Package = null;
             LookPoint = null;
+            Intent = default;
             LastAttacker = null;
             Threats.Clear();
             Peek = PeekPhase.None;

@@ -40,11 +40,12 @@ namespace Breakpoint.Game
         /// <akış>Uzaktan koru</akış>
         public override void Tick(BotContext c, float dt)
         {
+            c.Intent = new BotIntent { HasIntent = true, Approach = Approach.HoldAngle, MoveGoal = null, WatchPoint = null, Route = RouteStyle.Covered };
             Tower tower = PackageUtil.NearestTower(c, TowerFilter.Own);
             // akış soru: Takımın kulesi yok mu?
             if (tower == null)
             {
-                c.Mover.Stop();
+                c.Intent.MoveGoal = null;
                 return;
             }
 
@@ -52,8 +53,8 @@ namespace Breakpoint.Game
             if (TowerWatch.CalledAway(c, tower, out TeamEvent call))
             {
                 c.ObjectivePoint = call.Position;
-                c.Mover.MoveTo(call.Position, RouteStyle.Shortest);
-                c.LookPoint = null;
+                c.Intent.MoveGoal = call.Position; c.Intent.Route = RouteStyle.Shortest;
+                c.Intent.WatchPoint = null;
                 return;
             }
 
@@ -62,7 +63,7 @@ namespace Breakpoint.Game
             float half = c.Grid.Size * 0.5f;
             Vector3 approach = PackageUtil.BestCard(c)?.Position ?? new Vector3(half, 0f, half);
             Vector3 watch = TowerWatch.Beside(c.Grid, towerPos, approach);
-            c.LookPoint = TowerWatch.Look(c.Grid, c.Self.transform.position, watch);
+            c.Intent.WatchPoint = TowerWatch.Look(c.Grid, c.Self.transform.position, watch);
 
             // akış soru: Geçerli bir gözetleme noktası yok ve arama zamanı geldi mi?
             // the search is costly, so a failed one waits a second before trying again
@@ -87,18 +88,20 @@ namespace Breakpoint.Game
             // akış soru: Gözetleme noktası bulunamadı mı?
             if (!c.ObjectivePoint.HasValue)
             {
-                c.Mover.Stop();
+                c.Intent.MoveGoal = null;
                 return;
             }
 
             // akış soru: Gözetleme noktasına vardı mı?
             if (PackageUtil.HorizontalSqrDistance(c.Self.transform.position, c.ObjectivePoint.Value) <= 1f)
             {
-                c.Mover.Stop();
+                c.Intent.MoveGoal = null;
             }
             else
             {
-                c.Mover.MoveTo(c.ObjectivePoint.Value, Route);
+                c.Intent.MoveGoal = c.ObjectivePoint.Value;
+                c.Intent.Route = Route;
+                c.Intent.WatchPoint = null;
                 if (c.Mover.Failed)
                     c.ObjectivePoint = null;
             }

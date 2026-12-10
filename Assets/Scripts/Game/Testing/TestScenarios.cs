@@ -118,6 +118,45 @@ namespace Breakpoint.Game
                 Bot(1, "T2-2", 46, 50, 225, goal: Goal.Collector), Bot(1, "T2-3", 50, 46, 225, goal: Goal.Cautious, method: Method.HitAndRun),
                 towers: new[] { Tower(26, 32, -1), Tower(38, 32, -1) }, cores: new[] { Core(32, 32) })
                 .Expect(TestRoomLayout.FullArena, new[] { "attack", "search", "pickcore", "gotoenemy" }, duration: 18f),
+            Scenario("gaze_corridor_travel", "Bakış/Yönelme", "Koridor yürüyüşü (Travel)",
+                "Toplayıcı duvara paralel koridorda çekirdeği boş kuleye taşır.",
+                Bot(0, "T1", 28, 25, 0, goal: Goal.Collector),
+                towers: new[] { Tower(28, 39, -1) }, cores: new[] { Core(28, 25, 0) })
+                .Expect(TestRoomLayout.SplitWall, new[] { "carry" }, duration: 6f)
+                .CheckOrientation(new OrientationLimits
+                {
+                    ExpectedApproach = Approach.Travel, MaxWallStareRatio = 0.10f, MaxYawWhipCount = 1,
+                    MaxWalkLookMismatchRatio = 0.10f, MaxPackageSwitches = 2, MaxGoalJumps = 1
+                }),
+            Scenario("gaze_tower_ambusher", "Bakış/Yönelme", "Kule pusucusu (HoldAngle)",
+                "Pro pusucu rakip yokken kendi kulesinin yaklaşım hattını tutar.",
+                Bot(0, "T1-Pro", 29, 30, 0, goal: Goal.Collector, method: Method.Ambusher, tier: SkillTier.Pro, skill: 0.90f),
+                tower1: Tower(28, 38, 0, 60))
+                .Expect(TestRoomLayout.SplitWall, new[] { "guardfromafar", "defendtower" })
+                .CheckOrientation(new OrientationLimits
+                {
+                    ExpectedApproach = Approach.HoldAngle, MaxWallStareRatio = 0.03f, MaxYawWhipCount = 0,
+                    MaxWalkLookMismatchRatio = 0.20f, MaxPackageSwitches = 2, MaxGoalJumps = 1
+                }),
+            Scenario("gaze_hidden_sound", "Bakış/Yönelme", "Ses/duvar arkası düşman (Cautious)",
+                "Bot duvar arkasındaki atış sesine yönelir, köşeyi açıp rakibi görür.",
+                Bot(0, "T1", 24, 32, 90), DummyFire(1, "T2", 40, 32, 270, -1, 0.8f))
+                .Expect(TestRoomLayout.SplitWall, new[] { "gotoenemy" }, duration: 18f)
+                .CheckOrientation(new OrientationLimits
+                {
+                    ExpectedApproach = Approach.Cautious, MaxWallStareRatio = 0.25f, MaxYawWhipCount = 3,
+                    MaxWalkLookMismatchRatio = 0.20f, MaxPackageSwitches = 5, MaxGoalJumps = 3,
+                    RequireCornerReveal = true
+                }),
+            Scenario("gaze_free_search", "Bakış/Yönelme", "Serbest arama (Search)",
+                "Bot rakip yokken engelli odada istikrarlı hedeflerle arama yapar.",
+                Bot(0, "T1", 25, 28, 90))
+                .Expect(TestRoomLayout.CenterCover, new[] { "search" }, duration: 15f)
+                .CheckOrientation(new OrientationLimits
+                {
+                    MaxWallStareRatio = 0.15f, MaxYawWhipCount = 3, MaxWalkLookMismatchRatio = 0.15f,
+                    MaxPackageSwitches = 1, MaxGoalJumps = 3
+                }),
         };
 
         private static TestScenario Scenario(string id, string category, string name, string description,
@@ -148,6 +187,12 @@ namespace Breakpoint.Game
             scenario.ExpectedPackages = packages;
             scenario.ExpectShots = shots;
             scenario.TestDuration = duration;
+            return scenario;
+        }
+
+        private static TestScenario CheckOrientation(this TestScenario scenario, OrientationLimits limits)
+        {
+            scenario.Orientation = limits;
             return scenario;
         }
 

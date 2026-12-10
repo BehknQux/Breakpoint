@@ -26,17 +26,18 @@ namespace Breakpoint.Game
         /// <akış>Dostlara çekil</akış>
         public override void Tick(BotContext c, float dt)
         {
+            c.Intent = new BotIntent { HasIntent = true, Approach = Approach.Cautious, MoveGoal = null, WatchPoint = null, Route = RouteStyle.Covered };
             Character ally = PackageUtil.NearestAlly(c, 30f, 4f);
             // akış soru: Gidilecek takım arkadaşı yok mu?
             if (ally == null)
             {
-                c.Mover.Stop();
+                c.Intent.MoveGoal = null;
                 return;
             }
 
             // akış: Dosta doğru yürü
-            c.Mover.MoveTo(ally.transform.position, Route);
-            c.LookPoint = null;
+            c.Intent.MoveGoal = ally.transform.position; c.Intent.Route = Route;
+            c.Intent.WatchPoint = null;
         }
 
         /// <summary>Bir takım arkadaşının 4 metre içine girildiyse biter.</summary>

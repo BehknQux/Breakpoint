@@ -191,6 +191,7 @@ namespace Breakpoint.Game
                     report.AppendLine($"- {Cell(package.Key)} · {Number(package.Value)} sn");
             }
 
+            AppendOrientationReport(report, results, 1);
             SaveReport(report, counts);
         }
 
@@ -263,7 +264,31 @@ namespace Breakpoint.Game
                 + "| Toplam dost isabeti | Ort. mesafe (m) | Yol hatası | Ölüm | Ort. T1 puan | Ort. T2 puan | En sık sorunlar |");
             report.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
             report.Append(table).Append(details);
+            AppendOrientationReport(report, results, runsPerScenario);
             SaveReport(report, counts);
+        }
+
+        static void AppendOrientationReport(StringBuilder report, List<ScenarioResult> results, int runsPerScenario)
+        {
+            report.AppendLine().AppendLine("## Bakış/Yönelme ölçümleri").AppendLine();
+            report.AppendLine("Oranlar uygun örneklerde geçen süreye göre hesaplanır. — işareti uygun örnek bulunmadığını gösterir.").AppendLine();
+            report.AppendLine("| Senaryo | Koşu | Tohum | wallStareRatio | yawWhipCount | walkLookMismatchRatio | packageSwitches | goalJumps |");
+            report.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- |");
+            for (int i = 0; i < results.Count; i++)
+            {
+                var run = results[i];
+                report.AppendLine($"| {Cell(run.Scenario.Name)} | {i % runsPerScenario + 1} | {run.Seed} "
+                    + $"| {Number(run.WallStareRatio, "0.####")} | {run.YawWhipCount} | {Number(run.WalkLookMismatchRatio, "0.####")} "
+                    + $"| {run.PackageSwitches} | {run.GoalJumps} |");
+            }
+
+            report.AppendLine();
+            for (int i = 0; i < results.Count; i++)
+            {
+                var run = results[i];
+                foreach (string violation in run.OrientationViolations)
+                    report.AppendLine($"- {Cell(run.Scenario.Name)} · Koşu {i % runsPerScenario + 1} (tohum {run.Seed}) · {Cell(violation)}");
+            }
         }
 
         void SaveReport(StringBuilder report, string counts)
@@ -284,7 +309,7 @@ namespace Breakpoint.Game
             }
         }
 
-        static string Number(double? value) => value?.ToString("0.00", CultureInfo.InvariantCulture) ?? "—";
+        static string Number(double? value, string format = "0.00") => value?.ToString(format, CultureInfo.InvariantCulture) ?? "—";
 
         static string Rate(int count, int total) =>
             $"{count}/{total} ({(100d * count / total).ToString("0.#", CultureInfo.InvariantCulture)}%)";
@@ -293,14 +318,72 @@ namespace Breakpoint.Game
             ? "—"
             : value.Replace("|", "\\|").Replace("\r", "").Replace("\n", " ");
 
+        readonly struct OrientationSample
+        {
+            public readonly float Elapsed;
+            public readonly string Package;
+            public readonly Approach? Approach;
+
+            public OrientationSample(float elapsed, string package, Approach? approach)
+            {
+                Elapsed = elapsed;
+                Package = package;
+                Approach = approach;
+            }
+
+            public override string ToString() =>
+                $"{Number(Elapsed)} sn · Paket {Package ?? "—"} · Approach {Approach?.ToString() ?? "—"}";
+        }
+
+        sealed class OrientationRatio
+        {
+            // Capture just enough history to locate the breach against the completed run's sample time.
+            readonly List<(float Seconds, OrientationSample Sample)> badSamples;
+            float totalSeconds, badSeconds;
+
+            public OrientationRatio(bool trackViolations)
+            {
+                if (trackViolations) badSamples = new List<(float, OrientationSample)>();
+            }
+
+            public double? Value => totalSeconds > 0f ? (double)badSeconds / totalSeconds : (double?)null;
+
+            public void Sample(float dt, bool bad, OrientationSample sample)
+            {
+                totalSeconds += dt;
+                if (!bad) return;
+                badSeconds += dt;
+                badSamples?.Add((badSeconds, sample));
+            }
+
+            public OrientationSample? Violation(float limit)
+            {
+                if (!(Value > limit) || badSamples == null) return null;
+                foreach (var entry in badSamples)
+                    if ((double)entry.Seconds / totalSeconds > limit) return entry.Sample;
+                return null;
+            }
+        }
+
         sealed class ScenarioResult
         {
+            const float WallStareDistance = 2.5f;
+            const float YawWhipWindow = 0.5f;
+            const float YawWhipAngle = 45f;
+            const float WalkLookMismatchAngle = 60f;
+            const float GoalJumpDistance = 4f;
+            const float CornerApproachDistance = 1f;
+
             public readonly TestScenario Scenario;
             public readonly int Seed;
             public readonly Dictionary<string, float> PackageTimes = new Dictionary<string, float>();
             public readonly List<string> Failures = new List<string>();
             public readonly float Duration;
             public int PackageSwitches, ShotsFired, FriendlyHits, MoveFailFrames, Deaths;
+            public int YawWhipCount, GoalJumps;
+            public double? WallStareRatio => wallStare.Value;
+            public double? WalkLookMismatchRatio => walkLookMismatch.Value;
+            public readonly List<string> OrientationViolations = new List<string>();
             public float DistanceMoved, LongestIdle;
             public float? FirstSight, FirstShot;
             public double[] TeamPointChanges = System.Array.Empty<double>();
@@ -315,6 +398,15 @@ namespace Breakpoint.Game
             readonly double startedAt;
             readonly List<string> warnings = new List<string>();
             readonly List<string> observations = new List<string>();
+            readonly OrientationLimits orientationLimits;
+            readonly OrientationRatio wallStare, walkLookMismatch;
+            readonly Queue<(float At, float Travel)> yawWindow = new Queue<(float, float)>();
+            readonly Character cornerEnemy;
+            readonly bool cornerInitiallyBlocked;
+            OrientationSample? packageSwitchViolation, goalJumpViolation, yawWhipViolation;
+            Vector3? previousMoveGoal;
+            float previousYaw, yawTravel, expectedApproachSeconds, hiddenApproachDistance;
+            bool yawWhipActive, cornerRevealed;
             Vector3 previousPosition;
             string previousPackage;
             float sampledSeconds, idleSeconds;
@@ -325,6 +417,9 @@ namespace Breakpoint.Game
                 Seed = scenario.Seed;
                 this.focus = focus;
                 Duration = scenario.TestDuration;
+                orientationLimits = scenario.Orientation;
+                wallStare = new OrientationRatio(orientationLimits != null);
+                walkLookMismatch = new OrientationRatio(orientationLimits != null);
                 startedAt = Time.timeAsDouble;
                 if (focus == null)
                 {
@@ -335,6 +430,18 @@ namespace Breakpoint.Game
                 brain = focus.GetComponent<UtilityBrain>();
                 if (brain == null) Failures.Add("İzlenen botun UtilityBrain bileşeni yok");
                 previousPosition = focus.transform.position;
+                var context = brain != null ? brain.Context : null;
+                if (context?.VisibleEnemies.Count == 0)
+                {
+                    previousYaw = focus.Yaw;
+                    yawWindow.Enqueue((0f, 0f));
+                }
+                if (orientationLimits?.RequireCornerReveal == true && context?.Grid != null)
+                {
+                    cornerEnemy = context.Match.Characters.FirstOrDefault(enemy => enemy != null && enemy.Team != focus.Team);
+                    cornerInitiallyBlocked = cornerEnemy != null
+                        && !context.Grid.LineOfSight(previousPosition, cornerEnemy.transform.position);
+                }
             }
 
             public double? TeamPointChange(int team) =>
@@ -365,11 +472,18 @@ namespace Breakpoint.Game
 
                 var context = brain != null ? brain.Context : null;
                 string package = brain != null ? brain.CurrentPackage?.Id : null;
+                Approach? approach = context != null && context.Intent.HasIntent ? context.Intent.Approach : (Approach?)null;
+                var orientationSample = new OrientationSample(elapsed, package, approach);
                 if (!string.IsNullOrEmpty(package))
                 {
                     PackageTimes.TryGetValue(package, out float seconds);
                     PackageTimes[package] = seconds + dt;
-                    if (previousPackage != null && previousPackage != package) PackageSwitches++;
+                    if (previousPackage != null && previousPackage != package)
+                    {
+                        PackageSwitches++;
+                        if (orientationLimits != null && PackageSwitches > orientationLimits.MaxPackageSwitches)
+                            packageSwitchViolation ??= orientationSample;
+                    }
                 }
                 previousPackage = package;
 
@@ -383,12 +497,83 @@ namespace Breakpoint.Game
                 DistanceMoved += distance;
                 previousPosition = position;
 
+                if (focus.Alive && context != null)
+                    SampleOrientation(context, orientationSample, dt, position, displacement, distance);
+
                 if (focus.Alive && distance <= MovementEpsilon && !IsHoldPackage(package))
                 {
                     idleSeconds += dt;
                     LongestIdle = Mathf.Max(LongestIdle, idleSeconds);
                 }
                 else idleSeconds = 0f;
+            }
+
+            void SampleOrientation(BotContext context, OrientationSample sample, float dt,
+                Vector3 position, Vector3 displacement, float distance)
+            {
+                bool enemyVisible = context.VisibleEnemies.Count > 0;
+                float yaw = focus.Yaw;
+                Vector3 look = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+                if (enemyVisible) ResetYawWindow();
+                else
+                {
+                    if (context.Grid != null)
+                        wallStare.Sample(dt, !context.Grid.LineOfSight(position, position + look * WallStareDistance), sample);
+                    SampleYaw(yaw, sample);
+                }
+
+                if (sample.Approach == Approach.Travel && distance > MovementEpsilon)
+                    walkLookMismatch.Sample(dt, Vector3.Angle(look, displacement) > WalkLookMismatchAngle, sample);
+
+                Vector3? moveGoal = context.Intent.HasIntent ? context.Intent.MoveGoal : null;
+                if (moveGoal.HasValue && previousMoveGoal.HasValue
+                    && (moveGoal.Value - previousMoveGoal.Value).sqrMagnitude > GoalJumpDistance * GoalJumpDistance)
+                {
+                    GoalJumps++;
+                    if (orientationLimits != null && GoalJumps > orientationLimits.MaxGoalJumps)
+                        goalJumpViolation ??= sample;
+                }
+                previousMoveGoal = moveGoal;
+
+                if (orientationLimits == null) return;
+                if (orientationLimits.ExpectedApproach.HasValue && sample.Approach == orientationLimits.ExpectedApproach
+                    && Scenario.ExpectedPackages != null && System.Array.IndexOf(Scenario.ExpectedPackages, sample.Package) >= 0)
+                {
+                    expectedApproachSeconds += dt;
+                    if (!enemyVisible) hiddenApproachDistance += distance;
+                }
+
+                if (!cornerRevealed && cornerInitiallyBlocked && cornerEnemy != null
+                    && hiddenApproachDistance >= CornerApproachDistance
+                    && context.VisibleEnemies.Contains(cornerEnemy)
+                    && context.Grid.LineOfSight(position, cornerEnemy.transform.position))
+                    cornerRevealed = true;
+            }
+
+            void SampleYaw(float yaw, OrientationSample sample)
+            {
+                if (yawWindow.Count > 0) yawTravel += Mathf.Abs(Mathf.DeltaAngle(previousYaw, yaw));
+                previousYaw = yaw;
+                yawWindow.Enqueue((sample.Elapsed, yawTravel));
+                while (sample.Elapsed - yawWindow.Peek().At > YawWhipWindow + 0.0001f)
+                    yawWindow.Dequeue();
+
+                // Sum signed-turn magnitudes so a fast outward-and-return sweep remains measurable.
+                bool whipping = yawTravel - yawWindow.Peek().Travel > YawWhipAngle;
+                if (whipping && !yawWhipActive)
+                {
+                    YawWhipCount++;
+                    if (orientationLimits != null && YawWhipCount > orientationLimits.MaxYawWhipCount)
+                        yawWhipViolation ??= sample;
+                }
+                yawWhipActive = whipping;
+            }
+
+            void ResetYawWindow()
+            {
+                yawWindow.Clear();
+                yawTravel = 0f;
+                yawWhipActive = false;
             }
 
             public void Evaluate()
@@ -400,14 +585,46 @@ namespace Breakpoint.Game
                 if (Scenario.ExpectShots && ShotsFired == 0) Failures.Add("0 atış");
                 if (PackageSwitches >= 15) warnings.Add("Aşırı paket titremesi");
 
-                bool expectedHold = expected.Any(IsHoldPackage);
+                bool expectedHold = expected.Any(IsHoldPackage)
+                    || (orientationLimits?.ExpectedApproach == Approach.HoldAngle && expectedApproachSeconds >= MinimumPackageSeconds);
                 if (DistanceMoved < 0.3f && ShotsFired == 0 && !expectedHold)
                     Failures.Add("Bot hiç hareket etmedi ve ateş etmedi");
                 if (LongestIdle > 2f) observations.Add("2 saniyeden uzun hareketsizlik");
                 if (FriendlyHits > 0) observations.Add("Dost ateşi");
 
+                EvaluateOrientation();
                 if (focus != null) AliveAtEnd = focus.Alive ? "Evet" : "Hayır";
                 Verdict = Failures.Count > 0 ? "FAIL" : warnings.Count > 0 ? "WARN" : "PASS";
+            }
+
+            void EvaluateOrientation()
+            {
+                if (orientationLimits == null) return;
+
+                if (orientationLimits.ExpectedApproach.HasValue && expectedApproachSeconds < MinimumPackageSeconds)
+                    Failures.Add($"Beklenen pakette {orientationLimits.ExpectedApproach} yaklaşımı 0,2 sn ölçülmedi");
+                if (orientationLimits.ExpectedApproach == Approach.Travel && !WalkLookMismatchRatio.HasValue)
+                    Failures.Add("Travel yürüyüşü ölçülmedi");
+                if (orientationLimits.RequireCornerReveal)
+                {
+                    if (!cornerInitiallyBlocked) Failures.Add("Başlangıçta düşmanın görüş hattını kapatan duvar yok");
+                    else if (!cornerRevealed) Failures.Add("Cautious yaklaşımında köşeyi açıp düşmanı görmedi");
+                }
+
+                CheckOrientationLimit("wallStareRatio", WallStareRatio, orientationLimits.MaxWallStareRatio,
+                    wallStare.Violation(orientationLimits.MaxWallStareRatio));
+                CheckOrientationLimit("yawWhipCount", YawWhipCount, orientationLimits.MaxYawWhipCount, yawWhipViolation);
+                CheckOrientationLimit("walkLookMismatchRatio", WalkLookMismatchRatio, orientationLimits.MaxWalkLookMismatchRatio,
+                    walkLookMismatch.Violation(orientationLimits.MaxWalkLookMismatchRatio));
+                CheckOrientationLimit("packageSwitches", PackageSwitches, orientationLimits.MaxPackageSwitches, packageSwitchViolation);
+                CheckOrientationLimit("goalJumps", GoalJumps, orientationLimits.MaxGoalJumps, goalJumpViolation);
+            }
+
+            void CheckOrientationLimit(string metric, double? value, double limit, OrientationSample? violation)
+            {
+                if (!violation.HasValue) return;
+                Failures.Add($"{metric} sınırı aşıldı");
+                OrientationViolations.Add($"{metric} {Number(value, "0.####")} > {Number(limit, "0.####")} · {violation.Value}");
             }
 
             bool PackageQualified(string package) =>
@@ -438,6 +655,8 @@ namespace Breakpoint.Game
                 if (Elapsed <= Duration) Deaths++;
                 previousPackage = null;
                 idleSeconds = 0f;
+                previousMoveGoal = null;
+                ResetYawWindow();
             }
 
             void OnRespawned(Character character) => previousPosition = character.transform.position;

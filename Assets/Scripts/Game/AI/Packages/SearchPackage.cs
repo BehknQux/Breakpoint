@@ -31,21 +31,19 @@ namespace Breakpoint.Game
         /// <akış>Ara</akış>
         public override void Tick(BotContext c, float dt)
         {
-            // akış soru: Gidilecek nokta yok mu ya da 1 metre içine girildi mi?
-            if (!c.ObjectivePoint.HasValue || PackageUtil.HorizontalSqrDistance(c.Self.transform.position, c.ObjectivePoint.Value) <= 1f)
+            c.Intent = new BotIntent { HasIntent = true, Approach = Approach.Travel, MoveGoal = null, WatchPoint = null, Route = RouteStyle.Shortest };
+            // akış soru: Gidilecek nokta yok mu, önceki yol başarısız mı ya da 1 metre içine girildi mi?
+            if (!c.ObjectivePoint.HasValue || c.Mover.Failed || PackageUtil.HorizontalSqrDistance(c.Self.transform.position, c.ObjectivePoint.Value) <= 1f)
             {
                 c.ObjectivePoint = SearchMap.For(c.Self.Team, c.Grid).TryPickOldest(c.Self, c.Rng, out Vector3 spot, c.Memory.Cards, Time.time)
                     ? spot
                     : c.Grid.RandomWalkablePoint(c.Rng);
-                c.Mover.Stop();
             }
 
-            // akış: Seçilen noktaya yürü; yol bulunamazsa noktayı unut
-            c.Mover.MoveTo(c.ObjectivePoint.Value, Route);
-            if (c.Mover.Failed)
-                c.ObjectivePoint = null;
-
-            c.LookPoint = null;
+            // akış: Seçilen noktaya yürü
+            c.Intent.MoveGoal = c.ObjectivePoint.Value;
+            c.Intent.Route = Route;
+            c.Intent.WatchPoint = null;
         }
     }
 }

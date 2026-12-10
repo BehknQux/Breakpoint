@@ -36,6 +36,7 @@ namespace Breakpoint.Game
         /// <akış>Kaç</akış>
         public override void Tick(BotContext c, float dt)
         {
+            c.Intent = new BotIntent { HasIntent = true, Approach = Approach.Evade, MoveGoal = null, WatchPoint = null, Route = RouteStyle.Covered };
             EnemyCard card = PackageUtil.BestCard(c);
             // akış soru: Tehdit kartı yok mu?
             if (card == null) return;
@@ -60,17 +61,18 @@ namespace Breakpoint.Game
                     else
                     {
                         c.HidePoint = null;
-                        c.Mover.Stop();
+                        c.Intent.MoveGoal = null;
                     }
                 }
             }
 
-            // akış: Sipere yürü
-            if (c.HidePoint.HasValue)
-                c.Mover.MoveTo(c.HidePoint.Value, Route);
-
-            // akış: Yoldayken gidiş yönüne (null), varınca tehdide bak
-            c.LookPoint = c.Mover.HasPath ? (Vector3?)null : threat;
+            bool atHidePoint = c.HidePoint.HasValue && PackageUtil.HorizontalSqrDistance(selfPos, c.HidePoint.Value) <= 1f;
+            if (c.HidePoint.HasValue && !atHidePoint)
+            {
+                c.Intent.MoveGoal = c.HidePoint.Value;
+                c.Intent.Route = Route;
+            }
+            c.Intent.WatchPoint = atHidePoint || !c.HidePoint.HasValue ? threat : (Vector3?)null;
         }
 
         /// <summary>Seçilen siper noktasına 1 metre içine girildiyse biter.</summary>
