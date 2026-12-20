@@ -10,6 +10,8 @@ namespace Breakpoint.Game
         const float ShadowMinShiftSqr = 4f * 4f;
         const float ShadowSearchWindow = 0.6f;
         const float ShadowFireHoldWindow = 0.8f;
+        const float PeekLife = 4f;
+        const float EmptyPeekSeconds = 0.6f;
 
         /// <inheritdoc/>
         public override string Id => "attack";
@@ -29,7 +31,12 @@ namespace Breakpoint.Game
         public override void Exit(BotContext c) => c.Peek = PeekPhase.None;
 
         static bool InPeek(BotContext c) =>
-            c.Peek != PeekPhase.None && c.PeekEnemy != null && c.PeekEnemy.Alive && Time.time < c.PeekExpires;
+            c.Peek != PeekPhase.None && c.PeekEnemy != null && c.PeekEnemy.Alive && Time.time < c.PeekExpires &&
+            // boş köşede bekleme: StartOut PeekExpires'ı now + PeekLife yapar, fark çıkış anını verir
+            !(c.Peek == PeekPhase.Out && !c.HasTarget && Time.time - (c.PeekExpires - PeekLife) >= EmptyPeekSeconds);
+
+        /// <summary>Hedef yoksa ve siper döngüsü de bittiyse iş biter.</summary>
+        public override bool Finished(BotContext c) => !c.HasTarget && !InPeek(c);
 
         /// <summary>Hedef menzil payının dışındaysa yaklaşmaya öncelik verir.</summary>
         public override float Score(BotContext c)
@@ -146,7 +153,7 @@ namespace Breakpoint.Game
             c.PeekShots = 0;
             c.PeekLastFireTime = c.Aim.LastFireTime;
             c.PeekPhaseUntil = now + Mathf.Lerp(3f, 1.5f, c.Personality.Skill);
-            c.PeekExpires = now + 4f;
+            c.PeekExpires = now + PeekLife;
         }
 
         /// <summary>Çık, kısa ateş et, sipere gir. Beceri düştükçe dışarıda daha uzun kalır ve sipere geç döner.</summary>

@@ -16,8 +16,17 @@ namespace Breakpoint.Game
         /// <inheritdoc/>
         public override RouteStyle Route => RouteStyle.Covered;
 
-        /// <summary>30 m içinde ve 4 m'den uzakta canlı takım arkadaşı varsa çalışabilir.</summary>
-        public override bool CanRun(BotContext c) => PackageUtil.NearestAlly(c, 30f, 4f) != null;
+        const float StartDist = 6f;
+        const float ArriveDist = 3.5f;
+
+        /// <summary>30 m içinde arkadaş varsa ve en yakını 6 m'den (paket çalışırken 3.5 m'den) uzaktaysa çalışabilir.</summary>
+        public override bool CanRun(BotContext c)
+        {
+            Character ally = PackageUtil.NearestAlly(c, 30f);
+            if (ally == null) return false;
+            float min = c.Package == this ? ArriveDist : StartDist;
+            return PackageUtil.HorizontalSqrDistance(c.Self.transform.position, ally.transform.position) > min * min;
+        }
 
         /// <summary>Yalnızlık arttıkça puanı yükselir.</summary>
         public override float Score(BotContext c) => Mathf.Clamp01(0.4f + 0.4f * BotSignals.Alone(c));
@@ -27,7 +36,7 @@ namespace Breakpoint.Game
         public override void Tick(BotContext c, float dt)
         {
             c.Intent = new BotIntent { HasIntent = true, Approach = Approach.Cautious, MoveGoal = null, WatchPoint = null, Route = RouteStyle.Covered };
-            Character ally = PackageUtil.NearestAlly(c, 30f, 4f);
+            Character ally = PackageUtil.NearestAlly(c, 30f);
             // akış soru: Gidilecek takım arkadaşı yok mu?
             if (ally == null)
             {
@@ -40,7 +49,7 @@ namespace Breakpoint.Game
             c.Intent.WatchPoint = null;
         }
 
-        /// <summary>Bir takım arkadaşının 4 metre içine girildiyse biter.</summary>
-        public override bool Finished(BotContext c) => PackageUtil.NearestAlly(c, 4f) != null;
+        /// <summary>Bir takım arkadaşının 3.5 metre içine girildiyse biter.</summary>
+        public override bool Finished(BotContext c) => PackageUtil.NearestAlly(c, ArriveDist) != null;
     }
 }

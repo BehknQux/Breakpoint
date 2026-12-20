@@ -5,6 +5,10 @@ namespace Breakpoint.Game
     {
         public static readonly TestScenario[] All =
         {
+            Scenario("attack_peek_showcase", "Savaş", "Siperden Peek (1v1)", "Pro bot köşe siperinden çık-vur-gir (peek) döngüsünü gösterir.",
+                Bot(0, "T1", 28, 35, 90, skill: 0.9f, goal: Goal.Aggressive),
+                DummyFire(1, "T2", 38, 35, 270, 0, 1.2f))
+                .Expect(TestRoomLayout.CenterCover, new[] { "attack" }, shots: true, duration: 15f),
             Scenario("attack_straight", "Savaş", "Saldırı (Dümdüz)", "Botlar karşılıklı saldırır.",
                 Bot(0, "T1", 25, 32, 90), Bot(1, "T2", 38, 32, 270))
                 .Expect(TestRoomLayout.Open, new[] { "attack" }, shots: true),
@@ -41,6 +45,26 @@ namespace Breakpoint.Game
                 Bot(0, "T1", 26, 32, 90, goal: Goal.Cautious, health: 0.30f, hit: true),
                 DummyFire(1, "T2", 36, 38, 240, 0, 1.5f))
                 .Expect(TestRoomLayout.SplitWall, new[] { "hideandheal", "flee" }),
+            Scenario("multi_threat_hide", "Hayatta Kalma", "Çoklu Tehditte Saklan", "Yaralı bot iki farklı açıdan gelen tehditlerin ikisine de kapalı siper bulur.",
+                Bot(0, "T1", 29, 36, 64, goal: Goal.Cautious, health: 0.25f, hit: true),
+                DummyFire(1, "T2-1", 38, 35, 276, 0, 2.5f), DummyFire(1, "T2-2", 32, 42, 207, 0, 2.8f))
+                .Expect(TestRoomLayout.CenterCover, new[] { "flee", "hideandheal" }, cover: true)
+                .CheckOrientation(new OrientationLimits
+                {
+                    MaxWallStareRatio = 0.15f, MaxYawWhipCount = int.MaxValue, MaxWalkLookMismatchRatio = 1f,
+                    MaxPackageSwitches = int.MaxValue, MaxGoalJumps = int.MaxValue
+                }),
+            Scenario("open_no_cover_fight", "Hayatta Kalma", "Sipersiz Hareketli Savunma", "Yaralı bot açık alanda 3 metreden fazla hareket eder ve ateş eder.",
+                Bot(0, "T1", 28, 32, 90, goal: Goal.Cautious, health: 0.45f, hit: true),
+                DummyFire(1, "T2", 39, 32, 270, 0, 2.5f))
+                .Expect(TestRoomLayout.Open, System.Array.Empty<string>(), shots: true, minDistance: 3f),
+            Scenario("retreat_to_cover", "Hayatta Kalma", "Siper Arkasına Çekilerek Savaş", "Yaralı bot ateş edip yakındaki siperin arkasına çekilir.",
+                Bot(0, "T1", 29, 36, 95, goal: Goal.Cautious, method: Method.HitAndRun, health: 0.55f, hit: true),
+                DummyFire(1, "T2", 40, 35, 275, 0, 2.5f))
+                .Expect(TestRoomLayout.CenterCover, new[] { "retreatfighting", "flee" }, shots: true, cover: true),
+            Scenario("long_range_sight_fire", "Savaş", "Uzak Mesafede Gör ve Ateş Et", "Bot açık arenada 38 metre uzaktaki rakibini fark eder ve ateş eder.",
+                Bot(0, "T1", 13, 32, 90), Dummy(1, "T2", 51, 32, 270))
+                .Expect(TestRoomLayout.Open, System.Array.Empty<string>(), shots: true, minFirstSightDistance: 25f),
             Scenario("core_chain", "Görev", "Çekirdek Al-Taşı-Yatır", "Toplayıcı yerdeki çekirdeği alıp boş kuleye taşır.",
                 Bot(0, "T1", 24, 32, 90, goal: Goal.Collector),
                 cores: new[] { Core(30, 32) }, towers: new[] { Tower(38, 32, -1) })
@@ -181,12 +205,15 @@ namespace Breakpoint.Game
         }
 
         private static TestScenario Expect(this TestScenario scenario, TestRoomLayout layout, string[] packages,
-            bool shots = false, float duration = 12f)
+            bool shots = false, float duration = 12f, float minDistance = 0f, float minFirstSightDistance = 0f, bool cover = false)
         {
             scenario.RoomLayout = layout;
             scenario.ExpectedPackages = packages;
             scenario.ExpectShots = shots;
             scenario.TestDuration = duration;
+            scenario.MinDistanceMoved = minDistance;
+            scenario.MinFirstSightDistance = minFirstSightDistance;
+            scenario.RequireCoverFromEnemies = cover;
             return scenario;
         }
 

@@ -115,8 +115,10 @@ namespace Breakpoint.Game
         public float MaxHealth => Settings.maxHealth;
         /// <summary>Görünür hedef varsa ona olan uzaklığı, yoksa silah menzilini döndürerek uzaklık girişinin güvenli hesaplanmasını sağlar.</summary>
         public float TargetDistance => HasTarget ? Vector3.Distance(Self.transform.position, Target.transform.position) : Range;
-        /// <summary>Silahın ve görüşün maksimum menzilini ayarlardan okur.</summary>
+        /// <summary>Silahın maksimum menzilini ayarlardan okur.</summary>
         public float Range => Settings.range;
+        /// <summary>Botların düşmanları görebildiği en uzak mesafeyi ayarlardan okur.</summary>
+        public float SightRange => Settings.sightRange > 0f ? Settings.sightRange : Range;
         /// <summary>En güvenilir kartın güncellenmesinden beri geçen süreyi döndürür; rakip konumu yoksa 999 saniye kabul eder.</summary>
         public float TimeSinceSeen => HasLastSeen ? Time.time - LastSeenTime : 999f;
 

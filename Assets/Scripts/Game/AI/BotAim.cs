@@ -63,13 +63,21 @@ namespace Breakpoint.Game
         Character tracked;
         Vector3 trackedPos, trackedVel;
         int trackedFrame = -1;
-        /// <summary>Kendi yürüme hızının tam hıza oranı; dağılımı artırır.</summary>
-        Vector3 ownPos;
-        float ownSpeed;
+
+        /// <summary>Heves kaybı (1 - heves) ve bunun odak eksikliğiyle ölçeklenmiş hali; heves 1 iken ikisi de 0'dır.</summary>
+        readonly float motivationDrop, unfocus;
+
+        /// <summary>Tam hevesli (etkisiz) nişan profili kurar.</summary>
+        public BotAim(Character self, GameSettings settings, Cheat cheat, float skill, System.Random rng)
+            : this(self, settings, cheat, skill, rng, 1f, 0.5f)
+        {
+        }
 
         /// <summary>Botun beceri değerini GameSettings aralıklarına yerleştirir ve her değerin üstüne ±%10 kişisel fark ekleyerek nişan profilini hazırlar.</summary>
-        public BotAim(Character self, GameSettings settings, Cheat cheat, float skill, System.Random rng)
+        public BotAim(Character self, GameSettings settings, Cheat cheat, float skill, System.Random rng, float motivation, float focus)
         {
+            motivationDrop = 1f - Mathf.Clamp01(motivation);
+            unfocus = motivationDrop * (1f - Mathf.Clamp01(focus));
             this.self = self;
             this.settings = settings;
             this.cheat = cheat;
@@ -95,6 +103,11 @@ namespace Breakpoint.Game
             bool cheating = cheat != null && cheat.IsOn(now);
             float turnSpeed = baseTurnSpeed * (cheating ? cheat.turnScale : 1f);
             float reaction = baseReaction * (cheating ? cheat.reactionScale : 1f);
+            if (unfocus > 0f)
+            {
+                reaction *= 1f + 0.85f * unfocus;
+                turnSpeed *= 1f - 0.45f * unfocus;
+            }
 
             // akış soru: Hedefi yeni mi gördü?
             if (seenSince != lastSeenSince)
@@ -116,6 +129,7 @@ namespace Breakpoint.Game
 
             // Wide for novices, tight for pros; never tighter than the body itself looks at this distance.
             float tolerance = Mathf.Max(Mathf.Lerp(15f, 4f, Skill), Mathf.Atan2(0.3f, distance) * Mathf.Rad2Deg);
+            if (unfocus > 0f) tolerance *= 1f + 0.55f * unfocus;
             // akış soru: Hedef kabaca nişanda, tepki süresi geçmiş, silah hazır ve seri arası bitmiş mi?
             if (remaining < tolerance && now >= seenSince + reaction * acquisitionNoise && now >= nextFire && now >= burstResumeAt)
             {
@@ -126,7 +140,8 @@ namespace Breakpoint.Game
                 if (sprayShots++ == 0) sprayStart = now;
                 // akış: Ateş et | Tepme ve dağılım atışı nişandan saptırır
                 float cheatScale = cheating ? cheat.errorScale : 1f;
-                float sigma = (baseAimError * 0.5f + bloom + settings.moveSpread * ownSpeed) * cheatScale * errorScale;
+                float sigma = (baseAimError * 0.5f + bloom) * cheatScale * errorScale;
+                if (unfocus > 0f) sigma *= 1f + 0.90f * unfocus;
                 LastFireTime = now;
                 Character hit = self.Fire(self.Yaw + kickSide - pullSide + Gaussian() * sigma, target,
                                           Pitch + kickUp - pullDown + Gaussian() * sigma);
@@ -137,7 +152,9 @@ namespace Breakpoint.Game
                 // akış soru: Seri bitti mi?
                 if (--burstLeft <= 0)
                     // akış: Kısa nefes ver, tepme toparlansın
-                    burstResumeAt = now + Mathf.Lerp(0.4f, 0.25f, Skill) * Noise(0.15f);
+                    burstResumeAt = unfocus > 0f
+                        ? now + Mathf.Lerp(0.4f, 0.25f, Skill) * Noise(0.15f) * (1f + 0.50f * unfocus)
+                        : now + Mathf.Lerp(0.4f, 0.25f, Skill) * Noise(0.15f);
                 // akış soru: Atış bir karaktere isabet etti mi?
                 if (hit != null)
                 {
@@ -179,15 +196,12 @@ namespace Breakpoint.Game
             return pos + trackedVel * Mathf.Lerp(-0.12f, 0.04f, Skill);
         }
 
-        /// <summary>Kendi hızını ölçer; tetik bırakılmışsa tepme, dağılım ve bastırmayı toparlar.</summary>
+        /// <summary>Bakış emri yokken de tepmeyi toparlar.</summary>
+        public void TickSettle(float now, float dt) => Settle(now, dt);
+
+        /// <summary>Tetik bırakılmışsa tepme, dağılım ve bastırmayı toparlar.</summary>
         void Settle(float now, float dt)
         {
-            Vector3 pos = self.transform.position;
-            float step = Vector3.Distance(pos, ownPos);
-            ownPos = pos;
-            if (dt > 0f && step < 1f) // bigger jumps are respawns
-                ownSpeed = Mathf.MoveTowards(ownSpeed, Mathf.Clamp01(step / dt / settings.moveSpeed), 8f * dt);
-
             if (now - LastFireTime <= settings.fireInterval * 1.2f) return;
             float back = now - LastFireTime > 1f ? float.MaxValue : settings.recoilRecovery * dt;
             kickUp = Mathf.MoveTowards(kickUp, 0f, back);
@@ -235,6 +249,7 @@ namespace Breakpoint.Game
             d.y = 0f;
             if (d.sqrMagnitude < 0.05f * 0.05f) return;
             float turnSpeed = baseTurnSpeed * (cheat != null && cheat.IsOn(Time.time) ? cheat.turnScale : 1f);
+            if (unfocus > 0f) turnSpeed *= 1f - 0.45f * unfocus;
             float yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
             float remaining = Mathf.Abs(Mathf.DeltaAngle(self.Yaw, yaw));
             if (remaining >= 3.5f) // deadzone: no twitching on tiny corrections

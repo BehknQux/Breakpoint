@@ -51,8 +51,29 @@ namespace Breakpoint.Game
         /// <summary>Maçın kulelerini, çekirdeklerini ve görev puanlarını yönetir.</summary>
         public ObjectiveManager Objective { get; private set; }
 
-        /// <summary>Maçın kural ayarları.</summary>
-        public GameSettings Settings => settings;
+        /// <summary>Botun takımı skorca belirgin biçimde geride mi (rekabetçilik kancası için).</summary>
+        public bool IsTeamLosing(int team)
+        {
+            float[] points = Objective != null ? Objective.TeamPoints : null;
+            bool scored = false;
+            if (points != null)
+            {
+                for (int i = 0; i < points.Length; i++)
+                    if (points[i] != 0f) scored = true;
+                if (team >= 0 && team < points.Length)
+                    for (int i = 0; i < points.Length; i++)
+                        if (i != team && points[i] > points[team] + 150f) return true;
+            }
+            // Görev puanı işlemiyorsa (görev kapalı ya da henüz kimse puan almadı) öldürme farkına bak.
+            if (Objective != null && scored) return false;
+            if (team < 0 || team >= teamKills.Length) return false;
+            for (int i = 0; i < teamKills.Length; i++)
+                if (i != team && teamKills[i] > teamKills[team] + 3) return true;
+            return false;
+        }
+
+        /// <summary>Süren maçın kural ayarları.</summary>
+        public GameSettings Settings => activeSettings != null ? activeSettings : settings;
         /// <summary>Maçın harita ızgarası.</summary>
         public ArenaGrid Grid => grid;
 
@@ -62,8 +83,39 @@ namespace Breakpoint.Game
         /// <summary>Bot becerileri, tohumları ve doğuş konumları için maç genelinde kullanılan rastgele sayı üreteci.</summary>
         System.Random rng;
 
+        /// <summary>False ise sahne açılınca normal maç başlamaz.</summary>
+        public bool AutoStartNormalMatch { get; set; } = true;
+        /// <summary>Spec ile başlatılan maç bitince sonucu bildirir.</summary>
+        public event Action<MatchResult> MatchFinished;
+        /// <summary>Spec maçında sim_time maç başından, diğerlerinde oyun başından sayılır.</summary>
+        public double MatchElapsedTime => matchStartTime > 0d ? Math.Max(0d, Time.timeAsDouble - matchStartTime) : Time.timeAsDouble;
+
+        /// <summary>Süren maçın ayarları: normal maçta settings, spec maçında onun çalışma kopyası.</summary>
+        GameSettings activeSettings;
+        /// <summary>Süren spec maçı; normal maç ve senaryoda null.</summary>
+        MatchSpec currentSpec;
+        double matchStartTime;
+        System.Diagnostics.Stopwatch matchWallClock;
+        long emittedAtStart;
+        /// <summary>Spec maçının oyuncu toplamları, spec.players sırasıyla.</summary>
+        readonly List<PlayerMatchResult> playerResults = new List<PlayerMatchResult>();
+        readonly Dictionary<Character, PlayerMatchResult> resultByCharacter = new Dictionary<Character, PlayerMatchResult>();
+        readonly Dictionary<Character, float> damageByCharacter = new Dictionary<Character, float>();
+
+        /// <summary>Komut satırında --queue veya --worker-port varsa ekransız yürütücüyü ekler.</summary>
+        void Awake()
+        {
+            activeSettings = settings;
+            if (!HeadlessMatchRunner.Requested) return;
+            AutoStartNormalMatch = false;
+            gameObject.AddComponent<HeadlessMatchRunner>();
+        }
+
         /// <summary>Sahne açılınca normal maçı başlatır.</summary>
-        void Start() => StartNormalMatch();
+        void Start()
+        {
+            if (AutoStartNormalMatch && GetComponent<HeadlessMatchRunner>() == null) StartNormalMatch();
+        }
 
         /// <summary>Maç kimliğini üretir, doğuş alanlarının bağlantısını kontrol eder, tüm botları yaratır ve geri sayımı başlatır.</summary>
         /// <akış>Maç başlar</akış>
@@ -102,8 +154,124 @@ namespace Breakpoint.Game
             Running = true;
         }
 
+        /// <summary>Spec'teki oyuncu ve kurallarla maçı kurar; GameSettings varlığı değiştirilmez, kopyası kullanılır.</summary>
+        public void StartMatchFromSpec(MatchSpec spec)
+        {
+            ClearMatch();
+            RestoreArenaBlocks();
+            respawnEnabled = true;
+            currentSpec = spec;
+
+            activeSettings = Instantiate(settings);
+            if (spec.match_duration_s > 0f) activeSettings.matchDuration = spec.match_duration_s;
+            if (spec.tower_countdown_s > 0f) activeSettings.cashoutTime = spec.tower_countdown_s;
+            activeSettings.enableObjective = spec.enable_objective;
+            if (spec.position_hz >= 0f) activeSettings.positionEventsPerSecond = spec.position_hz;
+            BotPackages.MethodsEnabled = activeSettings.enableMethods;
+
+            MatchId = string.IsNullOrEmpty(spec.match_id) ? Guid.NewGuid().ToString() : spec.match_id;
+            rng = new System.Random(spec.seed != 0 ? spec.seed : Environment.TickCount);
+            if (TelemetryService.Instance == null) new GameObject("Telemetry").AddComponent<TelemetryService>();
+            TelemetryService.SetWorldContext(spec.world_id ?? "", spec.sim_day);
+            matchStartTime = Time.timeAsDouble;
+            matchWallClock = System.Diagnostics.Stopwatch.StartNew();
+            emittedAtStart = TelemetryService.Instance?.Emitted ?? 0;
+
+            CheckSpawnsConnected();
+            foreach (var player in spec.players) CreateSpecBot(player);
+
+            Objective = new GameObject("Objective").AddComponent<ObjectiveManager>();
+            Objective.transform.SetParent(transform, true);
+            Objective.Init(this, grid, activeSettings, rng, teamSpawns.Select(spawn => spawn.position).ToArray(), teamMaterials);
+            Objective.CoreDeposited += OnCoreDeposited;
+            Objective.TowerStolen += OnTowerStolen;
+
+            EmitMatchEvent(new MatchStartEvent
+            {
+                map = gameObject.scene.name,
+                teams = teamSpawns.Length,
+                players = Characters.Select(c => c.PlayerId).ToArray(),
+                loadouts = Characters.Select(_ => "rifle").ToArray(),
+                ab_group = "",
+            });
+            foreach (var c in Characters) c.Respawn(SpawnPoint(c.Team), FacingCenter(c.Team)); // after match_start
+            timeLeft = activeSettings.matchDuration;
+            Running = true;
+        }
+
+        /// <summary>Spec'teki oyuncu için gövde, beyin ve kişilik kurar; maç toplamlarını dinlemeye başlar.</summary>
+        void CreateSpecBot(PlayerSpec player)
+        {
+            int team = Mathf.Clamp(player.team_id, 0, teamSpawns.Length - 1);
+            int index = Characters.Count(c => c.Team == team);
+            string playerId = string.IsNullOrEmpty(player.player_id) ? $"bot-{team + 1}-{index + 1}" : player.player_id;
+            var character = CreateBody(team, index, playerId, player.session_id);
+            if (!character.TryGetComponent(out UtilityBrain brain)) brain = character.gameObject.AddComponent<UtilityBrain>();
+
+            float skill = Mathf.Clamp01(player.skill);
+            SkillTier tier = skill < 0.3f ? SkillTier.Novice : skill < 0.7f ? SkillTier.Mid : SkillTier.Pro;
+            var personality = new BotPersonality(tier, skill, player.ToGoal(), player.ToMethod(),
+                player.motivation, player.patience, player.focus, player.competitiveness);
+            brain.Init(character, this, grid, activeSettings, null, personality, rng.Next());
+            Characters.Add(character);
+
+            var result = new PlayerMatchResult { player_id = playerId, team_id = team };
+            playerResults.Add(result);
+            resultByCharacter[character] = result;
+            character.Damaged += OnSpecDamaged;
+            character.Died += OnSpecDied;
+        }
+
+        /// <summary>Rakibe verilen hasarı saldıranın toplamına ekler.</summary>
+        void OnSpecDamaged(Character victim, Character attacker, float amount)
+        {
+            if (!Running || attacker == null || attacker.Team == victim.Team || !resultByCharacter.ContainsKey(attacker)) return;
+            damageByCharacter.TryGetValue(attacker, out float total);
+            damageByCharacter[attacker] = total + amount;
+        }
+
+        /// <summary>Ölümü kurbana, rakip öldürmeyi katile yazar.</summary>
+        void OnSpecDied(Character victim, Character killer)
+        {
+            if (!Running) return;
+            if (resultByCharacter.TryGetValue(victim, out var dead)) dead.deaths++;
+            if (killer != null && killer.Team != victim.Team && resultByCharacter.TryGetValue(killer, out var winner)) winner.kills++;
+        }
+
+        void OnCoreDeposited(Character character)
+        {
+            if (resultByCharacter.TryGetValue(character, out var result)) result.cores_deposited++;
+        }
+
+        /// <summary>Kule geri sayımın sonuna doğru çalınırsa eski sahip takımın her oyuncusuna towers_lost_late yazar.</summary>
+        void OnTowerStolen(int previousOwnerTeam, float remaining)
+        {
+            if (remaining > Mathf.Min(15f, activeSettings.cashoutTime * 0.35f)) return;
+            foreach (var result in playerResults)
+                if (result.team_id == previousOwnerTeam) result.towers_lost_late++;
+        }
+
+        /// <summary>Biten spec maçının özetini hazırlar.</summary>
+        MatchResult BuildResult(int winnerTeam, int[] scores)
+        {
+            foreach (var pair in damageByCharacter)
+                resultByCharacter[pair.Key].damage_dealt = Mathf.RoundToInt(pair.Value);
+            return new MatchResult
+            {
+                match_id = MatchId,
+                world_id = currentSpec.world_id ?? "",
+                sim_day = currentSpec.sim_day,
+                winner_team = winnerTeam,
+                scores = scores,
+                duration_s = activeSettings.matchDuration,
+                wall_seconds = (float)matchWallClock.Elapsed.TotalSeconds,
+                events_emitted = (TelemetryService.Instance?.Emitted ?? 0) - emittedAtStart,
+                players = playerResults.ToArray(),
+            };
+        }
+
         /// <summary>Süren maçı ya da senaryoyu botları, görev nesneleri ve takım hafızasıyla birlikte siler.</summary>
-        void ClearMatch()
+        public void ClearMatch()
         {
             StopAllCoroutines();
             Running = false;
@@ -116,6 +284,13 @@ namespace Breakpoint.Game
             Objective = null;
             TeamBoard.ClearAll(); SearchMap.ClearAll();
             Array.Clear(teamKills, 0, teamKills.Length);
+
+            if (activeSettings != null && activeSettings != settings) Destroy(activeSettings);
+            activeSettings = settings;
+            currentSpec = null;
+            matchStartTime = 0d;
+            playerResults.Clear(); resultByCharacter.Clear(); damageByCharacter.Clear();
+            TelemetryService.SetWorldContext("", 0);
         }
 
         /// <summary>Senaryo için kurulan test odasının kökü.</summary>
@@ -222,13 +397,15 @@ namespace Breakpoint.Game
                 Running = false;
                 int[] scores = Objective.TeamPoints.Select(Mathf.RoundToInt).ToArray();
                 int best = scores.Max();
+                int winner = best > 0 && scores.Count(score => score == best) == 1 ? Array.IndexOf(scores, best) : -1; // -1 = draw
                 EmitMatchEvent(new MatchEndEvent
                 {
-                    winner_team = best > 0 && scores.Count(score => score == best) == 1 ? Array.IndexOf(scores, best) : -1, // -1 = draw
+                    winner_team = winner,
                     scores = scores,
-                    duration = settings.matchDuration,
+                    duration = Settings.matchDuration,
                 });
                 Debug.Log($"[Match] {MatchId} ended. Kills per team: {string.Join(", ", teamKills)}. Points per team: {string.Join(", ", scores)}");
+                if (currentSpec != null) MatchFinished?.Invoke(BuildResult(winner, scores));
             }
         }
 
@@ -246,7 +423,7 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Prefabdan (yoksa kapsül ve burun küpünden) beyinsiz bir bot gövdesi kurar ve ölümünü dinler.</summary>
-        Character CreateBody(int team, int index, string playerId)
+        Character CreateBody(int team, int index, string playerId, string sessionId = null)
         {
             GameObject root;
             Character character;
@@ -264,7 +441,7 @@ namespace Breakpoint.Game
                 var rifleStick = root.transform.Find("RifleStick");
 
                 if (!root.TryGetComponent(out character)) character = root.AddComponent<Character>();
-                character.Init(team, playerId, settings, MatchId, teamMaterials[team]);
+                character.Init(team, playerId, Settings, MatchId, teamMaterials[team], sessionId, matchStartTime);
                 if (animator != null)
                 {
                     if (!root.TryGetComponent(out botAnimator)) botAnimator = root.AddComponent<BotAnimator>();
@@ -292,7 +469,7 @@ namespace Breakpoint.Game
                 nose.GetComponent<Renderer>().sharedMaterial = teamMaterials[team];
 
                 character = root.AddComponent<Character>();
-                character.Init(team, playerId, settings, MatchId, teamMaterials[team]);
+                character.Init(team, playerId, Settings, MatchId, teamMaterials[team], sessionId, matchStartTime);
             }
             if (!Application.isBatchMode)
             {
@@ -307,7 +484,7 @@ namespace Breakpoint.Game
         void EmitMatchEvent(TelemetryEvent e)
         {
             e.match_id = MatchId; e.session_id = ""; e.player_id = ""; e.team_id = -1;
-            e.sim_time = Time.timeAsDouble;
+            e.sim_time = MatchElapsedTime;
             TelemetryService.Emit(e);
         }
 
@@ -324,7 +501,7 @@ namespace Breakpoint.Game
         /// <summary>Ayarlanan yeniden doğuş süresi kadar bekler ve maç hâlâ sürüyorsa botu kendi takımının doğuş alanında tekrar oyuna sokar.</summary>
         IEnumerator RespawnLater(Character c)
         {
-            yield return new WaitForSeconds(settings.respawnDelay);
+            yield return new WaitForSeconds(Settings.respawnDelay);
             if (Running) c.Respawn(SpawnPoint(c.Team), FacingCenter(c.Team));
         }
 

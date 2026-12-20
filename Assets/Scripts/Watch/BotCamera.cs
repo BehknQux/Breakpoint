@@ -41,7 +41,13 @@ namespace Breakpoint.Watch
             cam.cullingMask &= ~(1 << HiddenLayer);
         }
 
-        void Start() => match = FindAnyObjectByType<MatchManager>();
+        MatchRecorder recorder;
+
+        void Start()
+        {
+            match = FindAnyObjectByType<MatchManager>();
+            recorder = GetComponent<MatchRecorder>(); // DevPanel.Awake ekler
+        }
 
         /// <summary>Serbest kamerada bot seçimini ve izleme sırasında kullanılan kısayolları işler.</summary>
         void Update()
@@ -49,6 +55,12 @@ namespace Breakpoint.Watch
             var kb = Keyboard.current;
             var mouse = Mouse.current;
             if (kb == null || mouse == null) return;
+
+            if (DevPanel.TypingInUI && Watched != null)
+            {
+                if (mouse.rightButton.wasPressedThisFrame) StopWatching();
+                return;
+            }
 
             if (Watched != null)
             {
@@ -66,7 +78,9 @@ namespace Breakpoint.Watch
             if (Physics.Raycast(cam.ScreenPointToRay(p), out var hit, 500f, ~0, QueryTriggerInteraction.Ignore))
             {
                 var c = hit.collider.GetComponentInParent<Character>();
-                if (c != null) Watch(c);
+                if (c == null) return;
+                if (DevPanel.ShiftHeld(kb)) DevPanel.ToggleInspect(c);
+                else Watch(c);
             }
         }
 
@@ -80,8 +94,9 @@ namespace Breakpoint.Watch
             if (!ThirdPerson)
             {
                 BotAim aim = watchedBrain != null ? watchedBrain.Context?.Aim : null;
-                Quaternion rot = aim != null
-                    ? Quaternion.Euler(-aim.ViewPitch, aim.ViewYaw, 0f)
+                var past = recorder != null ? recorder.PastRow(Watched) : null;
+                Quaternion rot = past != null ? Quaternion.Euler(-past.ViewPitch, past.ViewYaw, 0f)
+                    : aim != null ? Quaternion.Euler(-aim.ViewPitch, aim.ViewYaw, 0f)
                     : bot.rotation;
                 transform.SetPositionAndRotation(eye, rot);
                 return;

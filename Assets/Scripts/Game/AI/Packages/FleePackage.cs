@@ -12,7 +12,7 @@ namespace Breakpoint.Game
         /// <inheritdoc/>
         public override Priority Priority => Priority.Survive;
         /// <inheritdoc/>
-        public override FireRule FireRule => FireRule.None;
+        public override FireRule FireRule => FireRule.ThreatOnly; // açıkta siper yokken karşılık verebilsin
         /// <inheritdoc/>
         public override RouteStyle Route => RouteStyle.Covered;
 
@@ -49,20 +49,12 @@ namespace Breakpoint.Game
             if (now >= c.NextHideSearch)
             {
                 c.NextHideSearch = now + 0.5f;
-                // akış soru: Siper yok ya da tehdit orayı görüyor mu?
-                if (!c.HidePoint.HasValue || c.Grid.LineOfSight(c.HidePoint.Value, threat))
+                // akış soru: Siper yok ya da herhangi bir tehdit orayı görüyor mu?
+                if (!c.HidePoint.HasValue || SpotPicker.SeenByAnyThreat(c, c.HidePoint.Value))
                 {
-                    // akış: Önce ortak seçiciden siper iste, aday yoksa eski aramayı kullan
+                    // akış: Tüm tehditlere kapalı siper iste; yoksa yedek en yakın siper araması, o da yoksa açı izolasyonu
                     var query = new SpotQuery { Anchor = selfPos, MinDist = 0f, MaxDist = 15f, Hidden = 1f, Near = 0.5f };
-                    if (SpotPicker.TryPick(c, query, out Vector3 hide) || c.Grid.TryFindHidingPoint(selfPos, threat, out hide))
-                    {
-                        c.HidePoint = hide;
-                    }
-                    else
-                    {
-                        c.HidePoint = null;
-                        c.Intent.MoveGoal = null;
-                    }
+                    c.HidePoint = SpotPicker.TryPickSurvivalSpot(c, query, threat, out Vector3 hide, out _) ? hide : (Vector3?)null;
                 }
             }
 
@@ -72,7 +64,18 @@ namespace Breakpoint.Game
                 c.Intent.MoveGoal = c.HidePoint.Value;
                 c.Intent.Route = Route;
             }
-            c.Intent.WatchPoint = atHidePoint || !c.HidePoint.HasValue ? threat : (Vector3?)null;
+            // akış soru: Nokta yok ya da hâlâ görünüyor mu? | Açıkta: düşmana dönüp ateş ederek çatış, asla donma
+            if (!c.HidePoint.HasValue || SpotPicker.SeenByAnyThreat(c, c.HidePoint.Value))
+            {
+                Character foe = SpotPicker.NearestThreatEnemy(c, out Vector3 foePos);
+                if (foe == null) foePos = threat;
+                c.Intent.Approach = Approach.Engage;
+                c.Intent.FocusEnemy = foe;
+                c.Intent.WatchPoint = foePos;
+                if (!c.HidePoint.HasValue) SpotPicker.MoveExposed(c, foePos, dt);
+                return;
+            }
+            c.Intent.WatchPoint = atHidePoint ? threat : (Vector3?)null;
         }
 
         /// <summary>Seçilen siper noktasına 1 metre içine girildiyse biter.</summary>

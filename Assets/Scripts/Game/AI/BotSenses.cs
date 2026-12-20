@@ -8,7 +8,7 @@ namespace Breakpoint.Game
     {
         const float EdgeAngleFactor = 0.3f;
         const float NearDistance = 5f;
-        const float FarDistance = 40f;
+        const float FarDistance = 55f;
         const float FarDistanceFactor = 0.4f;
         const float MovingSpeed = 1f;
         const float MovingFactor = 1.5f;
@@ -169,7 +169,7 @@ namespace Breakpoint.Game
             distance = toEnemy.magnitude;
             angleFactor = 0f;
             // Rakip menzil ve yatay görüş açısı içinde mi?
-            if (distance > context.Range) return 0f;
+            if (distance > context.SightRange) return 0f;
 
             Vector3 forward = self.transform.forward;
             forward.y = 0f;

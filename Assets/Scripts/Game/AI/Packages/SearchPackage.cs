@@ -35,9 +35,19 @@ namespace Breakpoint.Game
             // akış soru: Gidilecek nokta yok mu, önceki yol başarısız mı ya da 1 metre içine girildi mi?
             if (!c.ObjectivePoint.HasValue || c.Mover.Failed || PackageUtil.HorizontalSqrDistance(c.Self.transform.position, c.ObjectivePoint.Value) <= 1f)
             {
-                c.ObjectivePoint = SearchMap.For(c.Self.Team, c.Grid).TryPickOldest(c.Self, c.Rng, out Vector3 spot, c.Memory.Cards, Time.time)
-                    ? spot
-                    : c.Grid.RandomWalkablePoint(c.Rng);
+                Vector3 pos = c.Self.transform.position, forward = c.Self.transform.forward;
+                Vector3 pick = default;
+                // ani 180° dönüşü azaltmak için arkadaki noktaları birkaç kez yeniden seç
+                for (int i = 0; i < 4; i++)
+                {
+                    pick = SearchMap.For(c.Self.Team, c.Grid).TryPickOldest(c.Self, c.Rng, out Vector3 spot, c.Memory.Cards, Time.time)
+                        ? spot
+                        : c.Grid.RandomWalkablePoint(c.Rng);
+                    Vector3 to = pick - pos;
+                    to.y = 0f;
+                    if (to.sqrMagnitude < 1f || Vector3.Dot(forward, to.normalized) > -0.5f) break;
+                }
+                c.ObjectivePoint = pick;
             }
 
             // akış: Seçilen noktaya yürü

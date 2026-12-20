@@ -76,6 +76,9 @@ namespace Breakpoint.Game
         /// <summary>Otomatik testin izlenen botta görmeyi beklediği paket kimlikleri.</summary>
         public string[] ExpectedPackages = Array.Empty<string>();
         public bool ExpectShots;
+        public float MinDistanceMoved;
+        public float MinFirstSightDistance;
+        public bool RequireCoverFromEnemies;
         /// <summary>Otomatik testin senaryoyu izleyeceği saniye.</summary>
         public float TestDuration = 12f;
         public OrientationLimits Orientation;

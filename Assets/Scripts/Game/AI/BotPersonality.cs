@@ -24,10 +24,30 @@ namespace Breakpoint.Game
         /// <summary>Botun yöntemi.</summary>
         public Method Method { get; }
 
+        /// <summary>Heves (0-1); 1 iken diğer üç eksenin davranışa etkisi yoktur.</summary>
+        public float Motivation { get; } = 1f;
+        /// <summary>Sabır (0-1); heves düşükken hedefte ve pakette kalma direncini belirler.</summary>
+        public float Patience { get; } = 0.5f;
+        /// <summary>Odak (0-1); heves düşükken tepki ve nişanın ne kadar bozulacağını belirler.</summary>
+        public float Focus { get; } = 0.5f;
+        /// <summary>Rekabetçilik (0-1); heves düşükken geride olmaya verilen tepkiyi belirler.</summary>
+        public float Competitiveness { get; } = 0.5f;
+
         /// <summary>Verilen değerlerle kişilik kurar.</summary>
         public BotPersonality(SkillTier tier, float skill, Goal goal, Method method)
         {
             Tier = tier; Skill = skill; Goal = goal; Method = method;
+        }
+
+        /// <summary>Heves ve üç kişilik ekseniyle birlikte kişilik kurar; dört değer 0-1 aralığına kırpılır.</summary>
+        public BotPersonality(SkillTier tier, float skill, Goal goal, Method method,
+            float motivation, float patience, float focus, float competitiveness)
+            : this(tier, skill, goal, method)
+        {
+            Motivation = UnityEngine.Mathf.Clamp01(motivation);
+            Patience = UnityEngine.Mathf.Clamp01(patience);
+            Focus = UnityEngine.Mathf.Clamp01(focus);
+            Competitiveness = UnityEngine.Mathf.Clamp01(competitiveness);
         }
 
         /// <summary>Önce seviyeyi ayardaki oranlarla seçer, sonra o seviyenin aralığında beceri sayısı çeker; amaç ve yöntem eşit olasılıkla seçilir.</summary>

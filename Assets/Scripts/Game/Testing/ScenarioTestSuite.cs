@@ -368,6 +368,8 @@ namespace Breakpoint.Game
         sealed class ScenarioResult
         {
             const float WallStareDistance = 2.5f;
+            const float TowerLookDistance = 3f;
+            const float TowerLookDot = 0.866f;
             const float YawWhipWindow = 0.5f;
             const float YawWhipAngle = 45f;
             const float WalkLookMismatchAngle = 60f;
@@ -403,6 +405,8 @@ namespace Breakpoint.Game
             readonly Queue<(float At, float Travel)> yawWindow = new Queue<(float, float)>();
             readonly Character cornerEnemy;
             readonly bool cornerInitiallyBlocked;
+            readonly Character[] coverEnemies;
+            readonly bool initiallyExposed;
             OrientationSample? packageSwitchViolation, goalJumpViolation, yawWhipViolation;
             Vector3? previousMoveGoal;
             float previousYaw, yawTravel, expectedApproachSeconds, hiddenApproachDistance;
@@ -410,6 +414,8 @@ namespace Breakpoint.Game
             Vector3 previousPosition;
             string previousPackage;
             float sampledSeconds, idleSeconds;
+            float firstSightDistance;
+            bool reachedCover;
 
             public ScenarioResult(TestScenario scenario, Character focus)
             {
@@ -441,6 +447,12 @@ namespace Breakpoint.Game
                     cornerEnemy = context.Match.Characters.FirstOrDefault(enemy => enemy != null && enemy.Team != focus.Team);
                     cornerInitiallyBlocked = cornerEnemy != null
                         && !context.Grid.LineOfSight(previousPosition, cornerEnemy.transform.position);
+                }
+                if (scenario.RequireCoverFromEnemies && context?.Grid != null)
+                {
+                    coverEnemies = context.Match.Characters.Where(enemy => enemy != null && enemy.Team != focus.Team).ToArray();
+                    initiallyExposed = coverEnemies.Length > 0 && coverEnemies.All(enemy =>
+                        context.Grid.LineOfSight(focus.Eye, enemy.Eye));
                 }
             }
 
@@ -487,7 +499,11 @@ namespace Breakpoint.Game
                 }
                 previousPackage = package;
 
-                if (!FirstSight.HasValue && context?.VisibleEnemies.Count > 0) FirstSight = elapsed;
+                if (!FirstSight.HasValue && context?.VisibleEnemies.Count > 0)
+                {
+                    FirstSight = elapsed;
+                    firstSightDistance = context.VisibleEnemies.Min(enemy => Vector3.Distance(focus.Eye, enemy.Eye));
+                }
                 if (context?.Mover.Failed == true) MoveFailFrames++;
 
                 Vector3 position = focus.transform.position;
@@ -498,7 +514,13 @@ namespace Breakpoint.Game
                 previousPosition = position;
 
                 if (focus.Alive && context != null)
+                {
                     SampleOrientation(context, orientationSample, dt, position, displacement, distance);
+                    if (initiallyExposed && !reachedCover && distance > MovementEpsilon
+                        && (!Scenario.ExpectShots || ShotsFired > 0))
+                        reachedCover = coverEnemies.All(enemy => enemy != null && enemy.Alive
+                            && !context.Grid.LineOfSight(focus.Eye, enemy.Eye));
+                }
 
                 if (focus.Alive && distance <= MovementEpsilon && !IsHoldPackage(package))
                 {
@@ -518,7 +540,12 @@ namespace Breakpoint.Game
                 else
                 {
                     if (context.Grid != null)
-                        wallStare.Sample(dt, !context.Grid.LineOfSight(position, position + look * WallStareDistance), sample);
+                    {
+                        bool staringAtWall = !context.Grid.LineOfSight(position, position + look * WallStareDistance)
+                            && sample.Package is not ("carry" or "deposit" or "steal")
+                            && !LookingAtNearbyTower(context, position, look);
+                        wallStare.Sample(dt, staringAtWall, sample);
+                    }
                     SampleYaw(yaw, sample);
                 }
 
@@ -548,6 +575,22 @@ namespace Breakpoint.Game
                     && context.VisibleEnemies.Contains(cornerEnemy)
                     && context.Grid.LineOfSight(position, cornerEnemy.transform.position))
                     cornerRevealed = true;
+            }
+
+            static bool LookingAtNearbyTower(BotContext context, Vector3 position, Vector3 look)
+            {
+                var towers = context.Match.Objective?.Towers;
+                if (towers == null) return false;
+                foreach (var tower in towers)
+                {
+                    if (tower == null) continue;
+                    Vector3 toTower = tower.Position - position;
+                    toTower.y = 0f;
+                    if (toTower.sqrMagnitude <= TowerLookDistance * TowerLookDistance
+                        && Vector3.Dot(look, toTower.normalized) >= TowerLookDot)
+                        return true;
+                }
+                return false;
             }
 
             void SampleYaw(float yaw, OrientationSample sample)
@@ -583,6 +626,19 @@ namespace Breakpoint.Game
                 ExpectedCoverage = expected.Length > 0 ? $"{selected}/{expected.Length}" : "—";
                 if (expected.Length > 0 && selected == 0) Failures.Add("Beklenen paket hiç açılmadı");
                 if (Scenario.ExpectShots && ShotsFired == 0) Failures.Add("0 atış");
+                if (Scenario.MinDistanceMoved > 0f && DistanceMoved <= Scenario.MinDistanceMoved)
+                    Failures.Add($"Hareket mesafesi {Number(Scenario.MinDistanceMoved)} m sınırını aşmadı");
+                if (Scenario.MinFirstSightDistance > 0f)
+                {
+                    if (!FirstSight.HasValue) Failures.Add("Düşman hiç görülmedi");
+                    else if (firstSightDistance <= Scenario.MinFirstSightDistance)
+                        Failures.Add($"İlk görüş mesafesi {Number(firstSightDistance)} m, {Number(Scenario.MinFirstSightDistance)} m sınırını aşmadı");
+                }
+                if (Scenario.RequireCoverFromEnemies)
+                {
+                    if (!initiallyExposed) Failures.Add("Başlangıçta tüm düşmanlara açık görüş hattı yok");
+                    else if (!reachedCover) Failures.Add("Bot tüm düşmanlara kapalı sipere ulaşmadı");
+                }
                 if (PackageSwitches >= 15) warnings.Add("Aşırı paket titremesi");
 
                 bool expectedHold = expected.Any(IsHoldPackage)

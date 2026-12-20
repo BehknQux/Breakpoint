@@ -16,8 +16,20 @@ namespace Breakpoint.Game
         /// <inheritdoc/>
         public override RouteStyle Route => RouteStyle.Backpedal;
 
-        /// <summary>Canlı ve görünür bir hedef varsa çalışabilir.</summary>
-        public override bool CanRun(BotContext c) => c.HasTarget;
+        const float LostGrace = 0.8f;
+
+        /// <summary>Görünür hedef varsa çalışabilir; çalışırken hedef kaybolursa 0.8 sn daha sürer.</summary>
+        public override bool CanRun(BotContext c) => c.HasTarget || c.Package == this && JustLost(c, out _);
+
+        /// <summary>Son 0.8 sn içinde düşman görüldü ya da ateş edildiyse true; pos en emin kartın yeridir.</summary>
+        static bool JustLost(BotContext c, out Vector3 pos)
+        {
+            EnemyCard card = PackageUtil.BestCard(c);
+            pos = card?.Position ?? default;
+            if (card == null) return false;
+            float seenAt = card.Source == SenseKind.Sight ? card.UpdatedAt : float.MinValue;
+            return Time.time - Mathf.Max(seenAt, c.Aim.LastFireTime) <= LostGrace;
+        }
 
         /// <summary>Can ve vurma şansı yüksekken tercih edilir; can %20 üstündeyken Kaç puanının hemen altından aşağı düşmez.</summary>
         public override float Score(BotContext c)
@@ -32,6 +44,8 @@ namespace Breakpoint.Game
         /// <summary>Vur-kaç geri çekilme seri sayacını sıfırlar.</summary>
         public override void Enter(BotContext c)
         {
+            c.HidePoint = null;
+            c.NextHideSearch = 0f;
             MethodState state = MethodState.For(c);
             state.RetreatBurstCount = 0;
             state.RetreatHoldUntil = 0f;
@@ -47,14 +61,31 @@ namespace Breakpoint.Game
                 HasIntent = true, Approach = Approach.Engage, Route = RouteStyle.Backpedal, FocusEnemy = c.Target,
             };
             // akış soru: Hedef yok mu?
-            if (!c.HasTarget) return;
+            Vector3 targetPos;
+            if (c.HasTarget) targetPos = c.Target.transform.position;
+            else if (!JustLost(c, out targetPos)) return;
 
-            Vector3 targetPos = c.Target.transform.position;
             Vector3 away = c.Self.transform.position - targetPos;
             away.y = 0f;
 
-            // akış: Hedeften uzaklaş; arkada duvar varsa yana kay
-            if (away.sqrMagnitude > 0.0001f && !c.Mover.MoveDirection(away, 1f, dt))
+            // akış soru: Siper arama zamanı geldi mi? | Yarım saniyede bir, 12 m içinde tüm tehditlere kapalı nokta
+            float now = Time.time;
+            if (now >= c.NextHideSearch)
+            {
+                c.NextHideSearch = now + 0.5f;
+                if (!c.HidePoint.HasValue || SpotPicker.SeenByAnyThreat(c, c.HidePoint.Value))
+                    c.HidePoint = SpotPicker.TryFindCoverFromAll(c, 12f, out Vector3 cover) ? cover : (Vector3?)null;
+            }
+
+            // akış soru: Siper var mı?
+            if (c.HidePoint.HasValue)
+            {
+                // akış: Yüzü hedefe dönük, ateş ederek siper noktasına çekil; vardıysa dur
+                if (PackageUtil.HorizontalSqrDistance(c.Self.transform.position, c.HidePoint.Value) > 1f)
+                    c.Intent.MoveGoal = c.HidePoint.Value;
+            }
+            // akış: Yakında siper yok; hedeften uzaklaş, arkada duvar varsa yana kay
+            else if (away.sqrMagnitude > 0.0001f && !c.Mover.MoveDirection(away, 1f, dt))
             {
                 Vector3 strafe = new Vector3(-away.z, 0f, away.x) * c.StrafeSide;
                 if (!c.Mover.MoveDirection(strafe, 1f, dt))

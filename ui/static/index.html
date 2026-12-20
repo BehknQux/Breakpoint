@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Breakpoint · Kontrol Odası</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header>
+    <h1>BREAKPOINT <span>kontrol odası</span></h1>
+    <div id="status"></div>
+    <button id="refresh" type="button">Veriyi Yenile</button>
+  </header>
+  <nav id="tabs">
+    <button data-tab="overview">Genel Bakış &amp; Tanı</button>
+    <button data-tab="worlds">Dünyalar &amp; Oyuncular</button>
+    <button data-tab="quality">Simülasyon Kalitesi</button>
+    <button data-tab="models">Modeller &amp; Hata Analizi</button>
+    <button data-tab="run">Çalıştır &amp; Yönet</button>
+  </nav>
+  <main id="view"></main>
+  <div id="backdrop" hidden></div>
+  <aside id="drawer" hidden aria-label="Oyuncu Röntgeni"></aside>
+  <div id="tooltip" hidden></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

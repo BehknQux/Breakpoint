@@ -17,6 +17,11 @@ namespace Breakpoint.Game
         /// <summary>Takımların görev puanları; dizi indisi takım numarasıdır.</summary>
         public float[] TeamPoints { get; private set; }
 
+        /// <summary>Bir karakter çekirdeği kuleye yatırınca tetiklenir.</summary>
+        public event System.Action<Character> CoreDeposited;
+        /// <summary>Kule çalınınca eski sahip takım ve kalan geri sayımla tetiklenir.</summary>
+        public event System.Action<int, float> TowerStolen;
+
         /// <summary>Maç boyunca yer değiştirebilen kulelerin listesi.</summary>
         readonly List<Tower> towers = new List<Tower>();
         /// <summary>Kuleye yatırılana kadar haritada kalan çekirdekler.</summary>
@@ -230,10 +235,12 @@ namespace Breakpoint.Game
                 Destroy(core.gameObject);
                 tower.SetOwner(team, teamMaterials[team], settings.cashoutTime);
                 character.Emit(new CoreEvent { action = "deposited", core_id = $"core-{core.Id}" });
+                CoreDeposited?.Invoke(character);
                 return;
             }
 
             // akış: Geri sayımı koruyup kuleyi rakibe ver
+            TowerStolen?.Invoke(tower.OwnerTeam, tower.TimeLeft);
             tower.SetOwner(team, teamMaterials[team], tower.TimeLeft);
             character.Emit(new TowerEvent { action = "stolen", tower_id = $"tower-{tower.Id}", points = 0f });
         }
@@ -285,7 +292,7 @@ namespace Breakpoint.Game
                 session_id = "",
                 player_id = "",
                 team_id = owner,
-                sim_time = Time.timeAsDouble,
+                sim_time = match.MatchElapsedTime,
             });
             tower.SetOwner(-1, null, 0f);
             tower.transform.position = SpawnPoint(tower);

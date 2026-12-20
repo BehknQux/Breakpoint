@@ -11,12 +11,33 @@ namespace Breakpoint.Game
         public MatchManager Match { get; private set; }
         public bool IsScenarioActive => ActiveScenario != null;
 
+        GameSettings objectiveSettings;
+        bool previousEnableObjective;
+        string objectiveMatchId;
+
         /// <summary>Senaryoyu kurar ve izlenecek botu döndürür.</summary>
         public Character RunScenario(TestScenario scenario)
         {
             if (Match == null) Match = FindAnyObjectByType<MatchManager>();
             if (Match == null || scenario == null) return null;
-            Match.StartScenario(scenario);
+            RestoreObjectiveSetting();
+            if (RequiresObjective(scenario) && Match.Settings != null)
+            {
+                objectiveSettings = Match.Settings;
+                previousEnableObjective = objectiveSettings.enableObjective;
+                objectiveSettings.enableObjective = true;
+            }
+
+            try
+            {
+                Match.StartScenario(scenario);
+                objectiveMatchId = Match.MatchId;
+            }
+            catch
+            {
+                RestoreObjectiveSetting();
+                throw;
+            }
             ActiveScenario = scenario;
             int i = scenario.WatchBotIndex;
             FocusBot = i >= 0 && i < Match.Characters.Count ? Match.Characters[i] : null;
@@ -29,11 +50,32 @@ namespace Breakpoint.Game
         /// <summary>Senaryoyu bırakıp normal maçı baştan başlatır.</summary>
         public void ReturnToNormalMatch()
         {
+            RestoreObjectiveSetting();
             ActiveScenario = null;
             FocusBot = null;
             if (Match == null) Match = FindAnyObjectByType<MatchManager>();
             if (Match != null) Match.StartNormalMatch();
         }
+
+        void LateUpdate()
+        {
+            if (objectiveSettings != null && (Match == null || !Match.Running || Match.MatchId != objectiveMatchId))
+                RestoreObjectiveSetting();
+        }
+
+        void OnDisable() => RestoreObjectiveSetting();
+
+        void RestoreObjectiveSetting()
+        {
+            if (objectiveSettings != null) objectiveSettings.enableObjective = previousEnableObjective;
+            objectiveSettings = null;
+            objectiveMatchId = null;
+        }
+
+        static bool RequiresObjective(TestScenario scenario) =>
+            scenario.Category == "Görev" || scenario.Towers?.Length > 0 || scenario.Cores?.Length > 0
+            || (scenario.ExpectedPackages != null && System.Array.Exists(scenario.ExpectedPackages,
+                package => package is "pickcore" or "carry" or "deposit" or "steal" or "defendtower" or "guardfromafar"));
     }
 
     /// <summary>Beyni olmayan mankeni belirli aralıkla ateş ettirir.</summary>

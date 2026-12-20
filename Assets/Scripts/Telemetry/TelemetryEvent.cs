@@ -13,8 +13,8 @@ namespace Breakpoint.Telemetry
     [Serializable]
     public class TelemetryEvent
     {
-        /// <summary>Telemetri olay şemasının güncel sürüm numarası (şu an 1).</summary>
-        public const int CurrentSchemaVersion = 1;
+        /// <summary>Telemetri olay şemasının güncel sürüm numarası (şu an 2).</summary>
+        public const int CurrentSchemaVersion = 2;
 
         /// <summary>Her olayı tekil olarak tanımlayan ve kurucuda otomatik üretilen GUID kimliği.</summary>
         public string event_id;
@@ -32,6 +32,10 @@ namespace Breakpoint.Telemetry
         public int team_id;
         /// <summary>Olayın gerçekleştiği saniye cinsinden simülasyon zamanı.</summary>
         public double sim_time;
+        /// <summary>Maçın ait olduğu dünya kimliği; TelemetryService.Emit damgalar.</summary>
+        public string world_id;
+        /// <summary>Maçın oynandığı simülasyon günü; TelemetryService.Emit damgalar.</summary>
+        public int sim_day;
 
         /// <summary>Alt sınıflar tarafından çağrılır; olaya benzersiz bir event_id üretir ve event_type alanını atar.</summary>
         protected TelemetryEvent(string eventType)

@@ -36,6 +36,8 @@ namespace Breakpoint.Game
 
         /// <summary>Karakter öldüğünde kurban ve katil bilgisiyle tetiklenen olay; MatchManager bunu dinleyip skor tutar ve yeniden doğuş başlatır.</summary>
         public event Action<Character, Character> Died; // victim, killer
+        /// <summary>Can düşürüldüğü anda kurban, saldıran ve hasar miktarıyla tetiklenir.</summary>
+        public event Action<Character, Character, float> Damaged; // victim, attacker, amount
         /// <summary>Karakter yeniden doğduğunda tetiklenen olay; BotAnimator ölüm duruşunu sıfırlamak için dinler.</summary>
         public event Action<Character> Respawned;
         /// <summary>Her atışta ışının çıkışı, bitiş noktası ve vurulan karakterle (yoksa null) tetiklenen olay; görsel efektler dinler.</summary>
@@ -54,6 +56,8 @@ namespace Breakpoint.Game
 
         /// <summary>Telemetri zarfına yazılan maç ve oturum kimlikleri.</summary>
         string matchId, sessionId;
+        /// <summary>sim_time'ın sayıldığı maç başlangıcı; 0 ise oyun zamanı yazılır.</summary>
+        double matchStartTime;
         /// <summary>Bir sonraki konum olayının zamanı; hız hesabı için son örneğin konumu ve zamanı.</summary>
         float nextPositionAt, lastSampleTime;
         Vector3 lastSamplePos;
@@ -67,11 +71,13 @@ namespace Breakpoint.Game
         float nextYawSample;
 
         /// <summary>MatchManager botu kurarken çağrılır; takım, kimlik ve canı atar, görsellerle çarpıştırıcıyı önbelleğe alır.</summary>
-        public void Init(int team, string playerId, GameSettings s, string matchId, Material tracerMaterial = null)
+        public void Init(int team, string playerId, GameSettings s, string matchId, Material tracerMaterial = null,
+            string sessionId = null, double matchStartTime = 0d)
         {
             Team = team; PlayerId = playerId; settings = s;
             this.matchId = matchId;
-            sessionId = $"s_{playerId}_1"; // shortcut: one session per bot until sessions exist (GDD 8.7)
+            this.sessionId = string.IsNullOrEmpty(sessionId) ? $"s_{playerId}_1" : sessionId;
+            this.matchStartTime = matchStartTime;
             Health = s.maxHealth;
             Debug.Assert(ZoneAt(1.45f, 0f) == BodyZone.Head && ZoneAt(1f, 0f) == BodyZone.Torso
                 && ZoneAt(1f, 0.3f) == BodyZone.Limb && ZoneAt(0.3f, 0f) == BodyZone.Limb);
@@ -93,7 +99,7 @@ namespace Breakpoint.Game
                 yawHistory[yawIndex] = Yaw;
                 yawIndex = (yawIndex + 1) % yawHistory.Length;
             }
-            if (now >= nextPositionAt)
+            if (settings.positionEventsPerSecond > 0f && now >= nextPositionAt)
             {
                 nextPositionAt = now + 1f / settings.positionEventsPerSecond;
                 Vector3 p = transform.position;
@@ -107,7 +113,7 @@ namespace Breakpoint.Game
         public void Emit(TelemetryEvent e)
         {
             e.match_id = matchId; e.session_id = sessionId; e.player_id = PlayerId; e.team_id = Team;
-            e.sim_time = Time.timeAsDouble;
+            e.sim_time = matchStartTime > 0d ? Math.Max(0d, Time.timeAsDouble - matchStartTime) : Time.timeAsDouble;
             TelemetryService.Emit(e);
         }
 
@@ -237,6 +243,7 @@ namespace Breakpoint.Game
             // akış: Canı düşür, son vurulma zamanını kaydet
             lastHitAt = Time.time;
             Health = Mathf.Max(0f, Health - amount);
+            Damaged?.Invoke(this, attacker, amount);
             string attackerId = attacker != null ? attacker.PlayerId : "";
             // akış: Hasar bilgisini kaydet
             Emit(new DamageEvent { attacker_id = attackerId, target_id = PlayerId, amount = amount, weapon = Weapon });

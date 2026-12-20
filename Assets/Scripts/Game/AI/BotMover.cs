@@ -114,6 +114,9 @@ namespace Breakpoint.Game
         public void MoveTo(Vector3 target, RouteStyle style)
         {
             float now = Time.time;
+            // başarısız yoldan sonra farklı hücreye yeni hedef gelirse bekletme
+            if (Failed && (!destination.HasValue || grid.Cell(grid.NearestWalkable(target)) != grid.Cell(destination.Value)))
+                replanRequested = true;
             // akış soru: Az önce yol arandı mı? | Yarım saniyede bir aranır
             if (!replanRequested && now < nextRepath) return;
 
@@ -134,6 +137,9 @@ namespace Breakpoint.Game
             Failed = !grid.FindPath(from, target, path, BuildCosts(from, target, covered, now));
             pathIndex = 0;
             lookIndex = 0;
+            // geride kalan gereksiz ilk adımı atla
+            if (!Failed && path.Count > 1 && Vector3.Dot(path[0] - from, path[1] - path[0]) < 0f && grid.LineOfSight(from, path[1]))
+                pathIndex = 1;
         }
 
         /// <summary>Beceriye göre yol maliyeti: acemi duvar dibi ve dar geçitten kaçınır, orta en kısadan gider, kapalı yolda düşman bilgisi eklenir.</summary>

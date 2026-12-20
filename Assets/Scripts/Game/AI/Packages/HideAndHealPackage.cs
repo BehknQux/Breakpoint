@@ -43,40 +43,37 @@ namespace Breakpoint.Game
             Vector3 selfPos = c.Self.transform.position;
             c.Intent.WatchPoint = threat;
 
-            // akış soru: Tehdit şu an görüş hattında mı?
-            if (c.Grid.LineOfSight(selfPos, threat))
+            // akış soru: Herhangi bir tehdit şu an görüş hattında mı?
+            if (SpotPicker.SeenByAnyThreat(c, selfPos))
             {
                 float now = Time.time;
-                if (now >= c.NextHideSearch || !c.HidePoint.HasValue)
+                if (now >= c.NextHideSearch)
                 {
                     c.NextHideSearch = now + 0.5f;
-                    if (!c.HidePoint.HasValue || c.Grid.LineOfSight(c.HidePoint.Value, threat))
+                    if (!c.HidePoint.HasValue || SpotPicker.SeenByAnyThreat(c, c.HidePoint.Value))
                     {
-                        // akış: Yakın bir siper seç, aday yoksa eski aramayı kullan
+                        // akış: Tüm tehditlere kapalı yakın siper seç; yoksa yedek en yakın siper araması, o da yoksa açı izolasyonu
                         var query = new SpotQuery { Anchor = selfPos, MinDist = 0f, MaxDist = 10f, Hidden = 1f, Near = 0.8f };
-                        if (SpotPicker.TryPick(c, query, out Vector3 hide) || c.Grid.TryFindHidingPoint(selfPos, threat, out hide))
-                            c.HidePoint = hide;
-                        else
-                            c.HidePoint = null;
+                        c.HidePoint = SpotPicker.TryPickSurvivalSpot(c, query, threat, out Vector3 hide, out _) ? hide : (Vector3?)null;
                     }
                 }
 
-                // akış: Saklanma noktası varsa oraya git, yoksa dur
+                // akış: Saklanma noktası varsa oraya git
                 if (c.HidePoint.HasValue)
                 {
                     c.Intent.MoveGoal = c.HidePoint.Value;
                     c.Intent.Route = Route;
                     c.Intent.WatchPoint = null;
                 }
-                else if (c.HidePoint.HasValue)
+                // akış soru: Nokta yok ya da hâlâ görünüyor mu? | Açıkta: düşmana dönüp ateş ederek çatış, asla donma
+                if (!c.HidePoint.HasValue || SpotPicker.SeenByAnyThreat(c, c.HidePoint.Value))
                 {
-                    c.Intent.MoveGoal = null;
-                    c.Intent.WatchPoint = threat;
-                }
-                else
-                {
-                    c.Intent.MoveGoal = null;
-                    c.Intent.WatchPoint = threat;
+                    Character foe = SpotPicker.NearestThreatEnemy(c, out Vector3 foePos);
+                    if (foe == null) foePos = threat;
+                    c.Intent.Approach = Approach.Engage;
+                    c.Intent.FocusEnemy = foe;
+                    c.Intent.WatchPoint = foePos;
+                    if (!c.HidePoint.HasValue) SpotPicker.MoveExposed(c, foePos, dt);
                 }
             }
             else

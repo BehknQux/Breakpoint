@@ -30,7 +30,7 @@ namespace Breakpoint.Game
         /// <summary>Bir çekirdeğin toplam puan değeri.</summary>
         public float coreValue = 1000f;
         /// <summary>Boş kuleye çekirdek yatırmak için gereken saniye.</summary>
-        public float depositTime = 3f;
+        public float depositTime = 0f;
         /// <summary>Rakip kuleyi çalmak için gereken saniye.</summary>
         public float stealTime = 5f;
         /// <summary>Çekirdek yatırılınca başlayan geri sayımın süresi.</summary>
@@ -57,8 +57,8 @@ namespace Breakpoint.Game
         /// <summary>İsabet eden her tüfek atışının hedeften düşürdüğü can miktarı.</summary>
         [Header("Weapon (Rifle, hitscan)")]
         public float damage = 10f;
-        /// <summary>Hem silah atışlarının hem de bot görüşünün ulaştığı en uzak mesafe (metre).</summary>
-        public float range = 25f;
+        /// <summary>Silah atışlarının ulaştığı en uzak mesafe (metre).</summary>
+        public float range = 45f;
         /// <summary>İki atış arasında geçmesi gereken en kısa süre (saniye, ~600 RPM tam otomatik).</summary>
         public float fireInterval = 0.1f;
         /// <summary>Vuruş bölgesine göre hasar çarpanları.</summary>
@@ -74,8 +74,6 @@ namespace Breakpoint.Game
         /// <summary>Sürekli ateşte her atışın dağılıma eklediği ve dağılımın ulaşabileceği en yüksek açı (derece).</summary>
         public float spreadPerShot = 0.16f;
         public float spreadMax = 2.5f;
-        /// <summary>Tam hızda yürürken eklenen dağılım (derece).</summary>
-        public float moveSpread = 3.5f;
         /// <summary>Tetik bırakılınca tepme ve dağılımın toparlanma hızı (derece/saniye).</summary>
         public float recoilRecovery = 20f;
         /// <summary>Beceri 0 (x) / 1 (y): dikey tepmenin ne kadarını ezberden bastırdığı (0-1).</summary>
@@ -85,6 +83,8 @@ namespace Breakpoint.Game
 
         /// <summary>Botun önündeki toplam görüş konisi açısı (derece).</summary>
         [Header("Perception")]
+        /// <summary>Botların düşmanları görebildiği en uzak mesafe (metre).</summary>
+        public float sightRange = 55f;
         public float viewAngle = 80f; // matches the bot camera's horizontal view (GDD 8.3.1)
         /// <summary>BotSenses'in rakipleri kaç saniyede bir yeniden tarayacağı.</summary>
         public float scanInterval = 0.1f;
@@ -125,6 +125,8 @@ namespace Breakpoint.Game
         [Header("Personality (GDD 8.3.10)")]
         /// <summary>True ise yontem bazli bot davranis ve agirlik ayrimlari calisir; false iken tum botlar standart davranis kullanir.</summary>
         public bool enableMethods = false;
+        /// <summary>True ise kule/çekirdek görev paketleri çalışır; false iken saf çatışma modu (yalnızca Savaş, Hayatta Kal ve düşman arama) çalışır.</summary>
+        public bool enableObjective = false;
         public float tierNoviceShare = 0.3f;
         /// <summary>Botların pro seviyesinde (beceri 0.7–1) doğma oranı; kalanı orta (0.3–0.7).</summary>
         public float tierProShare = 0.2f;

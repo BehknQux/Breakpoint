@@ -78,6 +78,7 @@ namespace Breakpoint.Game
 
                 Vector3 offset = position - self.position;
                 float distance = offset.magnitude;
+                if (distance > range) continue;
                 offset.y = 0f;
                 bool facesBot = Vector3.Angle(enemy.transform.forward, -offset) < 30f;
                 // akış soru: Paketin ateş kuralı bu düşmana izin veriyor mu?
@@ -115,7 +116,7 @@ namespace Breakpoint.Game
                     Vector3 toLost = lastCombatPos - self.position;
                     toLost.y = 0f;
                     if (toLost.sqrMagnitude > 0.001f) gazeDir = toLost.normalized;
-                    context.Aim.LookTowards(lastCombatPos, dt);
+                    context.Aim.LookTowards(CornerLook(), dt);
                 }
                 // akış soru: Beklerken yan koridora kısa bakış zamanı mı?
                 else if (TryGlance(package, now, moveDir, context.LookPoint, false))
@@ -126,6 +127,8 @@ namespace Breakpoint.Game
                     context.Aim.LookTowards(Steady(context.Mover.LookAheadPoint, now), dt);
                 else if (moveDir != Vector3.zero)
                     context.Aim.LookTowards(Steady(self.position + moveDir, now), dt);
+                else
+                    context.Aim.TickSettle(now, dt);
                 return;
             }
 
@@ -185,16 +188,21 @@ namespace Breakpoint.Game
                         Vector3 toLost = lastCombatPos - self;
                         toLost.y = 0f;
                         if (toLost.sqrMagnitude > 0.001f) gazeDir = toLost.normalized;
-                        context.Aim.LookTowards(lastCombatPos, dt);
+                        context.Aim.LookTowards(CornerLook(), dt);
                         return;
                     }
                     look = watch.HasValue && OpenView(watch.Value, float.MaxValue, false) ? watch : ahead;
                     glanceAllowed = !moving && now - lastCombatAt > 2f;
                     break;
                 case Approach.Evade:
-                    look = (moving || context.Mover.HasPath) ? ahead : watch;
+                    look = (moving || context.Mover.HasPath) ? ahead : watch.HasValue ? WallSafe(watch.Value) : (Vector3?)null;
                     break;
             }
+
+            // çatışmada siper değiştirirken rakibe sırt dönme: açık köşesine bakıp yan/geri yürü
+            if (moving && (intent.Approach == Approach.Engage || intent.Approach == Approach.Evade) &&
+                lastCombatTarget != null && lastCombatTarget.Alive && now - lastCombatAt <= 2f)
+                look = CornerLook();
 
             if (glanceAllowed && TryGlance(null, now, moveDir, look ?? self + context.Self.transform.forward, true))
             {
@@ -203,7 +211,15 @@ namespace Breakpoint.Game
             }
             if (!glanceAllowed) nextGlanceAt = glanceUntil = 0f;
             if (look.HasValue) context.Aim.LookTowards(Steady(look.Value, now), dt);
+            else context.Aim.TickSettle(now, dt);
         }
+
+        /// <summary>Nokta yönü 2.5 m içinde duvarsa ona en yakın açık yöne bakar.</summary>
+        Vector3 WallSafe(Vector3 point) =>
+            OpenDirection(point, 2.5f) ? point : TowerWatch.Look(context.Grid, context.Self.transform.position, point);
+
+        /// <summary>Rakibin son görüldüğü köşeye bakar; arada duvar varsa duvara değil açık köşeye.</summary>
+        Vector3 CornerLook() => WallSafe(lastCombatPos);
 
         /// <summary>Verilen nokta yönünde en az minClear metre önü açık mı (duvara bakmamak için)?</summary>
         bool OpenDirection(Vector3 point, float minClear)
@@ -251,7 +267,8 @@ namespace Breakpoint.Game
             Vector3 nextDir = next.normalized;
             if (gazeDir.sqrMagnitude > 0.5f && Vector3.Angle(nextDir, gazeDir) > 20f)
             {
-                if (now - gazeSwitchedAt < 0.6f) return self + gazeDir * 10f;
+                bool wallAhead = !context.Grid.LineOfSight(self, self + gazeDir * 2.5f);
+                if (!wallAhead && now - gazeSwitchedAt < 0.35f) return self + gazeDir * 10f;
                 gazeSwitchedAt = now;
             }
             gazeDir = nextDir;

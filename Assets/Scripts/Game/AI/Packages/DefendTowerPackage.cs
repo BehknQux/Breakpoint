@@ -35,7 +35,7 @@ namespace Breakpoint.Game
             return Mathf.Clamp01(score);
         }
 
-        /// <summary>Kulenin %50 yarıçapı içine girip durur; kuleye en yakın karta, yoksa kuleden dışarı bakar.</summary>
+        /// <summary>Kulenin yarıçapı içine girip durur; kuleye en yakın karta, yoksa kuleden dışarı bakar.</summary>
         /// <akış>Kuleyi koru</akış>
         public override void Tick(BotContext c, float dt)
         {
@@ -59,8 +59,8 @@ namespace Breakpoint.Game
 
             c.ObjectivePoint = tower.Position;
             Vector3 selfPos = c.Self.transform.position;
-            float stopRadius = tower.Radius * 0.5f;
-            // akış soru: Kulenin %50'si içinde mi?
+            float stopRadius = tower.Radius;
+            // akış soru: Kulenin içinde mi?
             if (PackageUtil.HorizontalSqrDistance(selfPos, tower.Position) <= stopRadius * stopRadius)
                 c.Intent.MoveGoal = null;
             else
