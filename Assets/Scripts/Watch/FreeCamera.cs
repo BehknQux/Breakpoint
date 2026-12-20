@@ -8,12 +8,12 @@ namespace Breakpoint.Watch
     /// Simülasyon hızlandırılsa veya duraklatılsa bile kameranın akıcı kalması için Time.unscaledDeltaTime kullanır.
     /// </summary>
     // Watch-mode fly camera: mouse looks (cursor locked, Esc frees it), WASD move, Q/E down/up,
-    // Shift faster, wheel changes speed. Unscaled time so it works when the sim is sped up or paused.
+    // Ctrl faster, wheel changes speed. Unscaled time so it works when the sim is sped up or paused.
     public sealed class FreeCamera : MonoBehaviour
     {
         /// <summary>Kameranın temel uçuş hızı (metre/saniye); fare tekerleğiyle 1 ile 200 arasında değiştirilebilir.</summary>
         [SerializeField] float moveSpeed = 15f;
-        /// <summary>Shift tuşuna basılı tutulduğunda temel uçuş hızının kaç katına çıkacağını belirler.</summary>
+        /// <summary>Ctrl tuşuna basılı tutulduğunda temel uçuş hızının kaç katına çıkacağını belirler.</summary>
         [SerializeField] float fastMultiplier = 3f;
         /// <summary>Fare hareketinin kamera dönüş açısına ne kadar yansıyacağını belirleyen hassasiyet çarpanı.</summary>
         [SerializeField] float lookSensitivity = 0.07f;
@@ -38,8 +38,10 @@ namespace Breakpoint.Watch
             if (kb == null || mouse == null) return; // headless / no devices
 
             // Esc frees the cursor, a click grabs it again.
-            if (kb.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
-            else if (mouse.leftButton.wasPressedThisFrame && !DevPanel.PointerOverPanel) Cursor.lockState = CursorLockMode.Locked;
+            bool typing = DevPanel.TypingInUI;
+            if (!typing && kb.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
+            else if (mouse.leftButton.wasPressedThisFrame && !DevPanel.PointerOverPanel && !DevPanel.ShiftHeld(kb))
+                Cursor.lockState = CursorLockMode.Locked;
 
             if (Cursor.lockState == CursorLockMode.Locked)
             {
@@ -52,15 +54,18 @@ namespace Breakpoint.Watch
             float scroll = mouse.scroll.ReadValue().y;
             if (scroll != 0f) moveSpeed = Mathf.Clamp(moveSpeed * (scroll > 0f ? 1.2f : 1f / 1.2f), 1f, 200f);
 
+            if (typing) return;
+            bool arrows = !DevPanel.ArrowsScrub; // duraklatılmışken ← → geri sarar
+
             Vector3 dir = Vector3.zero;
             if (kb.wKey.isPressed || kb.upArrowKey.isPressed) dir += transform.forward;
             if (kb.sKey.isPressed || kb.downArrowKey.isPressed) dir -= transform.forward;
-            if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) dir += transform.right;
-            if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) dir -= transform.right;
+            if (kb.dKey.isPressed || arrows && kb.rightArrowKey.isPressed) dir += transform.right;
+            if (kb.aKey.isPressed || arrows && kb.leftArrowKey.isPressed) dir -= transform.right;
             if (kb.eKey.isPressed) dir += Vector3.up;
             if (kb.qKey.isPressed) dir -= Vector3.up;
 
-            float speed = moveSpeed * (kb.shiftKey.isPressed ? fastMultiplier : 1f);
+            float speed = moveSpeed * (kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed ? fastMultiplier : 1f);
             transform.position += dir.normalized * speed * Time.unscaledDeltaTime;
         }
     }

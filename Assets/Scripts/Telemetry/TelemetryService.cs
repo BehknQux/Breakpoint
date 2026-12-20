@@ -37,8 +37,52 @@ namespace Breakpoint.Telemetry
         public long Emitted => emitted;
         /// <summary>Kafka'ya teslim edilen olay sayısını istemciden okur; bağlı değilse 0 döndürür.</summary>
         public long Delivered => client?.Delivered ?? 0;
+        /// <summary>Teslimi başarısız olan olay sayısı.</summary>
+        public long Failed => client?.Failed ?? failed;
+        /// <summary>Kuyruğa alınamadan düşürülen olay sayısı.</summary>
+        public long Dropped => client?.Dropped ?? dropped;
         /// <summary>Aktif bir TelemetryClient örneğinin hazır olup olmadığını bildirir.</summary>
         public bool IsConnected => client != null;
+
+        /// <summary>Olaylara damgalanan dünya kimliği ve simülasyon günü.</summary>
+        string worldId;
+        int simDay;
+
+        /// <summary>Configure ile verilen ayarlar; servis henüz yoksa Awake uygular.</summary>
+        static string configuredServers, configuredTopic;
+        static bool? configuredEnabled;
+
+        /// <summary>Sonraki olaylara yazılacak dünya kimliğini ve simülasyon gününü ayarlar; servis oluşturulmuş olmalıdır.</summary>
+        public static void SetWorldContext(string worldId, int simDay)
+        {
+            if (Instance == null) return;
+            Instance.worldId = worldId;
+            Instance.simDay = simDay;
+        }
+
+        /// <summary>Kafka adresini, konusunu ve açık/kapalı durumunu değiştirir; servis çalışıyorsa yeniden bağlanır.</summary>
+        public static void Configure(string bootstrapServers, string topic, bool enabled)
+        {
+            configuredServers = bootstrapServers;
+            configuredTopic = topic;
+            configuredEnabled = enabled;
+            if (Instance == null) return;
+
+            Instance.client?.Dispose();
+            Instance.client = null;
+            Instance.Connect();
+        }
+
+        /// <summary>Kuyruktaki olayların teslimini bekler ve sayaçları günceller.</summary>
+        public static void Flush(int timeoutMs = 10000)
+        {
+            var service = Instance;
+            if (service == null || service.client == null)
+                return;
+
+            service.client.Flush(timeoutMs);
+            service.Update();
+        }
 
         /// <summary>Tekil örnek kontrolünü yapar; telemetri açıksa ve KafkaNativeLoader başarılıysa TelemetryClient bağlantısını başlatır.</summary>
         void Awake()
@@ -49,6 +93,29 @@ namespace Breakpoint.Telemetry
                 return;
             }
             Instance = this;
+
+            ReadCommandLine();
+            Connect();
+        }
+
+        /// <summary>--kafka, --topic ve --no-kafka argümanlarını sahne ayarlarının üstüne yazar.</summary>
+        void ReadCommandLine()
+        {
+            string[] args = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (args[i] == "--no-kafka") telemetryEnabled = false;
+                else if (args[i] == "--kafka" && i + 1 < args.Length) bootstrapServers = args[++i];
+                else if (args[i] == "--topic" && i + 1 < args.Length) topic = args[++i];
+            }
+        }
+
+        /// <summary>Telemetri açıksa ve yerel kütüphane yüklenebiliyorsa TelemetryClient kurar.</summary>
+        void Connect()
+        {
+            bootstrapServers = configuredServers ?? bootstrapServers;
+            topic = configuredTopic ?? topic;
+            telemetryEnabled = configuredEnabled ?? telemetryEnabled;
 
             if (!telemetryEnabled || !KafkaNativeLoader.EnsureLoaded())
                 return;
@@ -64,6 +131,8 @@ namespace Breakpoint.Telemetry
             if (service == null || service.client == null)
                 return;
 
+            if (string.IsNullOrEmpty(e.world_id)) e.world_id = service.worldId;
+            if (e.sim_day == 0) e.sim_day = service.simDay;
             service.client.Emit(e);
             service.emitted++;
         }

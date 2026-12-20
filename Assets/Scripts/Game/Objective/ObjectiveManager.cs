@@ -17,6 +17,11 @@ namespace Breakpoint.Game
         /// <summary>Takımların görev puanları; dizi indisi takım numarasıdır.</summary>
         public float[] TeamPoints { get; private set; }
 
+        /// <summary>Bir karakter çekirdeği kuleye yatırınca tetiklenir.</summary>
+        public event System.Action<Character> CoreDeposited;
+        /// <summary>Kule çalınınca eski sahip takım ve kalan geri sayımla tetiklenir.</summary>
+        public event System.Action<int, float> TowerStolen;
+
         /// <summary>Maç boyunca yer değiştirebilen kulelerin listesi.</summary>
         readonly List<Tower> towers = new List<Tower>();
         /// <summary>Kuleye yatırılana kadar haritada kalan çekirdekler.</summary>
@@ -33,6 +38,8 @@ namespace Breakpoint.Game
         Vector3[] avoid;
         /// <summary>Kule sahibinin rengini belirleyen takım materyalleri.</summary>
         Material[] teamMaterials;
+        /// <summary>Kulelerdeki bir sonraki kanal sesinin çıkarılacağı zaman.</summary>
+        readonly Dictionary<Tower, float> nextChannelSoundAt = new Dictionary<Tower, float>();
         /// <summary>Sıradaki çekirdeğe verilecek kimlik.</summary>
         int nextCoreId;
 
@@ -54,20 +61,66 @@ namespace Breakpoint.Game
             this.rng = rng;
             this.avoid = avoid;
             this.teamMaterials = teamMaterials;
+            nextChannelSoundAt.Clear();
             TeamPoints = new float[avoid.Length];
 
-            for (int i = 0; i < settings.towerCount; i++)
-            {
-                var root = new GameObject($"Tower {i}");
-                root.transform.SetParent(transform, false);
-                root.transform.position = SpawnPoint();
-                var body = CreateVisual(root.transform, PrimitiveType.Cylinder, 1f, new Vector3(1.5f, 1f, 1.5f));
-                var tower = root.AddComponent<Tower>();
-                tower.Init(i, settings.towerRadius, body);
-                towers.Add(tower);
-            }
+            for (int i = 0; i < settings.towerCount; i++) CreateTower(i, SpawnPoint());
+
+            // Towers are runtime obstacles, so include them in the walkability grid before spawning cores.
+            grid.Build();
 
             for (int i = 0; i < settings.coreCount; i++) SpawnCore();
+        }
+
+        /// <summary>Test senaryosu için kuleleri ve çekirdekleri verilen yerlere, verilen sahip ve taşıyıcıyla kurar.</summary>
+        public void InitCustom(MatchManager match, ArenaGrid grid, GameSettings settings, System.Random rng, int teamCount, Material[] teamMaterials,
+            IReadOnlyList<TowerSpec> towerSpecs, IReadOnlyList<CoreSpec> coreSpecs, IReadOnlyList<Character> spawnedBots)
+        {
+            this.match = match;
+            this.grid = grid;
+            this.settings = settings;
+            this.rng = rng;
+            avoid = System.Array.Empty<Vector3>(); // senaryoda doğuş alanından kaçınma yok
+            this.teamMaterials = teamMaterials;
+            nextChannelSoundAt.Clear();
+            TeamPoints = new float[Mathf.Max(2, teamCount)];
+
+            for (int i = 0; i < (towerSpecs?.Count ?? 0); i++)
+            {
+                var spec = towerSpecs[i];
+                var tower = CreateTower(i, TestScenario.ResolveWalkable(grid, spec.Position));
+                if (spec.OwnerTeam >= 0)
+                    tower.SetOwner(spec.OwnerTeam, teamMaterials[spec.OwnerTeam], spec.TimeLeft > 0f ? spec.TimeLeft : settings.cashoutTime);
+            }
+
+            // Test towers are also created after ArenaGrid.Awake().
+            grid.Build();
+
+            for (int i = 0; i < (coreSpecs?.Count ?? 0); i++)
+            {
+                var spec = coreSpecs[i];
+                var core = CreateCore(TestScenario.ResolveWalkable(grid, spec.Position));
+                if (spec.CarrierBotIndex >= 0 && spec.CarrierBotIndex < spawnedBots.Count)
+                    core.PickUp(spawnedBots[spec.CarrierBotIndex]);
+            }
+        }
+
+        /// <summary>Verilen yerde boş bir kule kurar.</summary>
+        Tower CreateTower(int id, Vector3 position)
+        {
+            var root = new GameObject($"Tower {id}");
+            root.transform.SetParent(transform, false);
+            root.transform.position = position;
+            var body = CreateVisual(root.transform, PrimitiveType.Cylinder, 1f, new Vector3(1.5f, 1f, 1.5f));
+            var collider = root.AddComponent<CapsuleCollider>();
+            collider.direction = 1;
+            collider.center = Vector3.up;
+            collider.radius = 0.75f;
+            collider.height = 2f;
+            var tower = root.AddComponent<Tower>();
+            tower.Init(id, settings.towerRadius, body);
+            towers.Add(tower);
+            return tower;
         }
 
         /// <summary>Maç sürerken çekirdekleri, kule kanallarını ve geri sayımı ilerletir.</summary>
@@ -161,7 +214,16 @@ namespace Breakpoint.Game
 
             float duration = tower.IsEmpty ? settings.depositTime : settings.stealTime;
             // akış soru: Kanal hâlâ sürüyor mu?
-            if (now - tower.ChannelStartedAt < duration) return;
+            if (now - tower.ChannelStartedAt < duration)
+            {
+                // akış: Kanal sürerken belirli aralıkla kanal sesi çıkar
+                if (!nextChannelSoundAt.TryGetValue(tower, out float nextSound) || now >= nextSound)
+                {
+                    nextChannelSoundAt[tower] = now + 0.5f;
+                    PerceptionBus.RaiseSound(tower.Channeler, tower.Position, SoundKind.Channel);
+                }
+                return;
+            }
 
             int team = character.Team;
             // akış soru: Çekirdek boş kuleye mi yatırılıyor?
@@ -173,12 +235,26 @@ namespace Breakpoint.Game
                 Destroy(core.gameObject);
                 tower.SetOwner(team, teamMaterials[team], settings.cashoutTime);
                 character.Emit(new CoreEvent { action = "deposited", core_id = $"core-{core.Id}" });
+                CoreDeposited?.Invoke(character);
                 return;
             }
 
             // akış: Geri sayımı koruyup kuleyi rakibe ver
+            TowerStolen?.Invoke(tower.OwnerTeam, tower.TimeLeft);
             tower.SetOwner(team, teamMaterials[team], tower.TimeLeft);
             character.Emit(new TowerEvent { action = "stolen", tower_id = $"tower-{tower.Id}", points = 0f });
+        }
+
+        /// <summary>Karakterin şu an açtığı yatırma ya da çalma kanalının doluluğu (0-1); kanal açmıyorsa 0. Bot puanlaması için.</summary>
+        public float ChannelProgress(Character character)
+        {
+            foreach (var tower in towers)
+            {
+                if (tower == null || tower.Channeler != character) continue;
+                float duration = tower.IsEmpty ? settings.depositTime : settings.stealTime;
+                return duration > 0f ? Mathf.Clamp01((Time.time - tower.ChannelStartedAt) / duration) : 1f;
+            }
+            return 0f;
         }
 
         /// <summary>Karakterin kule yarıçapında olup kuleye yatırabileceğini veya kuleyi çalabileceğini kontrol eder.</summary>
@@ -216,24 +292,30 @@ namespace Breakpoint.Game
                 session_id = "",
                 player_id = "",
                 team_id = owner,
-                sim_time = Time.timeAsDouble,
+                sim_time = match.MatchElapsedTime,
             });
             tower.SetOwner(-1, null, 0f);
             tower.transform.position = SpawnPoint(tower);
+            Physics.SyncTransforms();
+            grid.Build();
             SpawnCore();
         }
 
         /// <summary>Yürünebilir bir noktaya yeni bir çekirdek bırakır.</summary>
-        void SpawnCore()
+        void SpawnCore() => CreateCore(SpawnPoint());
+
+        /// <summary>Verilen yerde yeni bir çekirdek kurar.</summary>
+        Core CreateCore(Vector3 position)
         {
             int id = nextCoreId++;
             var root = new GameObject($"Core {id}");
             root.transform.SetParent(transform, false);
-            root.transform.position = SpawnPoint();
+            root.transform.position = position;
             CreateVisual(root.transform, PrimitiveType.Cube, 0.2f, Vector3.one * 0.4f);
             var core = root.AddComponent<Core>();
             core.Init(id);
             cores.Add(core);
+            return core;
         }
 
         /// <summary>Doğuşlardan ve kulelerden uzak yürünebilir bir yer arar; 50 denemede bulamazsa son yeri verir.</summary>
@@ -259,7 +341,7 @@ namespace Breakpoint.Game
             return offset.sqrMagnitude <= radius * radius;
         }
 
-        /// <summary>Görev nesnesine fiziksel engel oluşturmayan bir gövde ekler.</summary>
+        /// <summary>Yalnızca görsel gövde oluşturur; kule çarpışması kök nesnededir.</summary>
         static Renderer CreateVisual(Transform parent, PrimitiveType shape, float height, Vector3 scale)
         {
             var visual = GameObject.CreatePrimitive(shape);

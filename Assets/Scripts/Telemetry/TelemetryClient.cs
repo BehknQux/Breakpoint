@@ -94,9 +94,19 @@ namespace Breakpoint.Telemetry
             }
         }
 
+        /// <summary>Kuyruktaki olaylar teslim edilene ya da süre dolana kadar bekler.</summary>
+        public void Flush(int timeoutMs = 10000) => producer.Flush(TimeSpan.FromMilliseconds(timeoutMs));
+
         /// <summary>Kuyrukta bekleyen olayların gönderilmesi için en fazla 3 saniye bekler ve ardından Kafka üreticisini kapatır.</summary>
         public void Dispose()
         {
+            // Henüz teslim yoksa kısa bir şans ver; yine yoksa sunucu kapalıdır: bekleme, üreticiyi arka planda kapat.
+            if (Delivered == 0) Flush(500);
+            if (Delivered == 0)
+            {
+                new Thread(producer.Dispose) { IsBackground = true }.Start();
+                return;
+            }
             producer.Flush(TimeSpan.FromSeconds(3));
             producer.Dispose();
         }

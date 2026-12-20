@@ -1,8 +1,7 @@
 {
   "title": "Breakpoint kod haritası",
   "groups": [
-    { "folder": "Game/AI/Actions", "label": "Bot davranışları", "icon": "crosshair", "color": "#ff9a3d" },
-    { "folder": "Game/AI/Editor", "label": "AI test aracı", "icon": "flask", "color": "#e8a21c" },
+    { "folder": "Game/AI/Packages", "label": "Bot paketleri", "icon": "crosshair", "color": "#ff9a3d" },
     { "folder": "Game/AI", "label": "Bot yapay zekâsı", "icon": "brain", "color": "#ff4fa3" },
     { "folder": "Game/Objective", "label": "Kule ve çekirdek", "icon": "vault", "color": "#f2c94c" },
     { "folder": "Game","label": "Oyun", "icon": "game-controller", "color": "#1fbfb8" },

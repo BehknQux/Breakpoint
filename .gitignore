@@ -117,3 +117,19 @@ InitTestScene*.unity*
 !/Tools/**/*.csproj
 /Tools/**/bin/
 /Tools/**/obj/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local AI agent state & Unity recovery
+.claude/
+/[Aa]ssets/_Recovery/
+/[Aa]ssets/_Recovery.meta
+
+# Generated simulation data, reports, and screenshots
+/data/
+/worlds/
+/reports/
+/Screenshots/

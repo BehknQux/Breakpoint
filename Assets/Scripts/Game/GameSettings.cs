@@ -30,7 +30,7 @@ namespace Breakpoint.Game
         /// <summary>Bir çekirdeğin toplam puan değeri.</summary>
         public float coreValue = 1000f;
         /// <summary>Boş kuleye çekirdek yatırmak için gereken saniye.</summary>
-        public float depositTime = 3f;
+        public float depositTime = 0f;
         /// <summary>Rakip kuleyi çalmak için gereken saniye.</summary>
         public float stealTime = 5f;
         /// <summary>Çekirdek yatırılınca başlayan geri sayımın süresi.</summary>
@@ -49,22 +49,88 @@ namespace Breakpoint.Game
         public float maxHealth = 100f;
         /// <summary>Karakterin temel yürüme hızı (metre/saniye).</summary>
         public float moveSpeed = 4.5f;
+        /// <summary>Bakılan yöne dik (yana) giderken hız çarpanı; ileri 1, yana bu, geri backpedalSpeed (GDD 8.3.8).</summary>
+        public float strafeSpeed = 0.85f;
+        /// <summary>Bakılan yönün tersine (geri) giderken hız çarpanı.</summary>
+        public float backpedalSpeed = 0.7f;
 
         /// <summary>İsabet eden her tüfek atışının hedeften düşürdüğü can miktarı.</summary>
         [Header("Weapon (Rifle, hitscan)")]
-        public float damage = 20f;
-        /// <summary>Hem silah atışlarının hem de bot görüşünün ulaştığı en uzak mesafe (metre).</summary>
-        public float range = 25f;
-        /// <summary>İki atış arasında geçmesi gereken en kısa süre (saniye).</summary>
-        public float fireInterval = 0.25f;
+        public float damage = 10f;
+        /// <summary>Silah atışlarının ulaştığı en uzak mesafe (metre).</summary>
+        public float range = 45f;
+        /// <summary>İki atış arasında geçmesi gereken en kısa süre (saniye, ~600 RPM tam otomatik).</summary>
+        public float fireInterval = 0.1f;
+        /// <summary>Vuruş bölgesine göre hasar çarpanları.</summary>
+        public float headDamageMultiplier = 2f;
+        public float torsoDamageMultiplier = 1f;
+        public float limbDamageMultiplier = 0.75f;
+
+        /// <summary>Her atışın namluyu yukarı kaldırdığı açı (derece, ±%20 oynar).</summary>
+        [Header("Recoil")]
+        public float recoilPitch = 0.75f;
+        /// <summary>Her atışta rastgele sağa ya da sola en fazla sapma (derece).</summary>
+        public float recoilYaw = 0.55f;
+        /// <summary>Sürekli ateşte her atışın dağılıma eklediği ve dağılımın ulaşabileceği en yüksek açı (derece).</summary>
+        public float spreadPerShot = 0.16f;
+        public float spreadMax = 2.5f;
+        /// <summary>Tetik bırakılınca tepme ve dağılımın toparlanma hızı (derece/saniye).</summary>
+        public float recoilRecovery = 20f;
+        /// <summary>Beceri 0 (x) / 1 (y): dikey tepmenin ne kadarını ezberden bastırdığı (0-1).</summary>
+        public Vector2 recoilControl = new Vector2(0.55f, 0.92f);
+        /// <summary>Beceri 0 (x) / 1 (y): namlunun yana kaydığını görme gecikmesi (saniye).</summary>
+        public Vector2 recoilSightDelay = new Vector2(0.28f, 0.12f);
 
         /// <summary>Botun önündeki toplam görüş konisi açısı (derece).</summary>
         [Header("Perception")]
-        public float viewAngle = 120f;
+        /// <summary>Botların düşmanları görebildiği en uzak mesafe (metre).</summary>
+        public float sightRange = 55f;
+        public float viewAngle = 80f; // matches the bot camera's horizontal view (GDD 8.3.1)
         /// <summary>BotSenses'in rakipleri kaç saniyede bir yeniden tarayacağı.</summary>
         public float scanInterval = 0.1f;
+        /// <summary>Fark etme çubuğunun taban dolum hızı (saniyede); diğer çarpanlarla çarpılır (GDD 8.3.1).</summary>
+        public float noticeBaseRate = 5f;
+        /// <summary>Düşman görüşten çıkınca fark etme çubuğunun saniyede boşalma miktarı.</summary>
+        public float noticeDecayRate = 0.5f;
+        /// <summary>Kart eminliğinin solma süresi: eminlik = başlangıç × e^(−t / bu).</summary>
+        public float memoryFadeTime = 5f;
+        /// <summary>Kartın olası alan yarıçapının saniyede büyüme miktarı (metre).</summary>
+        public float memoryAreaGrowth = 2.5f;
+        /// <summary>Eminlik bunun altına düşünce kart unutulur.</summary>
+        public float memoryForgetBelow = 0.15f;
+
+        /// <summary>Seslerin duyulabildiği en uzak mesafe (metre): ateş, adım, kanal.</summary>
+        [Header("Hearing (GDD 8.3.1-2)")]
+        public float gunfireRange = 40f;
+        public float footstepRange = 8f;
+        public float channelRange = 15f;
+        /// <summary>Hareket eden karakterin kaç saniyede bir adım sesi çıkardığı.</summary>
+        public float footstepInterval = 0.4f;
+        /// <summary>Önceliğe göre duyma eşiği (ses şiddeti 0-1): hayatta kal / görev / savaş.</summary>
+        public float hearThresholdSurvive = 0.1f;
+        public float hearThresholdObjective = 0.3f;
+        public float hearThresholdFight = 0.5f;
+        /// <summary>Mermi atış hattına bu mesafeden yakın geçerse "yakından geçti" sayılır (metre).</summary>
+        public float nearMissDistance = 1.5f;
+
+        /// <summary>Takım bilgisinin arkadaşlara ulaşma gecikmesi (saniye, x–y arası rastgele).</summary>
+        [Header("Team sharing (GDD 8.3.1)")]
+        public Vector2 teamShareDelay = new Vector2(0.5f, 1f);
+        /// <summary>Her arkadaşın bilgiyi alma olasılığı.</summary>
+        public float teamShareChance = 0.8f;
+
 
         /// <summary>Beceri 0 (x) ile beceri 1 (y) arasındaki tepki süresi aralığı (saniye).</summary>
+        /// <summary>Botların acemi seviyesinde (beceri 0–0.3) doğma oranı.</summary>
+        [Header("Personality (GDD 8.3.10)")]
+        /// <summary>True ise yontem bazli bot davranis ve agirlik ayrimlari calisir; false iken tum botlar standart davranis kullanir.</summary>
+        public bool enableMethods = false;
+        /// <summary>True ise kule/çekirdek görev paketleri çalışır; false iken saf çatışma modu (yalnızca Savaş, Hayatta Kal ve düşman arama) çalışır.</summary>
+        public bool enableObjective = false;
+        public float tierNoviceShare = 0.3f;
+        /// <summary>Botların pro seviyesinde (beceri 0.7–1) doğma oranı; kalanı orta (0.3–0.7).</summary>
+        public float tierProShare = 0.2f;
+
         [Header("Aim: x = skill 0, y = skill 1 (GDD 8.4)")]
         public Vector2 reactionTime = new Vector2(0.45f, 0.17f);
         /// <summary>Beceri 0 (x) ile beceri 1 (y) arasındaki saniyelik dönüş hızı aralığı (derece/saniye).</summary>
@@ -83,6 +149,15 @@ namespace Breakpoint.Game
         public float decideInterval = 0.25f;
         /// <summary>Botun iki eylem arasında sürekli gidip gelmemesi için o an sürdürdüğü eyleme eklenen puan bonusu.</summary>
         public float currentBonus = 0.1f;
+        /// <summary>Zil çalmasa da öncelik ve paketin yeniden düşünülme aralığı (saniye, GDD 8.3.5).</summary>
+        public float priorityBackupInterval = 1f;
+        public float packageBackupInterval = 0.65f;
+        /// <summary>Bir önceliğe geçen botun en az kalma süresi (vurulma bozar).</summary>
+        public float minPriorityStay = 1f;
+        /// <summary>Paket kalma direnci (öncelik direnci amaca göre BotPackages.PriorityStay'de).</summary>
+        public float packageStay = 0.11f;
+        /// <summary>Öncelik ve paket puanlarına eklenen ± rastgelelik.</summary>
+        public float decisionNoise = 0.04f;
         /// <summary>Rakip gözden kaybolduktan sonra TimeSinceSeen girdisinin 1'e ulaşması için geçen referans hafıza süresi (saniye).</summary>
         public float memoryDuration = 8f;
     }

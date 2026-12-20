@@ -1,0 +1,428 @@
+{
+  "generated_at": "2026-12-20T10:42:36.935665+00:00",
+  "unity_exe": "Builds/Headless/Breakpoint.exe",
+  "kafka_bootstrap": "localhost:9092",
+  "kafka_topic": "game-events",
+  "timing": {
+    "mode": "time_scale",
+    "capture_dt": null,
+    "time_scale": 40.0
+  },
+  "match": {
+    "match_duration_s": 180,
+    "tower_countdown_s": 45,
+    "enable_objective": true,
+    "position_hz": 1.0
+  },
+  "parallel_workers": 4,
+  "measured_matches_per_minute": 52.893694462229654,
+  "world": {
+    "players_per_world": 12,
+    "days_per_world": 60,
+    "avg_matches_per_player_per_day": 2.5,
+    "train_worlds": 3,
+    "val_worlds": 1,
+    "test_worlds": 1,
+    "estimated_total_matches": 750,
+    "estimated_total_minutes": 14.179383906252951
+  },
+  "experiments": {
+    "quick": false,
+    "kafka_enabled": true,
+    "benchmark_topic": "game-events-bench",
+    "target_minutes": 12.0,
+    "fidelity": [
+      {
+        "wall_seconds": 59.88991737365723,
+        "avg_total_score": 649.5,
+        "non_zero_score_rate": 1,
+        "avg_events_emitted": 2983,
+        "est_mb_per_match": 0.68609,
+        "avg_kills": 13,
+        "avg_deaths": 13.5,
+        "avg_damage": 2229.5,
+        "avg_cores_deposited": 1,
+        "timing": {
+          "mode": "time_scale",
+          "capture_dt": null,
+          "time_scale": 1.0
+        },
+        "avg_score": 649.5,
+        "speedup": 1.0018380827887265,
+        "relative_differences": {
+          "avg_kills": 0.0,
+          "avg_damage": 0.0,
+          "avg_events_emitted": 0.0
+        },
+        "max_relative_difference": 0.0,
+        "fidelity_ok": true
+      },
+      {
+        "wall_seconds": 11.959071636199951,
+        "avg_total_score": 1260,
+        "non_zero_score_rate": 1,
+        "avg_events_emitted": 3261.5,
+        "est_mb_per_match": 0.750145,
+        "avg_kills": 12.5,
+        "avg_deaths": 12.5,
+        "avg_damage": 2231,
+        "avg_cores_deposited": 2,
+        "timing": {
+          "mode": "time_scale",
+          "capture_dt": null,
+          "time_scale": 5.0
+        },
+        "avg_score": 1260,
+        "speedup": 5.017111848245879,
+        "relative_differences": {
+          "avg_kills": 0.038461538461538464,
+          "avg_damage": 0.0006727965911639381,
+          "avg_events_emitted": 0.09336238685886691
+        },
+        "max_relative_difference": 0.09336238685886691,
+        "fidelity_ok": true
+      },
+      {
+        "wall_seconds": 5.956089973449707,
+        "avg_total_score": 1110,
+        "non_zero_score_rate": 1,
+        "avg_events_emitted": 3211.5,
+        "est_mb_per_match": 0.738645,
+        "avg_kills": 17,
+        "avg_deaths": 18,
+        "avg_damage": 2818.5,
+        "avg_cores_deposited": 2,
+        "timing": {
+          "mode": "time_scale",
+          "capture_dt": null,
+          "time_scale": 10.0
+        },
+        "avg_score": 1110,
+        "speedup": 10.073722906715696,
+        "relative_differences": {
+          "avg_kills": 0.3076923076923077,
+          "avg_damage": 0.2641847947970397,
+          "avg_events_emitted": 0.07660073751257124
+        },
+        "max_relative_difference": 0.3076923076923077,
+        "fidelity_ok": false
+      },
+      {
+        "wall_seconds": 2.958194851875305,
+        "avg_total_score": 1313,
+        "non_zero_score_rate": 1,
+        "avg_events_emitted": 2792.5,
+        "est_mb_per_match": 0.642275,
+        "avg_kills": 12.5,
+        "avg_deaths": 13,
+        "avg_damage": 2057.5,
+        "avg_cores_deposited": 2.5,
+        "timing": {
+          "mode": "time_scale",
+          "capture_dt": null,
+          "time_scale": 20.0
+        },
+        "avg_score": 1313,
+        "speedup": 20.2826395840571,
+        "relative_differences": {
+          "avg_kills": 0.038461538461538464,
+          "avg_damage": 0.0771473424534649,
+          "avg_events_emitted": 0.06386188400938653
+        },
+        "max_relative_difference": 0.0771473424534649,
+        "fidelity_ok": true
+      },
+      {
+        "wall_seconds": 1.4590568542480469,
+        "avg_total_score": 721,
+        "non_zero_score_rate": 0.5,
+        "avg_events_emitted": 2591.5,
+        "est_mb_per_match": 0.596045,
+        "avg_kills": 11.5,
+        "avg_deaths": 12,
+        "avg_damage": 1923.5,
+        "avg_cores_deposited": 1.5,
+        "timing": {
+          "mode": "time_scale",
+          "capture_dt": null,
+          "time_scale": 40.0
+        },
+        "avg_score": 721,
+        "speedup": 41.1224551156522,
+        "relative_differences": {
+          "avg_kills": 0.11538461538461539,
+          "avg_damage": 0.13725050459744337,
+          "avg_events_emitted": 0.13124371438149515
+        },
+        "max_relative_difference": 0.13725050459744337,
+        "fidelity_ok": true
+      },
+      {
+        "wall_seconds": 0.9656582474708557,
+        "avg_total_score": 1071,
+        "non_zero_score_rate": 1,
+        "avg_events_emitted": 2844.5,
+        "est_mb_per_match": 0.654235,
+        "avg_kills": 10.5,
+        "avg_deaths": 10.5,
+        "avg_damage": 2108,
+        "avg_cores_deposited": 1.5,
+        "timing": {
+          "mode": "capture_dt",
+          "capture_dt": 0.0333333,
+          "time_scale": 1.0
+        },
+        "avg_score": 1071,
+        "speedup": 62.13378299946726,
+        "relative_differences": {
+          "avg_kills": 0.19230769230769232,
+          "avg_damage": 0.05449652388427899,
+          "avg_events_emitted": 0.04642976868923902
+        },
+        "max_relative_difference": 0.19230769230769232,
+        "fidelity_ok": false
+      },
+      {
+        "wall_seconds": 0.8015887141227722,
+        "avg_total_score": 291,
+        "non_zero_score_rate": 1,
+        "avg_events_emitted": 2729,
+        "est_mb_per_match": 0.62767,
+        "avg_kills": 8,
+        "avg_deaths": 9,
+        "avg_damage": 1781.5,
+        "avg_cores_deposited": 1.5,
+        "timing": {
+          "mode": "capture_dt",
+          "capture_dt": 0.05,
+          "time_scale": 1.0
+        },
+        "avg_score": 291,
+        "speedup": 74.85135324748389,
+        "relative_differences": {
+          "avg_kills": 0.38461538461538464,
+          "avg_damage": 0.20094191522762953,
+          "avg_events_emitted": 0.08514917867918204
+        },
+        "max_relative_difference": 0.38461538461538464,
+        "fidelity_ok": false
+      }
+    ],
+    "volume": [
+      {
+        "match_duration_s": 180,
+        "tower_countdown_s": 45,
+        "position_hz": 1.0,
+        "wall_seconds": 4.456552028656006,
+        "avg_total_score": 3054,
+        "non_zero_score_rate": 1,
+        "avg_events_emitted": 7114,
+        "est_mb_per_match": 1.63622,
+        "avg_kills": 48.5,
+        "avg_deaths": 51,
+        "avg_damage": 7562,
+        "avg_cores_deposited": 3.5
+      },
+      {
+        "match_duration_s": 180,
+        "tower_countdown_s": 45,
+        "position_hz": 2.0,
+        "wall_seconds": 4.4582929611206055,
+        "avg_total_score": 1646,
+        "non_zero_score_rate": 1,
+        "avg_events_emitted": 8467,
+        "est_mb_per_match": 1.94741,
+        "avg_kills": 48,
+        "avg_deaths": 49,
+        "avg_damage": 7296.5,
+        "avg_cores_deposited": 2
+      },
+      {
+        "match_duration_s": 180,
+        "tower_countdown_s": 45,
+        "position_hz": 5.0,
+        "wall_seconds": 4.447261095046997,
+        "avg_total_score": 3153,
+        "non_zero_score_rate": 1,
+        "avg_events_emitted": 14303.5,
+        "est_mb_per_match": 3.289805,
+        "avg_kills": 46,
+        "avg_deaths": 47,
+        "avg_damage": 7425,
+        "avg_cores_deposited": 4
+      },
+      {
+        "match_duration_s": 300,
+        "tower_countdown_s": 45,
+        "position_hz": 1.0,
+        "wall_seconds": 7.45835280418396,
+        "avg_total_score": 5500,
+        "non_zero_score_rate": 1,
+        "avg_events_emitted": 12352.5,
+        "est_mb_per_match": 2.841075,
+        "avg_kills": 75,
+        "avg_deaths": 77.5,
+        "avg_damage": 11536,
+        "avg_cores_deposited": 5.5
+      },
+      {
+        "match_duration_s": 300,
+        "tower_countdown_s": 45,
+        "position_hz": 2.0,
+        "wall_seconds": 7.457507371902466,
+        "avg_total_score": 5614,
+        "non_zero_score_rate": 1,
+        "avg_events_emitted": 15496.5,
+        "est_mb_per_match": 3.564195,
+        "avg_kills": 83.5,
+        "avg_deaths": 86.5,
+        "avg_damage": 12810,
+        "avg_cores_deposited": 6.5
+      },
+      {
+        "match_duration_s": 300,
+        "tower_countdown_s": 45,
+        "position_hz": 5.0,
+        "wall_seconds": 7.459420442581177,
+        "avg_total_score": 7500,
+        "non_zero_score_rate": 1,
+        "avg_events_emitted": 24512.5,
+        "est_mb_per_match": 5.637875,
+        "avg_kills": 84.5,
+        "avg_deaths": 87.5,
+        "avg_damage": 12743,
+        "avg_cores_deposited": 7.5
+      },
+      {
+        "match_duration_s": 600,
+        "tower_countdown_s": 60,
+        "position_hz": 1.0,
+        "wall_seconds": 14.958880424499512,
+        "avg_total_score": 5520.5,
+        "non_zero_score_rate": 1,
+        "avg_events_emitted": 24795.5,
+        "est_mb_per_match": 5.702965,
+        "avg_kills": 179,
+        "avg_deaths": 183.5,
+        "avg_damage": 26375.5,
+        "avg_cores_deposited": 6
+      },
+      {
+        "match_duration_s": 600,
+        "tower_countdown_s": 60,
+        "position_hz": 2.0,
+        "wall_seconds": 14.95766019821167,
+        "avg_total_score": 10204.5,
+        "non_zero_score_rate": 1,
+        "avg_events_emitted": 31396.5,
+        "est_mb_per_match": 7.221195,
+        "avg_kills": 171,
+        "avg_deaths": 176.5,
+        "avg_damage": 25045.5,
+        "avg_cores_deposited": 11
+      },
+      {
+        "match_duration_s": 600,
+        "tower_countdown_s": 60,
+        "position_hz": 5.0,
+        "wall_seconds": 14.953398704528809,
+        "avg_total_score": 9537,
+        "non_zero_score_rate": 1,
+        "avg_events_emitted": 48475,
+        "est_mb_per_match": 11.14925,
+        "avg_kills": 175,
+        "avg_deaths": 179,
+        "avg_damage": 25902.5,
+        "avg_cores_deposited": 10
+      }
+    ],
+    "scaling": [
+      {
+        "workers": 1,
+        "matches": 8,
+        "wall_seconds": 36.08837520000088,
+        "matches_per_minute": 13.3006819326127,
+        "matches_per_minute_per_worker": 13.3006819326127,
+        "flushes": [
+          {
+            "ok": true,
+            "cmd": "flush",
+            "emitted": 57088,
+            "delivered": 57088,
+            "failed": 0,
+            "dropped": 0
+          }
+        ]
+      },
+      {
+        "workers": 2,
+        "matches": 8,
+        "wall_seconds": 18.078804099997797,
+        "matches_per_minute": 26.55042874213447,
+        "matches_per_minute_per_worker": 13.275214371067236,
+        "flushes": [
+          {
+            "ok": true,
+            "cmd": "flush",
+            "emitted": 29042,
+            "delivered": 29042,
+            "failed": 0,
+            "dropped": 0
+          },
+          {
+            "ok": true,
+            "cmd": "flush",
+            "emitted": 27303,
+            "delivered": 27303,
+            "failed": 0,
+            "dropped": 0
+          }
+        ]
+      },
+      {
+        "workers": 4,
+        "matches": 8,
+        "wall_seconds": 9.074805700001889,
+        "matches_per_minute": 52.893694462229654,
+        "matches_per_minute_per_worker": 13.223423615557413,
+        "flushes": [
+          {
+            "ok": true,
+            "cmd": "flush",
+            "emitted": 12556,
+            "delivered": 12556,
+            "failed": 0,
+            "dropped": 0
+          },
+          {
+            "ok": true,
+            "cmd": "flush",
+            "emitted": 13886,
+            "delivered": 13886,
+            "failed": 0,
+            "dropped": 0
+          },
+          {
+            "ok": true,
+            "cmd": "flush",
+            "emitted": 14154,
+            "delivered": 14154,
+            "failed": 0,
+            "dropped": 0
+          },
+          {
+            "ok": true,
+            "cmd": "flush",
+            "emitted": 12222,
+            "delivered": 12222,
+            "failed": 0,
+            "dropped": 0
+          }
+        ]
+      }
+    ],
+    "warnings": [
+      "Beş dünyalık asgari plan hedef süreyi aşıyor."
+    ]
+  }
+}
