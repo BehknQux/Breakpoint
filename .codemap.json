@@ -188,19 +188,20 @@
         }
       ],
       "controls": [
-        { "id": "health", "type": "slider", "label": "Can", "min": 0, "max": 1, "step": 0.05, "default": 0.65, "format": "fixed2", "group": "Çevre & Durum" },
-        { "id": "enemyCount", "type": "slider", "label": "Düşman sayısı", "min": 0, "max": 5, "step": 1, "default": 1, "format": "int", "group": "Çevre & Durum" },
-        { "id": "nearestDist", "type": "slider", "label": "En yakın düşmanın mesafesi", "min": 0, "max": 55, "step": 0.5, "default": 14, "format": "meter", "group": "Çevre & Durum" },
-        { "id": "enemyConf", "type": "slider", "label": "Düşman konumundan eminlik", "min": 0, "max": 1, "step": 0.05, "default": 0.75, "format": "fixed2", "group": "Çevre & Durum" },
-        { "id": "hasLOS", "type": "toggle", "label": "Görüş hattı açık", "default": true, "group": "Çevre & Durum" },
-        { "id": "enemyFacing", "type": "toggle", "label": "Düşman bota dönük", "default": true, "group": "Çevre & Durum" },
-        { "id": "nearbyAllies", "type": "slider", "label": "Yakındaki dost sayısı", "min": 0, "max": 5, "step": 1, "default": 0, "format": "int", "group": "Çevre & Durum" },
-        { "id": "watchingMe", "type": "slider", "label": "Bota bakan düşman sayısı", "min": 0, "max": 5, "step": 1, "default": 0, "format": "int", "group": "Çevre & Durum" },
-        { "id": "underFire", "type": "toggle", "label": "Ateş altında", "default": false, "group": "Çevre & Durum" },
-        { "id": "surrounded", "type": "slider", "label": "Kuşatılma", "min": 0, "max": 1, "step": 0.05, "default": 0, "format": "fixed2", "group": "Çevre & Durum" },
-        { "id": "allyNeedsHelp", "type": "toggle", "label": "Bir dostun yardıma ihtiyacı var", "default": false, "group": "Çevre & Durum" },
+        { "id": "health", "type": "slider", "label": "Can", "min": 0, "max": 1, "step": 0.05, "default": 0.65, "format": "fixed2", "group": "Çevre & Durum", "color": "#f43f5e" },
+        { "id": "enemyCount", "type": "slider", "label": "Düşman sayısı", "min": 0, "max": 5, "step": 1, "default": 1, "format": "int", "group": "Çevre & Durum", "color": "#f97316" },
+        { "id": "nearestDist", "type": "slider", "label": "En yakın düşmanın mesafesi", "min": 0, "max": 55, "step": 0.5, "default": 14, "format": "meter", "group": "Çevre & Durum", "color": "#38bdf8" },
+        { "id": "enemyConf", "type": "slider", "label": "Düşman konumundan eminlik", "min": 0, "max": 1, "step": 0.05, "default": 0.75, "format": "fixed2", "group": "Çevre & Durum", "color": "#38bdf8" },
+        { "id": "hasLOS", "type": "toggle", "label": "Görüş hattı açık", "default": true, "group": "Çevre & Durum", "color": "#eab308" },
+        { "id": "enemyFacing", "type": "toggle", "label": "Düşman bota dönük", "default": true, "group": "Çevre & Durum", "color": "#f97316" },
+        { "id": "nearbyAllies", "type": "slider", "label": "Yakındaki dost sayısı", "min": 0, "max": 5, "step": 1, "default": 0, "format": "int", "group": "Çevre & Durum", "color": "#a855f7" },
+        { "id": "watchingMe", "type": "slider", "label": "Bota bakan düşman sayısı", "min": 0, "max": 5, "step": 1, "default": 0, "format": "int", "group": "Çevre & Durum", "color": "#eab308" },
+        { "id": "underFire", "type": "toggle", "label": "Ateş altında", "default": false, "group": "Çevre & Durum", "color": "#eab308" },
+        { "id": "surrounded", "type": "slider", "label": "Kuşatılma", "min": 0, "max": 1, "step": 0.05, "default": 0, "format": "fixed2", "group": "Çevre & Durum", "color": "#ec4899" },
+        { "id": "allyNeedsHelp", "type": "toggle", "label": "Bir dostun yardıma ihtiyacı var", "default": false, "group": "Çevre & Durum", "color": "#a855f7" },
         {
           "id": "goal",
+          "color": "#94a3b8",
           "type": "select",
           "label": "Amaç (Goal)",
           "default": "Aggressive",
@@ -222,6 +223,7 @@
         },
         {
           "id": "currentPriority",
+          "color": "#94a3b8",
           "type": "select",
           "label": "Mevcut öncelik (kalma bonusu)",
           "default": "None",
@@ -245,29 +247,29 @@
             }
           ]
         },
-        { "id": "skill", "type": "slider", "label": "Beceri (Skill)", "min": 0, "max": 1, "step": 0.05, "default": 0.6, "format": "fixed2", "group": "Kişilik & Beceri" },
-        { "id": "motivation", "type": "slider", "label": "Heves (Motivation)", "min": 0, "max": 1, "step": 0.05, "default": 1, "format": "fixed2", "group": "Kişilik & Beceri" },
-        { "id": "patience", "type": "slider", "label": "Sabır (Patience)", "min": 0, "max": 1, "step": 0.05, "default": 0.5, "format": "fixed2", "group": "Kişilik & Beceri" },
-        { "id": "focus", "type": "slider", "label": "Odak (Focus)", "min": 0, "max": 1, "step": 0.05, "default": 0.5, "format": "fixed2", "group": "Kişilik & Beceri" },
-        { "id": "competitiveness", "type": "slider", "label": "Rekabetçilik", "min": 0, "max": 1, "step": 0.05, "default": 0.5, "format": "fixed2", "group": "Kişilik & Beceri" },
-        { "id": "losing", "type": "toggle", "label": "Takım geride", "default": false, "group": "Kişilik & Beceri" },
-        { "id": "enableObjective", "type": "toggle", "label": "Görev modu aktif", "default": true, "group": "Kule & Görev" },
-        { "id": "carrying", "type": "slider", "label": "Çekirdek taşıma", "min": 0, "max": 1, "step": 0.1, "default": 0, "format": "fixed2", "group": "Kule & Görev" },
-        { "id": "channel", "type": "slider", "label": "Kanal yakınlığı", "min": 0, "max": 1, "step": 0.05, "default": 0.3, "format": "fixed2", "group": "Kule & Görev" },
-        { "id": "towerDist", "type": "slider", "label": "Kule veya çekirdek mesafesi", "min": 0, "max": 55, "step": 0.5, "default": 14, "format": "meter", "group": "Kule & Görev" },
-        { "id": "coreOnGround", "type": "toggle", "label": "Yerde çekirdek var", "default": false, "group": "Kule & Görev" },
-        { "id": "hasEmptyTower", "type": "toggle", "label": "Boş kule var", "default": false, "group": "Kule & Görev" },
-        { "id": "hasEnemyTower", "type": "toggle", "label": "Düşman kulesi var", "default": false, "group": "Kule & Görev" },
-        { "id": "hasOwnTower", "type": "toggle", "label": "Dost kule var", "default": false, "group": "Kule & Görev" },
-        { "id": "towerUnderAttack", "type": "toggle", "label": "Dost kule saldırı altında", "default": false, "group": "Kule & Görev" },
-        { "id": "c_panic_novice", "type": "slider", "label": "Acemi panik katsayısı", "min": 0, "max": 4, "step": 0.1, "default": 2, "format": "fixed1", "group": "Formül Katsayıları" },
-        { "id": "c_panic_pro", "type": "slider", "label": "Pro panik katsayısı", "min": 0, "max": 4, "step": 0.1, "default": 0.8, "format": "fixed1", "group": "Formül Katsayıları" },
-        { "id": "c_calm_danger", "type": "slider", "label": "Tehlikenin sakinliğe etkisi", "min": 0, "max": 1, "step": 0.05, "default": 0.5, "format": "fixed2", "group": "Formül Katsayıları" },
-        { "id": "c_surv_hp", "type": "slider", "label": "Canın hayatta kalma puanına etkisi", "min": 0, "max": 1, "step": 0.05, "default": 0.6, "format": "fixed2", "group": "Formül Katsayıları" },
-        { "id": "c_surv_panic", "type": "slider", "label": "Paniğin hayatta kalma puanına etkisi", "min": 0, "max": 1, "step": 0.05, "default": 0.5, "format": "fixed2", "group": "Formül Katsayıları" },
-        { "id": "c_surv_seen", "type": "slider", "label": "Görülmenin hayatta kalma puanına etkisi", "min": 0, "max": 1, "step": 0.05, "default": 0.2, "format": "fixed2", "group": "Formül Katsayıları" },
-        { "id": "c_fight_hit", "type": "slider", "label": "Vurabilirliğin savaş puanına etkisi", "min": 0, "max": 1, "step": 0.05, "default": 0.6, "format": "fixed2", "group": "Formül Katsayıları" },
-        { "id": "c_fight_hp", "type": "slider", "label": "Canın savaş puanına etkisi", "min": 0, "max": 1, "step": 0.05, "default": 0.5, "format": "fixed2", "group": "Formül Katsayıları" }
+        { "id": "skill", "type": "slider", "label": "Beceri (Skill)", "min": 0, "max": 1, "step": 0.05, "default": 0.6, "format": "fixed2", "group": "Kişilik & Beceri", "color": "#818cf8" },
+        { "id": "motivation", "type": "slider", "label": "Heves (Motivation)", "min": 0, "max": 1, "step": 0.05, "default": 1, "format": "fixed2", "group": "Kişilik & Beceri", "color": "#94a3b8" },
+        { "id": "patience", "type": "slider", "label": "Sabır (Patience)", "min": 0, "max": 1, "step": 0.05, "default": 0.5, "format": "fixed2", "group": "Kişilik & Beceri", "color": "#94a3b8" },
+        { "id": "focus", "type": "slider", "label": "Odak (Focus)", "min": 0, "max": 1, "step": 0.05, "default": 0.5, "format": "fixed2", "group": "Kişilik & Beceri", "color": "#94a3b8" },
+        { "id": "competitiveness", "type": "slider", "label": "Rekabetçilik", "min": 0, "max": 1, "step": 0.05, "default": 0.5, "format": "fixed2", "group": "Kişilik & Beceri", "color": "#94a3b8" },
+        { "id": "losing", "type": "toggle", "label": "Takım geride", "default": false, "group": "Kişilik & Beceri", "color": "#94a3b8" },
+        { "id": "enableObjective", "type": "toggle", "label": "Görev modu aktif", "default": true, "group": "Kule & Görev", "color": "#14b8a6" },
+        { "id": "carrying", "type": "slider", "label": "Çekirdek taşıma", "min": 0, "max": 1, "step": 0.1, "default": 0, "format": "fixed2", "group": "Kule & Görev", "color": "#14b8a6" },
+        { "id": "channel", "type": "slider", "label": "Kanal yakınlığı", "min": 0, "max": 1, "step": 0.05, "default": 0.3, "format": "fixed2", "group": "Kule & Görev", "color": "#14b8a6" },
+        { "id": "towerDist", "type": "slider", "label": "Kule veya çekirdek mesafesi", "min": 0, "max": 55, "step": 0.5, "default": 14, "format": "meter", "group": "Kule & Görev", "color": "#14b8a6" },
+        { "id": "coreOnGround", "type": "toggle", "label": "Yerde çekirdek var", "default": false, "group": "Kule & Görev", "color": "#14b8a6" },
+        { "id": "hasEmptyTower", "type": "toggle", "label": "Boş kule var", "default": false, "group": "Kule & Görev", "color": "#14b8a6" },
+        { "id": "hasEnemyTower", "type": "toggle", "label": "Düşman kulesi var", "default": false, "group": "Kule & Görev", "color": "#14b8a6" },
+        { "id": "hasOwnTower", "type": "toggle", "label": "Dost kule var", "default": false, "group": "Kule & Görev", "color": "#14b8a6" },
+        { "id": "towerUnderAttack", "type": "toggle", "label": "Dost kule saldırı altında", "default": false, "group": "Kule & Görev", "color": "#14b8a6" },
+        { "id": "c_panic_novice", "type": "slider", "label": "Acemi panik katsayısı", "min": 0, "max": 4, "step": 0.1, "default": 2, "format": "fixed1", "group": "Formül Katsayıları", "color": "#818cf8" },
+        { "id": "c_panic_pro", "type": "slider", "label": "Pro panik katsayısı", "min": 0, "max": 4, "step": 0.1, "default": 0.8, "format": "fixed1", "group": "Formül Katsayıları", "color": "#818cf8" },
+        { "id": "c_calm_danger", "type": "slider", "label": "Tehlikenin sakinliğe etkisi", "min": 0, "max": 1, "step": 0.05, "default": 0.5, "format": "fixed2", "group": "Formül Katsayıları", "color": "#14b8a6" },
+        { "id": "c_surv_hp", "type": "slider", "label": "Canın hayatta kalma puanına etkisi", "min": 0, "max": 1, "step": 0.05, "default": 0.6, "format": "fixed2", "group": "Formül Katsayıları", "color": "#f43f5e" },
+        { "id": "c_surv_panic", "type": "slider", "label": "Paniğin hayatta kalma puanına etkisi", "min": 0, "max": 1, "step": 0.05, "default": 0.5, "format": "fixed2", "group": "Formül Katsayıları", "color": "#f97316" },
+        { "id": "c_surv_seen", "type": "slider", "label": "Görülmenin hayatta kalma puanına etkisi", "min": 0, "max": 1, "step": 0.05, "default": 0.2, "format": "fixed2", "group": "Formül Katsayıları", "color": "#eab308" },
+        { "id": "c_fight_hit", "type": "slider", "label": "Vurabilirliğin savaş puanına etkisi", "min": 0, "max": 1, "step": 0.05, "default": 0.6, "format": "fixed2", "group": "Formül Katsayıları", "color": "#38bdf8" },
+        { "id": "c_fight_hp", "type": "slider", "label": "Canın savaş puanına etkisi", "min": 0, "max": 1, "step": 0.05, "default": 0.5, "format": "fixed2", "group": "Formül Katsayıları", "color": "#f43f5e" }
       ],
       "compute": [
         { "id": "proximity", "expr": "clamp01(1 - nearestDist / 45)" },
@@ -358,7 +360,23 @@
         { "id": "pkg_GuardFromAfar", "expr": "0.6" },
         { "id": "pkg_GuardFromAfar_final", "expr": "pkg_GuardFromAfar * w_objective" },
         { "id": "reflex_delay", "expr": "lerp(0.5, 0.1, skill)" },
-        { "id": "lure_radius", "expr": "skill >= 0.7 ? 0 : (skill >= 0.3 ? 6 : 15)" }
+        { "id": "lure_radius", "expr": "skill >= 0.7 ? 0 : (skill >= 0.3 ? 6 : 15)" },
+        { "id": "t_surv_hp", "expr": "c_surv_hp * pow(1 - health, 1.5) * (0.4 + 0.6 * panic)" },
+        { "id": "t_surv_panic", "expr": "c_surv_panic * panic" },
+        { "id": "t_surv_seen", "expr": "c_surv_seen * seenBy" },
+        { "id": "t_surv_alone", "expr": "0.15 * alone * panic" },
+        { "id": "t_surv_surr", "expr": "0.15 * surrounded" },
+        { "id": "t_fight_hit", "expr": "(1 - c_fight_hit) + c_fight_hit * canHit" },
+        { "id": "t_fight_hp", "expr": "(1 - c_fight_hp) + c_fight_hp * health" },
+        { "id": "t_fight_bal", "expr": "0.5 + balance" },
+        { "id": "t_obj_core", "expr": "0.35 + 0.35 * carrying + 0.5 * channel" },
+        { "id": "t_obj_calm", "expr": "0.5 + 0.5 * calm" },
+        { "id": "t_panic_k", "expr": "lerp(c_panic_novice, c_panic_pro, skill)" },
+        { "id": "t_flee_base", "expr": "hasLOS ? 0.6 : 0.3" },
+        { "id": "t_missing_hp", "expr": "1 - health" },
+        { "id": "t_danger_enemies", "expr": "enemyCount * facingMult" },
+        { "id": "t_object_near", "expr": "clamp01(1 - towerDist / 40)" },
+        { "id": "t_defend_base", "expr": "towerUnderAttack ? 0.75 : 0.25" }
       ],
       "blocks": [
         {
@@ -371,28 +389,51 @@
               "id": "Survive",
               "label": "Hayatta Kal",
               "value": "survive_score",
-              "color": "#ff4fa3",
+              "color": "#f43f5e",
               "note": "Can + panik + görülme + yalnızlık",
               "typeId": "Breakpoint.Game.FleePackage",
-              "formula": "survive_score = survive_base * w_survive + (currentPriority == 'Survive' ? stay_survive : 0) | survive_base = clamp01(c_surv_hp * pow(1 - health, 1.5) * (0.4 + 0.6 * panic) + c_surv_panic * panic + c_surv_seen * seenBy + 0.15 * alone * panic + 0.15 * surrounded)"
+              "terms": [
+                { "label": "Can", "value": "t_surv_hp", "color": "#f43f5e", "op": "+" },
+                { "label": "Panik", "value": "t_surv_panic", "color": "#f97316", "op": "+" },
+                { "label": "Görülme", "value": "t_surv_seen", "color": "#eab308", "op": "+" },
+                { "label": "Yalnızlık", "value": "t_surv_alone", "color": "#a855f7", "op": "+" },
+                { "label": "Kuşatılma", "value": "t_surv_surr", "color": "#ec4899", "op": "+" },
+                { "label": "Taban", "value": "survive_base", "color": "#e2e8f0", "op": "→" },
+                { "label": "Ağırlık", "value": "w_survive", "color": "#94a3b8", "op": "×" }
+              ],
+              "formula": "{{Can katsayısı|#f43f5e}} × (1 − {{Can|#f43f5e}})^1.5 × (0.4 + 0.6 × {{Panik|#f97316}}) + {{Panik katsayısı|#f97316}} × {{Panik|#f97316}} + {{Görülme katsayısı|#eab308}} × {{Görülme|#eab308}} + 0.15 × {{Yalnızlık|#a855f7}} × {{Panik|#f97316}} + 0.15 × {{Kuşatılma|#ec4899}} → en fazla 1.00, sonra × {{Ağırlık|#94a3b8}} + {{Kalma|#94a3b8}} (mevcut öncelik Hayatta Kal ise)."
             },
             {
               "id": "Fight",
               "label": "Savaş",
               "value": "fight_score",
-              "color": "#ff9a3d",
+              "color": "#38bdf8",
               "note": "Güven × vurabilirlik × can × denge",
               "typeId": "Breakpoint.Game.AttackPackage",
-              "formula": "fight_score = enemyCount > 0 ? fight_base * w_fight + (currentPriority == 'Fight' ? stay_fight : 0) : 0 | fight_base = enemyCount > 0 ? clamp01(confidence * ((1 - c_fight_hit) + c_fight_hit * canHit) * ((1 - c_fight_hp) + c_fight_hp * health) * (0.5 + balance)) : 0"
+              "terms": [
+                { "label": "Güven", "value": "confidence", "color": "#38bdf8", "op": "+" },
+                { "label": "Vurabilirlik", "value": "t_fight_hit", "color": "#38bdf8", "op": "×" },
+                { "label": "Can", "value": "t_fight_hp", "color": "#f43f5e", "op": "×" },
+                { "label": "Güç Dengesi", "value": "t_fight_bal", "color": "#22c55e", "op": "×" },
+                { "label": "Taban", "value": "fight_base", "color": "#e2e8f0", "op": "→" },
+                { "label": "Ağırlık", "value": "w_fight", "color": "#94a3b8", "op": "×" }
+              ],
+              "formula": "{{Düşman sayısı|#f97316}} sıfırsa puan 0. Diğer durumda {{Güven|#38bdf8}} × (1 − {{Vurabilirlik katsayısı|#38bdf8}} × (1 − {{Vurabilirlik|#38bdf8}})) × (1 − {{Can katsayısı|#f43f5e}} × (1 − {{Can|#f43f5e}})) × (0.5 + {{Güç Dengesi|#22c55e}}) → en fazla 1.00, sonra × {{Ağırlık|#94a3b8}} + {{Kalma|#94a3b8}} (mevcut öncelik Savaş ise)."
             },
             {
               "id": "Objective",
               "label": "Görev",
               "value": "objective_score",
-              "color": "#1fbfb8",
+              "color": "#14b8a6",
               "note": "Çekirdek + kanal + sakinlik",
               "typeId": "Breakpoint.Game.PickCorePackage",
-              "formula": "objective_score = objective_base * w_objective + (currentPriority == 'Objective' ? stay_objective : 0) | objective_base = enableObjective ? clamp01((0.35 + 0.35 * carrying + 0.5 * channel) * (0.5 + 0.5 * calm)) : 0.15"
+              "terms": [
+                { "label": "Çekirdek+Kanal", "value": "t_obj_core", "color": "#14b8a6", "op": "+" },
+                { "label": "Sakinlik", "value": "t_obj_calm", "color": "#14b8a6", "op": "×" },
+                { "label": "Taban", "value": "objective_base", "color": "#e2e8f0", "op": "→" },
+                { "label": "Ağırlık", "value": "w_objective", "color": "#94a3b8", "op": "×" }
+              ],
+              "formula": "{{Görev modu|#14b8a6}} açıksa (0.35 + 0.35 × {{Çekirdek taşıma|#14b8a6}} + 0.5 × {{Kanal yakınlığı|#14b8a6}}) × (0.5 + 0.5 × {{Sakinlik|#14b8a6}}) → en fazla 1.00. Görev modu kapalıysa taban 0.15. Taban × {{Ağırlık|#94a3b8}} + {{Kalma|#94a3b8}} (mevcut öncelik Görev ise)."
             }
           ]
         },
@@ -404,153 +445,229 @@
           "items": [
             {
               "id": "Flee",
-              "label": "Flee",
+              "label": "Kaç (Flee)",
               "value": "pkg_Flee_final",
-              "color": "#ff4fa3",
+              "color": "#f43f5e",
               "enabled": "canRun_Flee",
               "tag": "Survive",
               "typeId": "Breakpoint.Game.FleePackage",
-              "formula": "pkg_Flee_final = pkg_Flee * w_survive | pkg_Flee = hasLOS ? clamp01(0.6 + 0.4 * (1 - health)) : 0.3 | canRun_Flee = enemyCount > 0"
+              "terms": [
+                { "label": "Temel", "value": "t_flee_base", "color": "#eab308", "op": "+" },
+                { "label": "Can eksikliği", "value": "t_missing_hp", "color": "#f43f5e", "op": "+" },
+                { "label": "Ham Puan", "value": "pkg_Flee", "color": "#e2e8f0", "op": "→" },
+                { "label": "Hayatta Kal Ağırlığı", "value": "w_survive", "color": "#94a3b8", "op": "×" }
+              ],
+              "formula": "{{Görüş hattı|#eab308}} açıksa 0.6 + 0.4 × {{Can eksikliği|#f43f5e}} (en fazla 1.00), kapalıysa 0.3. {{Ham Puan|#e2e8f0}} × {{Hayatta Kal Ağırlığı|#94a3b8}}. Kullanım koşulu ({{Düşman sayısı|#f97316}} sıfırdan büyük)."
             },
             {
               "id": "RetreatFighting",
-              "label": "RetreatFighting",
+              "label": "Çatışarak Çekil (RetreatFighting)",
               "value": "pkg_RetreatFighting_final",
-              "color": "#ff4fa3",
+              "color": "#f43f5e",
               "enabled": "canRun_RetreatFighting",
               "tag": "Survive",
               "typeId": "Breakpoint.Game.RetreatFightingPackage",
-              "formula": "pkg_RetreatFighting_final = pkg_RetreatFighting * w_survive | pkg_RetreatFighting = clamp01(health > 0.2 ? max(retreat_raw, 0.55 + 0.4 * (1 - health)) : retreat_raw) | retreat_raw = 0.3 + 0.4 * health + 0.3 * canHit | canRun_RetreatFighting = hasTarget"
+              "terms": [
+                { "label": "Can", "value": "health", "color": "#f43f5e", "op": "+" },
+                { "label": "Vurabilirlik", "value": "canHit", "color": "#38bdf8", "op": "+" },
+                { "label": "Ham Puan", "value": "pkg_RetreatFighting", "color": "#e2e8f0", "op": "→" },
+                { "label": "Hayatta Kal Ağırlığı", "value": "w_survive", "color": "#94a3b8", "op": "×" }
+              ],
+              "formula": "Temel puan 0.3 + 0.4 × {{Can|#f43f5e}} + 0.3 × {{Vurabilirlik|#38bdf8}}. {{Can|#f43f5e}} 0.20’yi aşarsa temel puan ile 0.55 + 0.4 × (1 − {{Can|#f43f5e}}) arasından büyük olanı al. Ham puan en fazla 1.00. {{Ham Puan|#e2e8f0}} × {{Hayatta Kal Ağırlığı|#94a3b8}}. Kullanım koşulu ({{Düşman sayısı|#f97316}} sıfırdan büyük ve {{Görüş hattı|#eab308}} açık)."
             },
             {
               "id": "FallBackToAllies",
-              "label": "FallBackToAllies",
+              "label": "Dostlara Dön (FallBackToAllies)",
               "value": "pkg_FallBackToAllies_final",
-              "color": "#ff4fa3",
+              "color": "#f43f5e",
               "enabled": "canRun_FallBackToAllies",
               "tag": "Survive",
               "typeId": "Breakpoint.Game.FallBackToAlliesPackage",
-              "formula": "pkg_FallBackToAllies_final = pkg_FallBackToAllies * w_survive | pkg_FallBackToAllies = clamp01(0.4 + 0.4 * alone) | canRun_FallBackToAllies = nearbyAllies > 0"
+              "terms": [
+                { "label": "Yalnızlık", "value": "alone", "color": "#a855f7", "op": "+" },
+                { "label": "Ham Puan", "value": "pkg_FallBackToAllies", "color": "#e2e8f0", "op": "→" },
+                { "label": "Hayatta Kal Ağırlığı", "value": "w_survive", "color": "#94a3b8", "op": "×" }
+              ],
+              "formula": "0.4 + 0.4 × {{Yalnızlık|#a855f7}} → en fazla 1.00. {{Ham Puan|#e2e8f0}} × {{Hayatta Kal Ağırlığı|#94a3b8}}. Kullanım koşulu ({{Yakındaki dost sayısı|#a855f7}} sıfırdan büyük)."
             },
             {
               "id": "HideAndHeal",
-              "label": "HideAndHeal",
+              "label": "Saklan & İyileş (HideAndHeal)",
               "value": "pkg_HideAndHeal_final",
-              "color": "#ff4fa3",
+              "color": "#f43f5e",
               "enabled": "canRun_HideAndHeal",
               "tag": "Survive",
               "typeId": "Breakpoint.Game.HideAndHealPackage",
-              "formula": "pkg_HideAndHeal_final = pkg_HideAndHeal * w_survive | pkg_HideAndHeal = clamp01(0.7 * (1 - health) + 0.2 * seenBy) | canRun_HideAndHeal = !hasTarget && enemyCount > 0"
+              "terms": [
+                { "label": "Can eksikliği", "value": "t_missing_hp", "color": "#f43f5e", "op": "+" },
+                { "label": "Görülme", "value": "seenBy", "color": "#eab308", "op": "+" },
+                { "label": "Ham Puan", "value": "pkg_HideAndHeal", "color": "#e2e8f0", "op": "→" },
+                { "label": "Hayatta Kal Ağırlığı", "value": "w_survive", "color": "#94a3b8", "op": "×" }
+              ],
+              "formula": "0.7 × {{Can eksikliği|#f43f5e}} + 0.2 × {{Görülme|#eab308}} → en fazla 1.00. {{Ham Puan|#e2e8f0}} × {{Hayatta Kal Ağırlığı|#94a3b8}}. Kullanım koşulu ({{Düşman sayısı|#f97316}} sıfırdan büyük ve {{Görüş hattı|#eab308}} kapalı)."
             },
             {
               "id": "Attack",
-              "label": "Attack",
+              "label": "Saldır (Attack)",
               "value": "pkg_Attack_final",
-              "color": "#ff9a3d",
+              "color": "#38bdf8",
               "enabled": "canRun_Attack",
               "tag": "Fight",
               "typeId": "Breakpoint.Game.AttackPackage",
-              "formula": "pkg_Attack_final = pkg_Attack * w_fight | pkg_Attack = nearestDist > 46.5 ? 0 : 0.9 | canRun_Attack = hasTarget"
+              "terms": [
+                { "label": "Düşman mesafesi", "value": "nearestDist", "color": "#38bdf8", "op": "+" },
+                { "label": "Ham Puan", "value": "pkg_Attack", "color": "#e2e8f0", "op": "→" },
+                { "label": "Savaş Ağırlığı", "value": "w_fight", "color": "#94a3b8", "op": "×" }
+              ],
+              "formula": "{{Düşman mesafesi|#38bdf8}} 46.5 m’yi aşarsa 0, diğer durumda 0.9. {{Ham Puan|#e2e8f0}} × {{Savaş Ağırlığı|#94a3b8}}. Kullanım koşulu ({{Düşman sayısı|#f97316}} sıfırdan büyük ve {{Görüş hattı|#eab308}} açık)."
             },
             {
               "id": "GoToEnemy",
-              "label": "GoToEnemy",
+              "label": "Düşmana Git (GoToEnemy)",
               "value": "pkg_GoToEnemy_final",
-              "color": "#ff9a3d",
+              "color": "#38bdf8",
               "enabled": "canRun_GoToEnemy",
               "tag": "Fight",
               "typeId": "Breakpoint.Game.GoToEnemyPackage",
-              "formula": "pkg_GoToEnemy_final = pkg_GoToEnemy * w_fight | pkg_GoToEnemy = clamp01(confidence * (hasTarget ? 0.3 + 0.5 * (1 - canHit) : 0.8)) | canRun_GoToEnemy = enemyCount > 0"
+              "terms": [
+                { "label": "Güven", "value": "confidence", "color": "#38bdf8", "op": "+" },
+                { "label": "Vurabilirlik", "value": "canHit", "color": "#38bdf8", "op": "×" },
+                { "label": "Ham Puan", "value": "pkg_GoToEnemy", "color": "#e2e8f0", "op": "→" },
+                { "label": "Savaş Ağırlığı", "value": "w_fight", "color": "#94a3b8", "op": "×" }
+              ],
+              "formula": "{{Görüş hattı|#eab308}} açıksa {{Güven|#38bdf8}} × (0.3 + 0.5 × (1 − {{Vurabilirlik|#38bdf8}})). Kapalıysa {{Güven|#38bdf8}} × 0.8. Ham puan en fazla 1.00. {{Ham Puan|#e2e8f0}} × {{Savaş Ağırlığı|#94a3b8}}. Kullanım koşulu ({{Düşman sayısı|#f97316}} sıfırdan büyük)."
             },
             {
               "id": "HoldCorner",
-              "label": "HoldCorner",
+              "label": "Köşe Tut (HoldCorner)",
               "value": "pkg_HoldCorner_final",
-              "color": "#ff9a3d",
+              "color": "#38bdf8",
               "enabled": "canRun_HoldCorner",
               "tag": "Fight",
               "typeId": "Breakpoint.Game.HoldCornerPackage",
-              "formula": "pkg_HoldCorner_final = pkg_HoldCorner * w_fight | pkg_HoldCorner = clamp01(0.25 + 0.20 * (1 - confidence)) | canRun_HoldCorner = enemyCount > 0 && !hasTarget"
+              "terms": [
+                { "label": "Güven", "value": "confidence", "color": "#38bdf8", "op": "+" },
+                { "label": "Ham Puan", "value": "pkg_HoldCorner", "color": "#e2e8f0", "op": "→" },
+                { "label": "Savaş Ağırlığı", "value": "w_fight", "color": "#94a3b8", "op": "×" }
+              ],
+              "formula": "0.25 + 0.20 × (1 − {{Güven|#38bdf8}}) → en fazla 1.00. {{Ham Puan|#e2e8f0}} × {{Savaş Ağırlığı|#94a3b8}}. Kullanım koşulu ({{Düşman sayısı|#f97316}} sıfırdan büyük ve {{Görüş hattı|#eab308}} kapalı)."
             },
             {
               "id": "HelpAlly",
-              "label": "HelpAlly",
+              "label": "Dosta Yardım (HelpAlly)",
               "value": "pkg_HelpAlly_final",
-              "color": "#ff9a3d",
+              "color": "#38bdf8",
               "enabled": "canRun_HelpAlly",
               "tag": "Fight",
               "typeId": "Breakpoint.Game.HelpAllyPackage",
-              "formula": "pkg_HelpAlly_final = pkg_HelpAlly * w_fight | pkg_HelpAlly = 0.7 | canRun_HelpAlly = allyNeedsHelp"
+              "terms": [
+                { "label": "Ham Puan", "value": "pkg_HelpAlly", "color": "#e2e8f0", "op": "→" },
+                { "label": "Savaş Ağırlığı", "value": "w_fight", "color": "#94a3b8", "op": "×" }
+              ],
+              "formula": "Ham puan 0.7. {{Ham Puan|#e2e8f0}} × {{Savaş Ağırlığı|#94a3b8}}. Kullanım koşulu ({{Dostun yardım ihtiyacı|#a855f7}} var)."
             },
             {
               "id": "Search",
-              "label": "Search",
+              "label": "Ara (Search)",
               "value": "pkg_Search_final",
-              "color": "#1fbfb8",
+              "color": "#14b8a6",
               "enabled": "canRun_Search",
               "tag": "Objective",
               "typeId": "Breakpoint.Game.SearchPackage",
-              "formula": "pkg_Search_final = pkg_Search * w_objective | pkg_Search = 0.3 | canRun_Search = true"
+              "terms": [
+                { "label": "Ham Puan", "value": "pkg_Search", "color": "#e2e8f0", "op": "→" },
+                { "label": "Görev Ağırlığı", "value": "w_objective", "color": "#94a3b8", "op": "×" }
+              ],
+              "formula": "Ham puan 0.3. {{Ham Puan|#e2e8f0}} × {{Görev Ağırlığı|#94a3b8}}. Her zaman kullanılabilir."
             },
             {
               "id": "PickCore",
-              "label": "PickCore",
+              "label": "Çekirdek Al (PickCore)",
               "value": "pkg_PickCore_final",
-              "color": "#1fbfb8",
+              "color": "#14b8a6",
               "enabled": "canRun_PickCore",
               "tag": "Objective",
               "typeId": "Breakpoint.Game.PickCorePackage",
-              "formula": "pkg_PickCore_final = pkg_PickCore * w_objective | pkg_PickCore = clamp01(0.5 + 0.5 * clamp01(1 - towerDist / 40)) | canRun_PickCore = enableObjective && carrying < 0.5 && coreOnGround"
+              "terms": [
+                { "label": "Çekirdek yakınlığı", "value": "t_object_near", "color": "#14b8a6", "op": "+" },
+                { "label": "Ham Puan", "value": "pkg_PickCore", "color": "#e2e8f0", "op": "→" },
+                { "label": "Görev Ağırlığı", "value": "w_objective", "color": "#94a3b8", "op": "×" }
+              ],
+              "formula": "Çekirdek yakınlığı = 1 − {{Çekirdek mesafesi|#14b8a6}} / 40 (en az 0). Ham puan 0.5 + 0.5 × {{Çekirdek yakınlığı|#14b8a6}}, en fazla 1.00. {{Ham Puan|#e2e8f0}} × {{Görev Ağırlığı|#94a3b8}}. Kullanım koşulu ({{Görev modu|#14b8a6}} açık, {{Çekirdek taşıma|#14b8a6}} 0.5’ten az ve {{yerde çekirdek|#14b8a6}} var)."
             },
             {
               "id": "Carry",
-              "label": "Carry",
+              "label": "Çekirdek Taşı (Carry)",
               "value": "pkg_Carry_final",
-              "color": "#1fbfb8",
+              "color": "#14b8a6",
               "enabled": "canRun_Carry",
               "tag": "Objective",
               "typeId": "Breakpoint.Game.CarryPackage",
-              "formula": "pkg_Carry_final = pkg_Carry * w_objective | pkg_Carry = 0.9 | canRun_Carry = enableObjective && carrying >= 0.5 && hasEmptyTower && towerDist > 4"
+              "terms": [
+                { "label": "Ham Puan", "value": "pkg_Carry", "color": "#e2e8f0", "op": "→" },
+                { "label": "Görev Ağırlığı", "value": "w_objective", "color": "#94a3b8", "op": "×" }
+              ],
+              "formula": "Ham puan 0.9. {{Ham Puan|#e2e8f0}} × {{Görev Ağırlığı|#94a3b8}}. Kullanım koşulu ({{Görev modu|#14b8a6}} açık, {{Çekirdek taşıma|#14b8a6}} en az 0.5, {{boş kule|#14b8a6}} var ve {{kule mesafesi|#14b8a6}} 4 m’yi aşıyor)."
             },
             {
               "id": "Deposit",
-              "label": "Deposit",
+              "label": "Teslim Et (Deposit)",
               "value": "pkg_Deposit_final",
-              "color": "#1fbfb8",
+              "color": "#14b8a6",
               "enabled": "canRun_Deposit",
               "tag": "Objective",
               "typeId": "Breakpoint.Game.DepositPackage",
-              "formula": "pkg_Deposit_final = pkg_Deposit * w_objective | pkg_Deposit = clamp01(0.8 + 0.2 * channel) | canRun_Deposit = enableObjective && carrying >= 0.5 && hasEmptyTower && towerDist <= 4"
+              "terms": [
+                { "label": "Kanal yakınlığı", "value": "channel", "color": "#14b8a6", "op": "+" },
+                { "label": "Ham Puan", "value": "pkg_Deposit", "color": "#e2e8f0", "op": "→" },
+                { "label": "Görev Ağırlığı", "value": "w_objective", "color": "#94a3b8", "op": "×" }
+              ],
+              "formula": "0.8 + 0.2 × {{Kanal yakınlığı|#14b8a6}} → en fazla 1.00. {{Ham Puan|#e2e8f0}} × {{Görev Ağırlığı|#94a3b8}}. Kullanım koşulu ({{Görev modu|#14b8a6}} açık, {{Çekirdek taşıma|#14b8a6}} en az 0.5, {{boş kule|#14b8a6}} var ve {{kule mesafesi|#14b8a6}} en fazla 4 m)."
             },
             {
               "id": "Steal",
-              "label": "Steal",
+              "label": "Kule Çal (Steal)",
               "value": "pkg_Steal_final",
-              "color": "#1fbfb8",
+              "color": "#14b8a6",
               "enabled": "canRun_Steal",
               "tag": "Objective",
               "typeId": "Breakpoint.Game.StealPackage",
-              "formula": "pkg_Steal_final = pkg_Steal * w_objective | pkg_Steal = clamp01(0.4 + 0.5 * channel + 0.1 * clamp01(1 - towerDist / 40)) | canRun_Steal = enableObjective && hasEnemyTower"
+              "terms": [
+                { "label": "Kanal yakınlığı", "value": "channel", "color": "#14b8a6", "op": "+" },
+                { "label": "Kule yakınlığı", "value": "t_object_near", "color": "#14b8a6", "op": "+" },
+                { "label": "Ham Puan", "value": "pkg_Steal", "color": "#e2e8f0", "op": "→" },
+                { "label": "Görev Ağırlığı", "value": "w_objective", "color": "#94a3b8", "op": "×" }
+              ],
+              "formula": "Kule yakınlığı = 1 − {{Kule mesafesi|#14b8a6}} / 40 (en az 0). Ham puan 0.4 + 0.5 × {{Kanal yakınlığı|#14b8a6}} + 0.1 × {{Kule yakınlığı|#14b8a6}}, en fazla 1.00. {{Ham Puan|#e2e8f0}} × {{Görev Ağırlığı|#94a3b8}}. Kullanım koşulu ({{Görev modu|#14b8a6}} açık ve {{düşman kulesi|#14b8a6}} var)."
             },
             {
               "id": "DefendTower",
-              "label": "DefendTower",
+              "label": "Kule Savun (DefendTower)",
               "value": "pkg_DefendTower_final",
-              "color": "#1fbfb8",
+              "color": "#14b8a6",
               "enabled": "canRun_DefendTower",
               "tag": "Objective",
               "typeId": "Breakpoint.Game.DefendTowerPackage",
-              "formula": "pkg_DefendTower_final = pkg_DefendTower * w_objective | pkg_DefendTower = clamp01((towerUnderAttack ? 0.75 : 0.25) + 0.3) | canRun_DefendTower = enableObjective && carrying < 0.5 && hasOwnTower"
+              "terms": [
+                { "label": "Kule saldırı puanı", "value": "t_defend_base", "color": "#14b8a6", "op": "+" },
+                { "label": "Ham Puan", "value": "pkg_DefendTower", "color": "#e2e8f0", "op": "→" },
+                { "label": "Görev Ağırlığı", "value": "w_objective", "color": "#94a3b8", "op": "×" }
+              ],
+              "formula": "{{Kule saldırı puanı|#14b8a6}} ({{Dost kule|#14b8a6}} saldırı altındaysa 0.75, diğer durumda 0.25) + 0.3 → en fazla 1.00. {{Ham Puan|#e2e8f0}} × {{Görev Ağırlığı|#94a3b8}}. Kullanım koşulu ({{Görev modu|#14b8a6}} açık, {{Çekirdek taşıma|#14b8a6}} 0.5’ten az ve {{dost kule|#14b8a6}} var)."
             },
             {
               "id": "GuardFromAfar",
-              "label": "GuardFromAfar",
+              "label": "Uzaktan Koru (GuardFromAfar)",
               "value": "pkg_GuardFromAfar_final",
-              "color": "#1fbfb8",
+              "color": "#14b8a6",
               "enabled": "canRun_GuardFromAfar",
               "tag": "Objective",
               "typeId": "Breakpoint.Game.GuardFromAfarPackage",
-              "formula": "pkg_GuardFromAfar_final = pkg_GuardFromAfar * w_objective | pkg_GuardFromAfar = 0.6 | canRun_GuardFromAfar = enableObjective && hasOwnTower"
+              "terms": [
+                { "label": "Ham Puan", "value": "pkg_GuardFromAfar", "color": "#e2e8f0", "op": "→" },
+                { "label": "Görev Ağırlığı", "value": "w_objective", "color": "#94a3b8", "op": "×" }
+              ],
+              "formula": "Ham puan 0.6. {{Ham Puan|#e2e8f0}} × {{Görev Ağırlığı|#94a3b8}}. Kullanım koşulu ({{Görev modu|#14b8a6}} açık ve {{dost kule|#14b8a6}} var)."
             }
           ]
         },
@@ -567,17 +684,17 @@
             {
               "label": "Hayatta Kal",
               "value": "survive_score",
-              "color": "#ff4fa3"
+              "color": "#f43f5e"
             },
             {
               "label": "Savaş",
               "value": "fight_score",
-              "color": "#ff9a3d"
+              "color": "#38bdf8"
             },
             {
               "label": "Görev",
               "value": "objective_score",
-              "color": "#1fbfb8"
+              "color": "#14b8a6"
             }
           ],
           "xOptions": [
@@ -652,24 +769,24 @@
           ],
           "series": [
             {
-              "label": "Flee",
+              "label": "Kaç (Flee)",
               "value": "pkg_Flee_final",
-              "color": "#ff4fa3"
+              "color": "#f43f5e"
             },
             {
-              "label": "RetreatFighting",
+              "label": "Çatışarak Çekil (RetreatFighting)",
               "value": "pkg_RetreatFighting_final",
-              "color": "#ff9a3d"
+              "color": "#f43f5e"
             },
             {
-              "label": "FallBackToAllies",
+              "label": "Dostlara Dön (FallBackToAllies)",
               "value": "pkg_FallBackToAllies_final",
-              "color": "#1fbfb8"
+              "color": "#f43f5e"
             },
             {
-              "label": "HideAndHeal",
+              "label": "Saklan & İyileş (HideAndHeal)",
               "value": "pkg_HideAndHeal_final",
-              "color": "#a78bfa"
+              "color": "#f43f5e"
             }
           ]
         },
@@ -681,49 +798,96 @@
               "label": "Toplam tehlike",
               "value": "totalDanger",
               "format": "fixed2",
-              "formula": "enemyCount * enemyConf * proximity * facingMult"
+              "color": "#f97316",
+              "terms": [
+                { "label": "Düşman sayısı × yön", "value": "t_danger_enemies", "color": "#f97316", "op": "+" },
+                { "label": "Güven", "value": "enemyConf", "color": "#38bdf8", "op": "×" },
+                { "label": "Yakınlık", "value": "proximity", "color": "#38bdf8", "op": "×" }
+              ],
+              "formula": "{{Düşman sayısı|#f97316}} × {{Güven|#38bdf8}} × {{Yakınlık|#38bdf8}} × {{Yön çarpanı|#f97316}}. Yakınlık 1 − {{Düşman mesafesi|#38bdf8}} / 45 (en az 0). {{Düşman bota dönük|#f97316}} ise yön çarpanı 1.5, diğer durumda 0.7."
             },
             {
               "label": "Panik",
               "value": "panic",
               "format": "fixed2",
-              "formula": "1 - exp(-totalDanger * lerp(c_panic_novice, c_panic_pro, skill))"
+              "color": "#f97316",
+              "terms": [
+                { "label": "Toplam Tehlike", "value": "totalDanger", "color": "#f97316", "op": "+" },
+                { "label": "Beceri çarpanı", "value": "t_panic_k", "color": "#818cf8", "op": "×" },
+                { "label": "Panik", "value": "panic", "color": "#f97316", "op": "→" }
+              ],
+              "formula": "1 − e^(−{{Toplam Tehlike|#f97316}} × {{Beceri çarpanı|#818cf8}}). Çarpan = {{Acemi katsayısı|#818cf8}} × (1 − {{Beceri|#818cf8}}) + {{Pro katsayısı|#818cf8}} × {{Beceri|#818cf8}}. Varsayılan çarpan acemide 2.0, proda 0.8."
             },
             {
               "label": "Sakinlik",
               "value": "calm",
               "format": "fixed2",
-              "formula": "1 - clamp01(c_calm_danger * totalDanger)"
+              "color": "#14b8a6",
+              "terms": [
+                { "label": "Toplam Tehlike", "value": "totalDanger", "color": "#f97316", "op": "+" },
+                { "label": "Sakinlik katsayısı", "value": "c_calm_danger", "color": "#14b8a6", "op": "×" },
+                { "label": "Sakinlik", "value": "calm", "color": "#14b8a6", "op": "→" }
+              ],
+              "formula": "1 − ({{Sakinlik katsayısı|#14b8a6}} × {{Toplam Tehlike|#f97316}}, çarpım en fazla 1.00)."
             },
             {
               "label": "Güç dengesi",
               "value": "balance",
               "format": "fixed2",
-              "formula": "numbersBalance / (1 + numbersBalance)"
+              "color": "#22c55e",
+              "terms": [
+                { "label": "Dost", "value": "nearbyAllies", "color": "#a855f7", "op": "+" },
+                { "label": "15 m içindeki düşman", "value": "enemiesIn15m", "color": "#f97316", "op": "+" },
+                { "label": "Güç Dengesi", "value": "balance", "color": "#22c55e", "op": "→" }
+              ],
+              "formula": "{{Sayısal oran|#22c55e}} / (1 + {{Sayısal oran|#22c55e}}). Oran (1 + {{Dost|#a855f7}}) / ({{15 m içindeki düşman|#f97316}} + 0.01), en fazla 5. {{Düşman mesafesi|#38bdf8}} en fazla 15 m ise düşman girdisi {{Düşman sayısı|#f97316}} × {{Güven|#38bdf8}}, diğer durumda 0."
             },
             {
               "label": "Vurabilirlik",
               "value": "canHit",
               "format": "fixed2",
-              "formula": "enemyCount > 0 ? clamp01(1 - nearestDist / 45) : 0"
+              "color": "#38bdf8",
+              "terms": [
+                { "label": "Düşman sayısı", "value": "enemyCount", "color": "#f97316", "op": "+" },
+                { "label": "Düşman mesafesi", "value": "nearestDist", "color": "#38bdf8", "op": "+" },
+                { "label": "Vurabilirlik", "value": "canHit", "color": "#38bdf8", "op": "→" }
+              ],
+              "formula": "{{Düşman sayısı|#f97316}} sıfırsa 0. Diğer durumda 1 − {{Düşman mesafesi|#38bdf8}} / 45 → en az 0, en fazla 1.00."
             },
             {
               "label": "Yalnızlık",
               "value": "alone",
               "format": "fixed2",
-              "formula": "1 - clamp01(nearbyAllies / 2)"
+              "color": "#a855f7",
+              "terms": [
+                { "label": "Dost", "value": "nearbyAllies", "color": "#a855f7", "op": "+" },
+                { "label": "Yalnızlık", "value": "alone", "color": "#a855f7", "op": "→" }
+              ],
+              "formula": "1 − ({{Dost|#a855f7}} / 2, bölüm en fazla 1.00)."
             },
             {
               "label": "Görülme",
               "value": "seenBy",
               "format": "fixed2",
-              "formula": "clamp01(0.5 * watchingMe + (underFire ? 0.5 : 0))"
+              "color": "#eab308",
+              "terms": [
+                { "label": "Bakan düşman sayısı", "value": "watchingMe", "color": "#eab308", "op": "+" },
+                { "label": "Ateş altında", "value": "underFire", "color": "#eab308", "op": "+" },
+                { "label": "Görülme", "value": "seenBy", "color": "#eab308", "op": "→" }
+              ],
+              "formula": "0.5 × {{Bakan düşman sayısı|#eab308}} + 0.5 (yalnızca {{Ateş altında|#eab308}} ise) → en fazla 1.00."
             },
             {
               "label": "Hedef güveni",
               "value": "confidence",
               "format": "fixed2",
-              "formula": "enemyCount > 0 ? enemyConf : 0"
+              "color": "#38bdf8",
+              "terms": [
+                { "label": "Düşman sayısı", "value": "enemyCount", "color": "#f97316", "op": "+" },
+                { "label": "Konum eminliği", "value": "enemyConf", "color": "#38bdf8", "op": "+" },
+                { "label": "Güven", "value": "confidence", "color": "#38bdf8", "op": "→" }
+              ],
+              "formula": "{{Düşman sayısı|#f97316}} sıfırdan büyükse {{Konum eminliği|#38bdf8}}, diğer durumda 0."
             }
           ]
         },
@@ -736,68 +900,122 @@
               "value": "w_survive",
               "format": "fixed2",
               "source": "BotPackages.PriorityWeight",
-              "formula": "d > 0 ? w_survive_raw * max(0.25, 1 - 0.55 * tilt * losingFactor) : w_survive_raw"
+              "color": "#94a3b8",
+              "terms": [
+                { "label": "Tablo ağırlığı", "value": "w_survive_raw", "color": "#94a3b8", "op": "+" },
+                { "label": "Moral kaybı tepkisi", "value": "tilt", "color": "#94a3b8", "op": "+" },
+                { "label": "Geride kalma çarpanı", "value": "losingFactor", "color": "#94a3b8", "op": "×" }
+              ],
+              "formula": "{{Tablo ağırlığı|#94a3b8}} × (1 − 0.55 × {{Moral kaybı tepkisi|#94a3b8}} × {{Geride kalma çarpanı|#94a3b8}}). Parantez içi en az 0.25. {{Heves|#94a3b8}} tam ise tablo ağırlığı kullanılır."
             },
             {
               "label": "Savaş ağırlığı",
               "value": "w_fight",
               "format": "fixed2",
               "source": "BotPackages.PriorityWeight",
-              "formula": "d > 0 ? w_fight_raw * (1 + 0.35 * tilt * losingFactor) : w_fight_raw"
+              "color": "#94a3b8",
+              "terms": [
+                { "label": "Tablo ağırlığı", "value": "w_fight_raw", "color": "#94a3b8", "op": "+" },
+                { "label": "Moral kaybı tepkisi", "value": "tilt", "color": "#94a3b8", "op": "+" },
+                { "label": "Geride kalma çarpanı", "value": "losingFactor", "color": "#94a3b8", "op": "×" }
+              ],
+              "formula": "{{Tablo ağırlığı|#94a3b8}} × (1 + 0.35 × {{Moral kaybı tepkisi|#94a3b8}} × {{Geride kalma çarpanı|#94a3b8}}). {{Heves|#94a3b8}} tam ise tablo ağırlığı kullanılır."
             },
             {
               "label": "Görev ağırlığı",
               "value": "w_objective",
               "format": "fixed2",
               "source": "BotPackages.PriorityWeight",
-              "formula": "d > 0 ? w_objective_raw * max(0.25, 1 - 0.55 * impatience + 0.20 * tilt * losingFactor) : w_objective_raw"
+              "color": "#94a3b8",
+              "terms": [
+                { "label": "Tablo ağırlığı", "value": "w_objective_raw", "color": "#94a3b8", "op": "+" },
+                { "label": "Sabırsızlık", "value": "impatience", "color": "#94a3b8", "op": "+" },
+                { "label": "Moral kaybı tepkisi", "value": "tilt", "color": "#94a3b8", "op": "+" }
+              ],
+              "formula": "{{Tablo ağırlığı|#94a3b8}} × (1 − 0.55 × {{Sabırsızlık|#94a3b8}} + 0.20 × {{Moral kaybı tepkisi|#94a3b8}} × {{Geride kalma çarpanı|#94a3b8}}). Parantez içi en az 0.25. {{Heves|#94a3b8}} tam ise tablo ağırlığı kullanılır."
             },
             {
               "label": "Tepki süresi",
               "value": "reaction_time",
               "format": "sec",
               "source": "GameSettings.reactionTime",
-              "formula": "d > 0 ? rt_base * (1 + 0.65 * d * (1 - focus)) : rt_base"
+              "color": "#818cf8",
+              "terms": [
+                { "label": "Temel tepki süresi", "value": "rt_base", "color": "#818cf8", "op": "+" },
+                { "label": "Heves kaybı", "value": "d", "color": "#94a3b8", "op": "+" },
+                { "label": "Odak", "value": "focus", "color": "#94a3b8", "op": "+" }
+              ],
+              "formula": "{{Temel tepki süresi|#818cf8}} × (1 + 0.65 × {{Heves kaybı|#94a3b8}} × (1 − {{Odak|#94a3b8}})). Temel süre, {{Beceri|#818cf8}} arttıkça ayarlardaki acemi süresinden pro süresine doğrusal geçer (varsayılan 0.45 → 0.17 sn)."
             },
             {
               "label": "Nişan sapması (°)",
               "value": "aim_error",
               "format": "fixed1",
               "source": "GameSettings.aimErrorDeg",
-              "formula": "lerp(cs('GameSettings.aimErrorDeg.x', 6), cs('GameSettings.aimErrorDeg.y', 1.5), skill)"
+              "color": "#818cf8",
+              "terms": [
+                { "label": "Beceri", "value": "skill", "color": "#818cf8", "op": "+" },
+                { "label": "Nişan sapması", "value": "aim_error", "color": "#818cf8", "op": "→" }
+              ],
+              "formula": "{{Beceri|#818cf8}} arttıkça ayarlardaki acemi sapmasından pro sapmasına doğrusal geçiş (varsayılan 6° → 1.5°)."
             },
             {
               "label": "Dönüş hızı (°/s)",
               "value": "turn_speed",
               "format": "fixed1",
               "source": "GameSettings.turnSpeed",
-              "formula": "lerp(cs('GameSettings.turnSpeed.x', 180), cs('GameSettings.turnSpeed.y', 540), skill)"
+              "color": "#818cf8",
+              "terms": [
+                { "label": "Beceri", "value": "skill", "color": "#818cf8", "op": "+" },
+                { "label": "Dönüş hızı", "value": "turn_speed", "color": "#818cf8", "op": "→" }
+              ],
+              "formula": "{{Beceri|#818cf8}} arttıkça ayarlardaki acemi hızından pro hızına doğrusal geçiş (varsayılan 180 → 540 °/sn)."
             },
             {
               "label": "Refleks gecikmesi",
               "value": "reflex_delay",
               "format": "sec",
-              "formula": "lerp(0.5, 0.1, skill)"
+              "color": "#818cf8",
+              "terms": [
+                { "label": "Beceri", "value": "skill", "color": "#818cf8", "op": "+" },
+                { "label": "Refleks gecikmesi", "value": "reflex_delay", "color": "#818cf8", "op": "→" }
+              ],
+              "formula": "0.5 × (1 − {{Beceri|#818cf8}}) + 0.1 × {{Beceri|#818cf8}} saniye."
             },
             {
               "label": "Yem algılama yarıçapı",
               "value": "lure_radius",
               "format": "meter",
-              "formula": "skill >= 0.7 ? 0 : (skill >= 0.3 ? 6 : 15)"
+              "color": "#818cf8",
+              "terms": [
+                { "label": "Beceri", "value": "skill", "color": "#818cf8", "op": "+" },
+                { "label": "Yem algılama yarıçapı", "value": "lure_radius", "color": "#818cf8", "op": "→" }
+              ],
+              "formula": "{{Beceri|#818cf8}} 0.70 ve üzerindeyse 0 m, 0.30 ile 0.70 arasındaysa 6 m (0.30 dahil), diğer durumda 15 m."
             },
             {
               "label": "Paket kalma bonusu",
               "value": "pkg_stay",
               "format": "fixed2",
               "source": "GameSettings.packageStay",
-              "formula": "d > 0 ? pkg_stay_raw * max(0.15, 1 - 0.75 * d * (1 - patience)) : pkg_stay_raw"
+              "color": "#94a3b8",
+              "terms": [
+                { "label": "Temel kalma bonusu", "value": "pkg_stay_raw", "color": "#94a3b8", "op": "+" },
+                { "label": "Heves kaybı", "value": "d", "color": "#94a3b8", "op": "+" },
+                { "label": "Sabır", "value": "patience", "color": "#94a3b8", "op": "+" }
+              ],
+              "formula": "{{Temel kalma bonusu|#94a3b8}} × (1 − 0.75 × {{Heves kaybı|#94a3b8}} × (1 − {{Sabır|#94a3b8}})). Parantez içi en az 0.15."
             },
             {
               "label": "Karar gürültüsü (±)",
               "value": "decision_noise",
               "format": "fixed2",
               "source": "GameSettings.decisionNoise",
-              "formula": "cs('GameSettings.decisionNoise', 0.04)"
+              "color": "#94a3b8",
+              "terms": [
+                { "label": "Karar gürültüsü", "value": "decision_noise", "color": "#94a3b8", "op": "→" }
+              ],
+              "formula": "±{{Karar gürültüsü|#94a3b8}}. Ayarlardan alınır, varsayılan değer 0.04."
             }
           ]
         },
