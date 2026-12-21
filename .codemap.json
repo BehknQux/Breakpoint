@@ -13,120 +13,352 @@
       "id": "brain",
       "label": "Bot beyni",
       "icon": "brain",
-      "intro": "UtilityBrain öncelik puanlarını, kişilik ağırlıklarını ve beceri/heves etkilerini canlı olarak dene. Ağırlıklar ve ayarlar derleme sırasında doğrudan C# kodundan (BotPackages & GameSettings) çekilir.",
+      "intro": "Çevre ve kişilik girdileriyle botun sinyallerini, önceliklerini ve alt paket puanlarını dene.",
+      "groups": [
+        { "id": "Çevre & Durum", "label": "Çevre & Durum", "collapsed": false },
+        { "id": "Kişilik & Beceri", "label": "Kişilik & Beceri", "collapsed": false },
+        { "id": "Kule & Görev", "label": "Kule & Görev", "collapsed": true },
+        { "id": "Formül Katsayıları", "label": "Formül Katsayıları", "collapsed": true }
+      ],
       "presets": [
         {
-          "label": "Sağlıklı saldırgan",
+          "label": "1v1 Az Can (Acemi)",
           "values": {
-            "goal": "Aggressive", "currentPriority": "Fight", "health": 0.9, "panic": 0.1,
-            "seenBy": 0.2, "alone": 0.2, "surrounded": 0, "confidence": 0.85, "canHit": 0.85,
-            "balance": 0.65, "carrying": 0, "channel": 0, "calm": 0.6, "skill": 0.7,
-            "motivation": 1, "patience": 0.5, "focus": 0.5, "competitiveness": 0.5, "losing": false
+            "health": 0.25,
+            "enemyCount": 1,
+            "nearestDist": 14,
+            "enemyConf": 0.9,
+            "hasLOS": true,
+            "enemyFacing": true,
+            "nearbyAllies": 0,
+            "watchingMe": 0,
+            "underFire": true,
+            "surrounded": 0,
+            "allyNeedsHelp": false,
+            "goal": "Aggressive",
+            "currentPriority": "None",
+            "skill": 0.15,
+            "motivation": 1,
+            "patience": 0.5,
+            "focus": 0.5,
+            "competitiveness": 0.5,
+            "losing": false,
+            "enableObjective": true,
+            "carrying": 0,
+            "channel": 0.3,
+            "towerDist": 14,
+            "coreOnGround": false,
+            "hasEmptyTower": false,
+            "hasEnemyTower": false,
+            "hasOwnTower": false,
+            "towerUnderAttack": false
           }
         },
         {
-          "label": "Canı az + panik",
+          "label": "1v1 Az Can (Pro)",
           "values": {
-            "goal": "Cautious", "currentPriority": "Fight", "health": 0.2, "panic": 0.85,
-            "seenBy": 0.8, "alone": 0.7, "surrounded": 0.6, "confidence": 0.35, "canHit": 0.4,
-            "balance": 0.25, "carrying": 0, "channel": 0, "calm": 0.1, "skill": 0.5,
-            "motivation": 1, "patience": 0.5, "focus": 0.5, "competitiveness": 0.5, "losing": false
+            "health": 0.25,
+            "enemyCount": 1,
+            "nearestDist": 14,
+            "enemyConf": 0.9,
+            "hasLOS": true,
+            "enemyFacing": true,
+            "nearbyAllies": 0,
+            "watchingMe": 0,
+            "underFire": true,
+            "surrounded": 0,
+            "allyNeedsHelp": false,
+            "goal": "Aggressive",
+            "currentPriority": "None",
+            "skill": 0.9,
+            "motivation": 1,
+            "patience": 0.5,
+            "focus": 0.5,
+            "competitiveness": 0.5,
+            "losing": false,
+            "enableObjective": true,
+            "carrying": 0,
+            "channel": 0.3,
+            "towerDist": 14,
+            "coreOnGround": false,
+            "hasEmptyTower": false,
+            "hasEnemyTower": false,
+            "hasOwnTower": false,
+            "towerUnderAttack": false
           }
         },
         {
-          "label": "Çekirdek taşıyan",
+          "label": "Sağlıklı Saldırgan",
           "values": {
-            "goal": "Collector", "currentPriority": "Objective", "health": 0.75, "panic": 0.15,
-            "seenBy": 0.1, "alone": 0.3, "surrounded": 0, "confidence": 0.4, "canHit": 0.2,
-            "balance": 0.5, "carrying": 1, "channel": 0.5, "calm": 0.75, "skill": 0.6,
-            "motivation": 1, "patience": 0.6, "focus": 0.6, "competitiveness": 0.4, "losing": false,
-            "enableObjective": true
+            "health": 0.9,
+            "enemyCount": 1,
+            "nearestDist": 7,
+            "enemyConf": 0.85,
+            "hasLOS": true,
+            "enemyFacing": false,
+            "nearbyAllies": 1,
+            "watchingMe": 0,
+            "underFire": false,
+            "surrounded": 0,
+            "allyNeedsHelp": false,
+            "goal": "Aggressive",
+            "currentPriority": "Fight",
+            "skill": 0.7,
+            "motivation": 1,
+            "patience": 0.5,
+            "focus": 0.5,
+            "competitiveness": 0.5,
+            "losing": false,
+            "enableObjective": true,
+            "carrying": 0,
+            "channel": 0.3,
+            "towerDist": 14,
+            "coreOnGround": false,
+            "hasEmptyTower": false,
+            "hasEnemyTower": false,
+            "hasOwnTower": false,
+            "towerUnderAttack": false
           }
         },
         {
-          "label": "Geride + hevessiz (tilt)",
+          "label": "Çekirdek Taşıyan",
           "values": {
-            "goal": "Cautious", "currentPriority": "Survive", "health": 0.45, "panic": 0.5,
-            "seenBy": 0.5, "alone": 0.4, "surrounded": 0.2, "confidence": 0.65, "canHit": 0.6,
-            "balance": 0.45, "carrying": 0, "channel": 0, "calm": 0.3, "skill": 0.55,
-            "motivation": 0.25, "patience": 0.2, "focus": 0.3, "competitiveness": 0.9, "losing": true
+            "health": 0.75,
+            "enemyCount": 1,
+            "nearestDist": 36,
+            "enemyConf": 0.4,
+            "hasLOS": false,
+            "enemyFacing": false,
+            "nearbyAllies": 1,
+            "watchingMe": 0,
+            "underFire": false,
+            "surrounded": 0,
+            "allyNeedsHelp": false,
+            "goal": "Collector",
+            "currentPriority": "Objective",
+            "skill": 0.6,
+            "motivation": 1,
+            "patience": 0.6,
+            "focus": 0.6,
+            "competitiveness": 0.4,
+            "losing": false,
+            "enableObjective": true,
+            "carrying": 1,
+            "channel": 0.5,
+            "towerDist": 14,
+            "coreOnGround": false,
+            "hasEmptyTower": true,
+            "hasEnemyTower": false,
+            "hasOwnTower": false,
+            "towerUnderAttack": false
+          }
+        },
+        {
+          "label": "Geride + Tilt",
+          "values": {
+            "health": 0.45,
+            "enemyCount": 2,
+            "nearestDist": 15,
+            "enemyConf": 0.65,
+            "hasLOS": true,
+            "enemyFacing": true,
+            "nearbyAllies": 1,
+            "watchingMe": 0,
+            "underFire": true,
+            "surrounded": 0.2,
+            "allyNeedsHelp": false,
+            "goal": "Cautious",
+            "currentPriority": "Survive",
+            "skill": 0.55,
+            "motivation": 0.25,
+            "patience": 0.2,
+            "focus": 0.3,
+            "competitiveness": 0.9,
+            "losing": true,
+            "enableObjective": true,
+            "carrying": 0,
+            "channel": 0.3,
+            "towerDist": 14,
+            "coreOnGround": false,
+            "hasEmptyTower": false,
+            "hasEnemyTower": false,
+            "hasOwnTower": false,
+            "towerUnderAttack": false
           }
         }
       ],
       "controls": [
+        { "id": "health", "type": "slider", "label": "Can", "min": 0, "max": 1, "step": 0.05, "default": 0.65, "format": "fixed2", "group": "Çevre & Durum" },
+        { "id": "enemyCount", "type": "slider", "label": "Düşman sayısı", "min": 0, "max": 5, "step": 1, "default": 1, "format": "int", "group": "Çevre & Durum" },
+        { "id": "nearestDist", "type": "slider", "label": "En yakın düşmanın mesafesi", "min": 0, "max": 55, "step": 0.5, "default": 14, "format": "meter", "group": "Çevre & Durum" },
+        { "id": "enemyConf", "type": "slider", "label": "Düşman konumundan eminlik", "min": 0, "max": 1, "step": 0.05, "default": 0.75, "format": "fixed2", "group": "Çevre & Durum" },
+        { "id": "hasLOS", "type": "toggle", "label": "Görüş hattı açık", "default": true, "group": "Çevre & Durum" },
+        { "id": "enemyFacing", "type": "toggle", "label": "Düşman bota dönük", "default": true, "group": "Çevre & Durum" },
+        { "id": "nearbyAllies", "type": "slider", "label": "Yakındaki dost sayısı", "min": 0, "max": 5, "step": 1, "default": 0, "format": "int", "group": "Çevre & Durum" },
+        { "id": "watchingMe", "type": "slider", "label": "Bota bakan düşman sayısı", "min": 0, "max": 5, "step": 1, "default": 0, "format": "int", "group": "Çevre & Durum" },
+        { "id": "underFire", "type": "toggle", "label": "Ateş altında", "default": false, "group": "Çevre & Durum" },
+        { "id": "surrounded", "type": "slider", "label": "Kuşatılma", "min": 0, "max": 1, "step": 0.05, "default": 0, "format": "fixed2", "group": "Çevre & Durum" },
+        { "id": "allyNeedsHelp", "type": "toggle", "label": "Bir dostun yardıma ihtiyacı var", "default": false, "group": "Çevre & Durum" },
         {
-          "id": "goal", "type": "select", "label": "Amaç (Goal)", "default": "Aggressive", "group": "Kişilik",
+          "id": "goal",
+          "type": "select",
+          "label": "Amaç (Goal)",
+          "default": "Aggressive",
+          "group": "Kişilik & Beceri",
           "options": [
-            { "value": "Aggressive", "label": "Saldırgan (Aggressive)" },
-            { "value": "Cautious", "label": "Temkinli (Cautious)" },
-            { "value": "Collector", "label": "Toplayıcı (Collector)" }
+            {
+              "value": "Aggressive",
+              "label": "Saldırgan (Aggressive)"
+            },
+            {
+              "value": "Cautious",
+              "label": "Temkinli (Cautious)"
+            },
+            {
+              "value": "Collector",
+              "label": "Toplayıcı (Collector)"
+            }
           ]
         },
         {
-          "id": "currentPriority", "type": "select", "label": "Mevcut öncelik (kalma bonusu)", "default": "None", "group": "Kişilik",
+          "id": "currentPriority",
+          "type": "select",
+          "label": "Mevcut öncelik (kalma bonusu)",
+          "default": "None",
+          "group": "Kişilik & Beceri",
           "options": [
-            { "value": "None", "label": "Yok (ilk karar)" },
-            { "value": "Survive", "label": "Hayatta Kal" },
-            { "value": "Fight", "label": "Savaş" },
-            { "value": "Objective", "label": "Görev" }
+            {
+              "value": "None",
+              "label": "Yok (ilk karar)"
+            },
+            {
+              "value": "Survive",
+              "label": "Hayatta Kal"
+            },
+            {
+              "value": "Fight",
+              "label": "Savaş"
+            },
+            {
+              "value": "Objective",
+              "label": "Görev"
+            }
           ]
         },
-        { "id": "skill", "type": "slider", "label": "Beceri (Skill)", "min": 0, "max": 1, "step": 0.05, "default": 0.6, "format": "percent", "group": "Kişilik" },
-        { "id": "motivation", "type": "slider", "label": "Heves (Motivation)", "min": 0, "max": 1, "step": 0.05, "default": 1, "format": "percent", "group": "Kişilik" },
-        { "id": "patience", "type": "slider", "label": "Sabır (Patience)", "min": 0, "max": 1, "step": 0.05, "default": 0.5, "format": "percent", "group": "Kişilik" },
-        { "id": "focus", "type": "slider", "label": "Odak (Focus)", "min": 0, "max": 1, "step": 0.05, "default": 0.5, "format": "percent", "group": "Kişilik" },
-        { "id": "competitiveness", "type": "slider", "label": "Rekabetçilik", "min": 0, "max": 1, "step": 0.05, "default": 0.5, "format": "percent", "group": "Kişilik" },
-        { "id": "losing", "type": "toggle", "label": "Takım geride", "default": false, "group": "Kişilik" },
-
-        { "id": "health", "type": "slider", "label": "Can", "min": 0, "max": 1, "step": 0.05, "default": 0.65, "format": "percent", "group": "Hayatta kalma sinyalleri" },
-        { "id": "panic", "type": "slider", "label": "Panik (tehlike)", "min": 0, "max": 1, "step": 0.05, "default": 0.35, "format": "percent", "group": "Hayatta kalma sinyalleri" },
-        { "id": "seenBy", "type": "slider", "label": "Görülme (SeenBy)", "min": 0, "max": 1, "step": 0.05, "default": 0.3, "format": "percent", "group": "Hayatta kalma sinyalleri" },
-        { "id": "alone", "type": "slider", "label": "Yalnızlık (Alone)", "min": 0, "max": 1, "step": 0.05, "default": 0.25, "format": "percent", "group": "Hayatta kalma sinyalleri" },
-        { "id": "surrounded", "type": "slider", "label": "Kuşatılma (Surrounded)", "min": 0, "max": 1, "step": 0.05, "default": 0, "format": "percent", "group": "Hayatta kalma sinyalleri" },
-
-        { "id": "confidence", "type": "slider", "label": "Hedef güveni (Confidence)", "min": 0, "max": 1, "step": 0.05, "default": 0.75, "format": "percent", "group": "Savaş sinyalleri" },
-        { "id": "canHit", "type": "slider", "label": "Vurabilirlik (CanHit)", "min": 0, "max": 1, "step": 0.05, "default": 0.7, "format": "percent", "group": "Savaş sinyalleri" },
-        { "id": "balance", "type": "slider", "label": "Güç dengesi (Balance)", "min": 0, "max": 1, "step": 0.05, "default": 0.55, "format": "percent", "group": "Savaş sinyalleri" },
-
-        { "id": "enableObjective", "type": "toggle", "label": "Görev modu aktif (deneme)", "default": true, "group": "Görev sinyalleri" },
-        { "id": "carrying", "type": "slider", "label": "Çekirdek taşıma (Carrying)", "min": 0, "max": 1, "step": 0.1, "default": 0, "format": "percent", "group": "Görev sinyalleri" },
-        { "id": "channel", "type": "slider", "label": "Kanal yakınlığı (Channel)", "min": 0, "max": 1, "step": 0.05, "default": 0.3, "format": "percent", "group": "Görev sinyalleri" },
-        { "id": "calm", "type": "slider", "label": "Sakinlik (Calm)", "min": 0, "max": 1, "step": 0.05, "default": 0.5, "format": "percent", "group": "Görev sinyalleri" }
+        { "id": "skill", "type": "slider", "label": "Beceri (Skill)", "min": 0, "max": 1, "step": 0.05, "default": 0.6, "format": "fixed2", "group": "Kişilik & Beceri" },
+        { "id": "motivation", "type": "slider", "label": "Heves (Motivation)", "min": 0, "max": 1, "step": 0.05, "default": 1, "format": "fixed2", "group": "Kişilik & Beceri" },
+        { "id": "patience", "type": "slider", "label": "Sabır (Patience)", "min": 0, "max": 1, "step": 0.05, "default": 0.5, "format": "fixed2", "group": "Kişilik & Beceri" },
+        { "id": "focus", "type": "slider", "label": "Odak (Focus)", "min": 0, "max": 1, "step": 0.05, "default": 0.5, "format": "fixed2", "group": "Kişilik & Beceri" },
+        { "id": "competitiveness", "type": "slider", "label": "Rekabetçilik", "min": 0, "max": 1, "step": 0.05, "default": 0.5, "format": "fixed2", "group": "Kişilik & Beceri" },
+        { "id": "losing", "type": "toggle", "label": "Takım geride", "default": false, "group": "Kişilik & Beceri" },
+        { "id": "enableObjective", "type": "toggle", "label": "Görev modu aktif", "default": true, "group": "Kule & Görev" },
+        { "id": "carrying", "type": "slider", "label": "Çekirdek taşıma", "min": 0, "max": 1, "step": 0.1, "default": 0, "format": "fixed2", "group": "Kule & Görev" },
+        { "id": "channel", "type": "slider", "label": "Kanal yakınlığı", "min": 0, "max": 1, "step": 0.05, "default": 0.3, "format": "fixed2", "group": "Kule & Görev" },
+        { "id": "towerDist", "type": "slider", "label": "Kule veya çekirdek mesafesi", "min": 0, "max": 55, "step": 0.5, "default": 14, "format": "meter", "group": "Kule & Görev" },
+        { "id": "coreOnGround", "type": "toggle", "label": "Yerde çekirdek var", "default": false, "group": "Kule & Görev" },
+        { "id": "hasEmptyTower", "type": "toggle", "label": "Boş kule var", "default": false, "group": "Kule & Görev" },
+        { "id": "hasEnemyTower", "type": "toggle", "label": "Düşman kulesi var", "default": false, "group": "Kule & Görev" },
+        { "id": "hasOwnTower", "type": "toggle", "label": "Dost kule var", "default": false, "group": "Kule & Görev" },
+        { "id": "towerUnderAttack", "type": "toggle", "label": "Dost kule saldırı altında", "default": false, "group": "Kule & Görev" },
+        { "id": "c_panic_novice", "type": "slider", "label": "Acemi panik katsayısı", "min": 0, "max": 4, "step": 0.1, "default": 2, "format": "fixed1", "group": "Formül Katsayıları" },
+        { "id": "c_panic_pro", "type": "slider", "label": "Pro panik katsayısı", "min": 0, "max": 4, "step": 0.1, "default": 0.8, "format": "fixed1", "group": "Formül Katsayıları" },
+        { "id": "c_calm_danger", "type": "slider", "label": "Tehlikenin sakinliğe etkisi", "min": 0, "max": 1, "step": 0.05, "default": 0.5, "format": "fixed2", "group": "Formül Katsayıları" },
+        { "id": "c_surv_hp", "type": "slider", "label": "Canın hayatta kalma puanına etkisi", "min": 0, "max": 1, "step": 0.05, "default": 0.6, "format": "fixed2", "group": "Formül Katsayıları" },
+        { "id": "c_surv_panic", "type": "slider", "label": "Paniğin hayatta kalma puanına etkisi", "min": 0, "max": 1, "step": 0.05, "default": 0.5, "format": "fixed2", "group": "Formül Katsayıları" },
+        { "id": "c_surv_seen", "type": "slider", "label": "Görülmenin hayatta kalma puanına etkisi", "min": 0, "max": 1, "step": 0.05, "default": 0.2, "format": "fixed2", "group": "Formül Katsayıları" },
+        { "id": "c_fight_hit", "type": "slider", "label": "Vurabilirliğin savaş puanına etkisi", "min": 0, "max": 1, "step": 0.05, "default": 0.6, "format": "fixed2", "group": "Formül Katsayıları" },
+        { "id": "c_fight_hp", "type": "slider", "label": "Canın savaş puanına etkisi", "min": 0, "max": 1, "step": 0.05, "default": 0.5, "format": "fixed2", "group": "Formül Katsayıları" }
       ],
       "compute": [
+        { "id": "proximity", "expr": "clamp01(1 - nearestDist / 45)" },
+        { "id": "facingMult", "expr": "enemyFacing ? 1.5 : 0.7" },
+        { "id": "totalDanger", "expr": "enemyCount * enemyConf * proximity * facingMult" },
+        { "id": "panic", "expr": "1 - pow(2.718281828459045, -totalDanger * lerp(c_panic_novice, c_panic_pro, skill))" },
+        { "id": "calm", "expr": "1 - clamp01(c_calm_danger * totalDanger)" },
+        { "id": "enemiesIn15m", "expr": "nearestDist <= 15 ? enemyCount * enemyConf : 0" },
+        { "id": "numbersBalance", "expr": "min(5, (1 + nearbyAllies) / (enemiesIn15m + 0.01))" },
+        { "id": "balance", "expr": "numbersBalance / (1 + numbersBalance)" },
+        { "id": "seenBy", "expr": "clamp01(0.5 * watchingMe + (underFire ? 0.5 : 0))" },
+        { "id": "alone", "expr": "1 - clamp01(nearbyAllies / 2)" },
+        { "id": "confidence", "expr": "enemyCount > 0 ? enemyConf : 0" },
+        { "id": "canHit", "expr": "enemyCount > 0 ? clamp01(1 - nearestDist / 45) : 0" },
+        { "id": "hasTarget", "expr": "enemyCount > 0 && hasLOS" },
         { "id": "d", "expr": "1 - motivation" },
         { "id": "impatience", "expr": "d * (1 - patience)" },
         { "id": "tilt", "expr": "d * competitiveness" },
         { "id": "losingFactor", "expr": "losing ? 1 : 0.25" },
-
         { "id": "w_survive_raw", "expr": "tbl('BotPackages.PriorityWeight', goal, 'Survive', 1.0)" },
         { "id": "w_fight_raw", "expr": "tbl('BotPackages.PriorityWeight', goal, 'Fight', 1.0)" },
         { "id": "w_objective_raw", "expr": "tbl('BotPackages.PriorityWeight', goal, 'Objective', 1.0)" },
-
         { "id": "w_survive", "expr": "d > 0 ? w_survive_raw * max(0.25, 1 - 0.55 * tilt * losingFactor) : w_survive_raw" },
         { "id": "w_fight", "expr": "d > 0 ? w_fight_raw * (1 + 0.35 * tilt * losingFactor) : w_fight_raw" },
         { "id": "w_objective", "expr": "d > 0 ? w_objective_raw * max(0.25, 1 - 0.55 * impatience + 0.20 * tilt * losingFactor) : w_objective_raw" },
-
         { "id": "stay_mult", "expr": "d > 0 ? max(0.15, 1 - 0.70 * impatience) : 1" },
         { "id": "stay_survive", "expr": "tbl('BotPackages.PriorityStay', goal, 'Survive', 0.15) * stay_mult" },
         { "id": "stay_fight", "expr": "tbl('BotPackages.PriorityStay', goal, 'Fight', 0.15) * stay_mult" },
         { "id": "stay_objective", "expr": "tbl('BotPackages.PriorityStay', goal, 'Objective', 0.15) * stay_mult" },
-
-        { "id": "survive_base", "expr": "clamp01(0.6 * pow(1 - health, 1.5) * (0.4 + 0.6 * panic) + 0.5 * panic + 0.2 * seenBy + 0.15 * alone * panic + 0.15 * surrounded)" },
-        { "id": "fight_base", "expr": "clamp01(confidence * (0.4 + 0.6 * canHit) * (0.5 + 0.5 * health) * (0.5 + balance))" },
+        { "id": "survive_base", "expr": "clamp01(c_surv_hp * pow(1 - health, 1.5) * (0.4 + 0.6 * panic) + c_surv_panic * panic + c_surv_seen * seenBy + 0.15 * alone * panic + 0.15 * surrounded)" },
+        { "id": "fight_base", "expr": "enemyCount > 0 ? clamp01(confidence * ((1 - c_fight_hit) + c_fight_hit * canHit) * ((1 - c_fight_hp) + c_fight_hp * health) * (0.5 + balance)) : 0" },
         { "id": "objective_base", "expr": "enableObjective ? clamp01((0.35 + 0.35 * carrying + 0.5 * channel) * (0.5 + 0.5 * calm)) : 0.15" },
-
         { "id": "survive_score", "expr": "survive_base * w_survive + (currentPriority == 'Survive' ? stay_survive : 0)" },
-        { "id": "fight_score", "expr": "fight_base * w_fight + (currentPriority == 'Fight' ? stay_fight : 0)" },
+        { "id": "fight_score", "expr": "enemyCount > 0 ? fight_base * w_fight + (currentPriority == 'Fight' ? stay_fight : 0) : 0" },
         { "id": "objective_score", "expr": "objective_base * w_objective + (currentPriority == 'Objective' ? stay_objective : 0)" },
-
         { "id": "rt_base", "expr": "lerp(cs('GameSettings.reactionTime.x', 0.45), cs('GameSettings.reactionTime.y', 0.17), skill)" },
         { "id": "reaction_time", "expr": "d > 0 ? rt_base * (1 + 0.65 * d * (1 - focus)) : rt_base" },
         { "id": "aim_error", "expr": "lerp(cs('GameSettings.aimErrorDeg.x', 6), cs('GameSettings.aimErrorDeg.y', 1.5), skill)" },
         { "id": "turn_speed", "expr": "lerp(cs('GameSettings.turnSpeed.x', 180), cs('GameSettings.turnSpeed.y', 540), skill)" },
         { "id": "pkg_stay_raw", "expr": "cs('GameSettings.packageStay', 0.11)" },
         { "id": "pkg_stay", "expr": "d > 0 ? pkg_stay_raw * max(0.15, 1 - 0.75 * d * (1 - patience)) : pkg_stay_raw" },
-        { "id": "decision_noise", "expr": "cs('GameSettings.decisionNoise', 0.04)" }
+        { "id": "decision_noise", "expr": "cs('GameSettings.decisionNoise', 0.04)" },
+        { "id": "winner_priority", "expr": "survive_score >= fight_score && survive_score >= objective_score ? 'Survive' : (fight_score >= objective_score ? 'Fight' : 'Objective')" },
+        { "id": "retreat_raw", "expr": "0.3 + 0.4 * health + 0.3 * canHit" },
+        { "id": "canRun_Flee", "expr": "enemyCount > 0" },
+        { "id": "pkg_Flee", "expr": "hasLOS ? clamp01(0.6 + 0.4 * (1 - health)) : 0.3" },
+        { "id": "pkg_Flee_final", "expr": "pkg_Flee * w_survive" },
+        { "id": "canRun_RetreatFighting", "expr": "hasTarget" },
+        { "id": "pkg_RetreatFighting", "expr": "clamp01(health > 0.2 ? max(retreat_raw, 0.55 + 0.4 * (1 - health)) : retreat_raw)" },
+        { "id": "pkg_RetreatFighting_final", "expr": "pkg_RetreatFighting * w_survive" },
+        { "id": "canRun_FallBackToAllies", "expr": "nearbyAllies > 0" },
+        { "id": "pkg_FallBackToAllies", "expr": "clamp01(0.4 + 0.4 * alone)" },
+        { "id": "pkg_FallBackToAllies_final", "expr": "pkg_FallBackToAllies * w_survive" },
+        { "id": "canRun_HideAndHeal", "expr": "!hasTarget && enemyCount > 0" },
+        { "id": "pkg_HideAndHeal", "expr": "clamp01(0.7 * (1 - health) + 0.2 * seenBy)" },
+        { "id": "pkg_HideAndHeal_final", "expr": "pkg_HideAndHeal * w_survive" },
+        { "id": "canRun_Attack", "expr": "hasTarget" },
+        { "id": "pkg_Attack", "expr": "nearestDist > 46.5 ? 0 : 0.9" },
+        { "id": "pkg_Attack_final", "expr": "pkg_Attack * w_fight" },
+        { "id": "canRun_GoToEnemy", "expr": "enemyCount > 0" },
+        { "id": "pkg_GoToEnemy", "expr": "clamp01(confidence * (hasTarget ? 0.3 + 0.5 * (1 - canHit) : 0.8))" },
+        { "id": "pkg_GoToEnemy_final", "expr": "pkg_GoToEnemy * w_fight" },
+        { "id": "canRun_HoldCorner", "expr": "enemyCount > 0 && !hasTarget" },
+        { "id": "pkg_HoldCorner", "expr": "clamp01(0.25 + 0.20 * (1 - confidence))" },
+        { "id": "pkg_HoldCorner_final", "expr": "pkg_HoldCorner * w_fight" },
+        { "id": "canRun_HelpAlly", "expr": "allyNeedsHelp" },
+        { "id": "pkg_HelpAlly", "expr": "0.7" },
+        { "id": "pkg_HelpAlly_final", "expr": "pkg_HelpAlly * w_fight" },
+        { "id": "canRun_Search", "expr": "true" },
+        { "id": "pkg_Search", "expr": "0.3" },
+        { "id": "pkg_Search_final", "expr": "pkg_Search * w_objective" },
+        { "id": "canRun_PickCore", "expr": "enableObjective && carrying < 0.5 && coreOnGround" },
+        { "id": "pkg_PickCore", "expr": "clamp01(0.5 + 0.5 * clamp01(1 - towerDist / 40))" },
+        { "id": "pkg_PickCore_final", "expr": "pkg_PickCore * w_objective" },
+        { "id": "canRun_Carry", "expr": "enableObjective && carrying >= 0.5 && hasEmptyTower && towerDist > 4" },
+        { "id": "pkg_Carry", "expr": "0.9" },
+        { "id": "pkg_Carry_final", "expr": "pkg_Carry * w_objective" },
+        { "id": "canRun_Deposit", "expr": "enableObjective && carrying >= 0.5 && hasEmptyTower && towerDist <= 4" },
+        { "id": "pkg_Deposit", "expr": "clamp01(0.8 + 0.2 * channel)" },
+        { "id": "pkg_Deposit_final", "expr": "pkg_Deposit * w_objective" },
+        { "id": "canRun_Steal", "expr": "enableObjective && hasEnemyTower" },
+        { "id": "pkg_Steal", "expr": "clamp01(0.4 + 0.5 * channel + 0.1 * clamp01(1 - towerDist / 40))" },
+        { "id": "pkg_Steal_final", "expr": "pkg_Steal * w_objective" },
+        { "id": "canRun_DefendTower", "expr": "enableObjective && carrying < 0.5 && hasOwnTower" },
+        { "id": "pkg_DefendTower", "expr": "clamp01((towerUnderAttack ? 0.75 : 0.25) + 0.3)" },
+        { "id": "pkg_DefendTower_final", "expr": "pkg_DefendTower * w_objective" },
+        { "id": "canRun_GuardFromAfar", "expr": "enableObjective && hasOwnTower" },
+        { "id": "pkg_GuardFromAfar", "expr": "0.6" },
+        { "id": "pkg_GuardFromAfar_final", "expr": "pkg_GuardFromAfar * w_objective" },
+        { "id": "reflex_delay", "expr": "lerp(0.5, 0.1, skill)" },
+        { "id": "lure_radius", "expr": "skill >= 0.7 ? 0 : (skill >= 0.3 ? 6 : 15)" }
       ],
       "blocks": [
         {
@@ -135,67 +367,469 @@
           "subtitle": "En yüksek puanı alan öncelik seçilir (gürültü hariç)",
           "linkType": "Breakpoint.Game.UtilityBrain",
           "items": [
-            { "id": "Survive", "label": "Hayatta Kal", "value": "survive_score", "color": "#ff4fa3", "note": "Can + panik + görülme + yalnızlık", "typeId": "Breakpoint.Game.FleePackage" },
-            { "id": "Fight", "label": "Savaş", "value": "fight_score", "color": "#ff9a3d", "note": "Güven × vurabilirlik × can × denge", "typeId": "Breakpoint.Game.AttackPackage" },
-            { "id": "Objective", "label": "Görev", "value": "objective_score", "color": "#1fbfb8", "note": "Çekirdek + kanal + sakinlik", "typeId": "Breakpoint.Game.PickCorePackage" }
+            {
+              "id": "Survive",
+              "label": "Hayatta Kal",
+              "value": "survive_score",
+              "color": "#ff4fa3",
+              "note": "Can + panik + görülme + yalnızlık",
+              "typeId": "Breakpoint.Game.FleePackage",
+              "formula": "survive_score = survive_base * w_survive + (currentPriority == 'Survive' ? stay_survive : 0) | survive_base = clamp01(c_surv_hp * pow(1 - health, 1.5) * (0.4 + 0.6 * panic) + c_surv_panic * panic + c_surv_seen * seenBy + 0.15 * alone * panic + 0.15 * surrounded)"
+            },
+            {
+              "id": "Fight",
+              "label": "Savaş",
+              "value": "fight_score",
+              "color": "#ff9a3d",
+              "note": "Güven × vurabilirlik × can × denge",
+              "typeId": "Breakpoint.Game.AttackPackage",
+              "formula": "fight_score = enemyCount > 0 ? fight_base * w_fight + (currentPriority == 'Fight' ? stay_fight : 0) : 0 | fight_base = enemyCount > 0 ? clamp01(confidence * ((1 - c_fight_hit) + c_fight_hit * canHit) * ((1 - c_fight_hp) + c_fight_hp * health) * (0.5 + balance)) : 0"
+            },
+            {
+              "id": "Objective",
+              "label": "Görev",
+              "value": "objective_score",
+              "color": "#1fbfb8",
+              "note": "Çekirdek + kanal + sakinlik",
+              "typeId": "Breakpoint.Game.PickCorePackage",
+              "formula": "objective_score = objective_base * w_objective + (currentPriority == 'Objective' ? stay_objective : 0) | objective_base = enableObjective ? clamp01((0.35 + 0.35 * carrying + 0.5 * channel) * (0.5 + 0.5 * calm)) : 0.15"
+            }
+          ]
+        },
+        {
+          "type": "ranking",
+          "title": "Seçilen Alt Paket (ChoosePackage — 15 Paket)",
+          "linkType": "Breakpoint.Game.UtilityBrain",
+          "activeTag": "winner_priority",
+          "items": [
+            {
+              "id": "Flee",
+              "label": "Flee",
+              "value": "pkg_Flee_final",
+              "color": "#ff4fa3",
+              "enabled": "canRun_Flee",
+              "tag": "Survive",
+              "typeId": "Breakpoint.Game.FleePackage",
+              "formula": "pkg_Flee_final = pkg_Flee * w_survive | pkg_Flee = hasLOS ? clamp01(0.6 + 0.4 * (1 - health)) : 0.3 | canRun_Flee = enemyCount > 0"
+            },
+            {
+              "id": "RetreatFighting",
+              "label": "RetreatFighting",
+              "value": "pkg_RetreatFighting_final",
+              "color": "#ff4fa3",
+              "enabled": "canRun_RetreatFighting",
+              "tag": "Survive",
+              "typeId": "Breakpoint.Game.RetreatFightingPackage",
+              "formula": "pkg_RetreatFighting_final = pkg_RetreatFighting * w_survive | pkg_RetreatFighting = clamp01(health > 0.2 ? max(retreat_raw, 0.55 + 0.4 * (1 - health)) : retreat_raw) | retreat_raw = 0.3 + 0.4 * health + 0.3 * canHit | canRun_RetreatFighting = hasTarget"
+            },
+            {
+              "id": "FallBackToAllies",
+              "label": "FallBackToAllies",
+              "value": "pkg_FallBackToAllies_final",
+              "color": "#ff4fa3",
+              "enabled": "canRun_FallBackToAllies",
+              "tag": "Survive",
+              "typeId": "Breakpoint.Game.FallBackToAlliesPackage",
+              "formula": "pkg_FallBackToAllies_final = pkg_FallBackToAllies * w_survive | pkg_FallBackToAllies = clamp01(0.4 + 0.4 * alone) | canRun_FallBackToAllies = nearbyAllies > 0"
+            },
+            {
+              "id": "HideAndHeal",
+              "label": "HideAndHeal",
+              "value": "pkg_HideAndHeal_final",
+              "color": "#ff4fa3",
+              "enabled": "canRun_HideAndHeal",
+              "tag": "Survive",
+              "typeId": "Breakpoint.Game.HideAndHealPackage",
+              "formula": "pkg_HideAndHeal_final = pkg_HideAndHeal * w_survive | pkg_HideAndHeal = clamp01(0.7 * (1 - health) + 0.2 * seenBy) | canRun_HideAndHeal = !hasTarget && enemyCount > 0"
+            },
+            {
+              "id": "Attack",
+              "label": "Attack",
+              "value": "pkg_Attack_final",
+              "color": "#ff9a3d",
+              "enabled": "canRun_Attack",
+              "tag": "Fight",
+              "typeId": "Breakpoint.Game.AttackPackage",
+              "formula": "pkg_Attack_final = pkg_Attack * w_fight | pkg_Attack = nearestDist > 46.5 ? 0 : 0.9 | canRun_Attack = hasTarget"
+            },
+            {
+              "id": "GoToEnemy",
+              "label": "GoToEnemy",
+              "value": "pkg_GoToEnemy_final",
+              "color": "#ff9a3d",
+              "enabled": "canRun_GoToEnemy",
+              "tag": "Fight",
+              "typeId": "Breakpoint.Game.GoToEnemyPackage",
+              "formula": "pkg_GoToEnemy_final = pkg_GoToEnemy * w_fight | pkg_GoToEnemy = clamp01(confidence * (hasTarget ? 0.3 + 0.5 * (1 - canHit) : 0.8)) | canRun_GoToEnemy = enemyCount > 0"
+            },
+            {
+              "id": "HoldCorner",
+              "label": "HoldCorner",
+              "value": "pkg_HoldCorner_final",
+              "color": "#ff9a3d",
+              "enabled": "canRun_HoldCorner",
+              "tag": "Fight",
+              "typeId": "Breakpoint.Game.HoldCornerPackage",
+              "formula": "pkg_HoldCorner_final = pkg_HoldCorner * w_fight | pkg_HoldCorner = clamp01(0.25 + 0.20 * (1 - confidence)) | canRun_HoldCorner = enemyCount > 0 && !hasTarget"
+            },
+            {
+              "id": "HelpAlly",
+              "label": "HelpAlly",
+              "value": "pkg_HelpAlly_final",
+              "color": "#ff9a3d",
+              "enabled": "canRun_HelpAlly",
+              "tag": "Fight",
+              "typeId": "Breakpoint.Game.HelpAllyPackage",
+              "formula": "pkg_HelpAlly_final = pkg_HelpAlly * w_fight | pkg_HelpAlly = 0.7 | canRun_HelpAlly = allyNeedsHelp"
+            },
+            {
+              "id": "Search",
+              "label": "Search",
+              "value": "pkg_Search_final",
+              "color": "#1fbfb8",
+              "enabled": "canRun_Search",
+              "tag": "Objective",
+              "typeId": "Breakpoint.Game.SearchPackage",
+              "formula": "pkg_Search_final = pkg_Search * w_objective | pkg_Search = 0.3 | canRun_Search = true"
+            },
+            {
+              "id": "PickCore",
+              "label": "PickCore",
+              "value": "pkg_PickCore_final",
+              "color": "#1fbfb8",
+              "enabled": "canRun_PickCore",
+              "tag": "Objective",
+              "typeId": "Breakpoint.Game.PickCorePackage",
+              "formula": "pkg_PickCore_final = pkg_PickCore * w_objective | pkg_PickCore = clamp01(0.5 + 0.5 * clamp01(1 - towerDist / 40)) | canRun_PickCore = enableObjective && carrying < 0.5 && coreOnGround"
+            },
+            {
+              "id": "Carry",
+              "label": "Carry",
+              "value": "pkg_Carry_final",
+              "color": "#1fbfb8",
+              "enabled": "canRun_Carry",
+              "tag": "Objective",
+              "typeId": "Breakpoint.Game.CarryPackage",
+              "formula": "pkg_Carry_final = pkg_Carry * w_objective | pkg_Carry = 0.9 | canRun_Carry = enableObjective && carrying >= 0.5 && hasEmptyTower && towerDist > 4"
+            },
+            {
+              "id": "Deposit",
+              "label": "Deposit",
+              "value": "pkg_Deposit_final",
+              "color": "#1fbfb8",
+              "enabled": "canRun_Deposit",
+              "tag": "Objective",
+              "typeId": "Breakpoint.Game.DepositPackage",
+              "formula": "pkg_Deposit_final = pkg_Deposit * w_objective | pkg_Deposit = clamp01(0.8 + 0.2 * channel) | canRun_Deposit = enableObjective && carrying >= 0.5 && hasEmptyTower && towerDist <= 4"
+            },
+            {
+              "id": "Steal",
+              "label": "Steal",
+              "value": "pkg_Steal_final",
+              "color": "#1fbfb8",
+              "enabled": "canRun_Steal",
+              "tag": "Objective",
+              "typeId": "Breakpoint.Game.StealPackage",
+              "formula": "pkg_Steal_final = pkg_Steal * w_objective | pkg_Steal = clamp01(0.4 + 0.5 * channel + 0.1 * clamp01(1 - towerDist / 40)) | canRun_Steal = enableObjective && hasEnemyTower"
+            },
+            {
+              "id": "DefendTower",
+              "label": "DefendTower",
+              "value": "pkg_DefendTower_final",
+              "color": "#1fbfb8",
+              "enabled": "canRun_DefendTower",
+              "tag": "Objective",
+              "typeId": "Breakpoint.Game.DefendTowerPackage",
+              "formula": "pkg_DefendTower_final = pkg_DefendTower * w_objective | pkg_DefendTower = clamp01((towerUnderAttack ? 0.75 : 0.25) + 0.3) | canRun_DefendTower = enableObjective && carrying < 0.5 && hasOwnTower"
+            },
+            {
+              "id": "GuardFromAfar",
+              "label": "GuardFromAfar",
+              "value": "pkg_GuardFromAfar_final",
+              "color": "#1fbfb8",
+              "enabled": "canRun_GuardFromAfar",
+              "tag": "Objective",
+              "typeId": "Breakpoint.Game.GuardFromAfarPackage",
+              "formula": "pkg_GuardFromAfar_final = pkg_GuardFromAfar * w_objective | pkg_GuardFromAfar = 0.6 | canRun_GuardFromAfar = enableObjective && hasOwnTower"
+            }
           ]
         },
         {
           "type": "curve",
-          "title": "Can → Öncelik Puanları (sürükleyip dene)",
+          "title": "Öncelik Eğrileri (Eksen Seçilebilir)",
           "x": "health",
-          "xLabel": "Can",
+          "xLabel": "Can (0-1)",
           "yLabel": "Puan",
           "minX": 0,
           "maxX": 1,
           "steps": 40,
           "series": [
-            { "label": "Hayatta Kal", "value": "survive_score", "color": "#ff4fa3" },
-            { "label": "Savaş", "value": "fight_score", "color": "#ff9a3d" },
-            { "label": "Görev", "value": "objective_score", "color": "#1fbfb8" }
+            {
+              "label": "Hayatta Kal",
+              "value": "survive_score",
+              "color": "#ff4fa3"
+            },
+            {
+              "label": "Savaş",
+              "value": "fight_score",
+              "color": "#ff9a3d"
+            },
+            {
+              "label": "Görev",
+              "value": "objective_score",
+              "color": "#1fbfb8"
+            }
+          ],
+          "xOptions": [
+            {
+              "id": "health",
+              "label": "Can",
+              "xLabel": "Can (0-1)",
+              "minX": 0,
+              "maxX": 1
+            },
+            {
+              "id": "skill",
+              "label": "Beceri",
+              "xLabel": "Beceri (0-1)",
+              "minX": 0,
+              "maxX": 1
+            },
+            {
+              "id": "nearestDist",
+              "label": "Düşman Mesafesi",
+              "xLabel": "Düşman mesafesi (m)",
+              "minX": 0,
+              "maxX": 55
+            },
+            {
+              "id": "enemyCount",
+              "label": "Düşman Sayısı",
+              "xLabel": "Düşman sayısı",
+              "minX": 0,
+              "maxX": 5
+            },
+            {
+              "id": "enemyConf",
+              "label": "Konum Eminliği",
+              "xLabel": "Konum eminliği (0-1)",
+              "minX": 0,
+              "maxX": 1
+            }
           ]
         },
         {
           "type": "curve",
-          "title": "Panik → Öncelik Puanları",
-          "x": "panic",
-          "xLabel": "Panik",
-          "yLabel": "Puan",
+          "title": "Hayatta Kal Alt Paketleri (Can / Mesafe / Beceri)",
+          "x": "health",
+          "xLabel": "Can (0-1)",
+          "yLabel": "Ağırlıklı puan",
           "minX": 0,
           "maxX": 1,
           "steps": 40,
+          "xOptions": [
+            {
+              "id": "health",
+              "label": "Can",
+              "xLabel": "Can (0-1)",
+              "minX": 0,
+              "maxX": 1
+            },
+            {
+              "id": "nearestDist",
+              "label": "Düşman Mesafesi",
+              "xLabel": "Düşman mesafesi (m)",
+              "minX": 0,
+              "maxX": 55
+            },
+            {
+              "id": "skill",
+              "label": "Beceri",
+              "xLabel": "Beceri (0-1)",
+              "minX": 0,
+              "maxX": 1
+            }
+          ],
           "series": [
-            { "label": "Hayatta Kal", "value": "survive_score", "color": "#ff4fa3" },
-            { "label": "Savaş", "value": "fight_score", "color": "#ff9a3d" },
-            { "label": "Görev", "value": "objective_score", "color": "#1fbfb8" }
+            {
+              "label": "Flee",
+              "value": "pkg_Flee_final",
+              "color": "#ff4fa3"
+            },
+            {
+              "label": "RetreatFighting",
+              "value": "pkg_RetreatFighting_final",
+              "color": "#ff9a3d"
+            },
+            {
+              "label": "FallBackToAllies",
+              "value": "pkg_FallBackToAllies_final",
+              "color": "#1fbfb8"
+            },
+            {
+              "label": "HideAndHeal",
+              "value": "pkg_HideAndHeal_final",
+              "color": "#a78bfa"
+            }
           ]
         },
         {
           "type": "breakdown",
-          "title": "Taban Skorlar, Ağırlıklar & Tepki",
+          "title": "Türetilen Sinyaller (Çevreden Hesaplanan)",
           "items": [
-            { "label": "Hayatta Kal taban", "value": "survive_base", "format": "fixed2" },
-            { "label": "Savaş taban", "value": "fight_base", "format": "fixed2" },
-            { "label": "Görev taban", "value": "objective_base", "format": "fixed2" },
-            { "label": "Hayatta Kal ağırlığı", "value": "w_survive", "format": "fixed2", "source": "BotPackages.PriorityWeight" },
-            { "label": "Savaş ağırlığı", "value": "w_fight", "format": "fixed2", "source": "BotPackages.PriorityWeight" },
-            { "label": "Görev ağırlığı", "value": "w_objective", "format": "fixed2", "source": "BotPackages.PriorityWeight" },
-            { "label": "Tepki süresi", "value": "reaction_time", "format": "sec", "source": "GameSettings.reactionTime" },
-            { "label": "Nişan sapması (°)", "value": "aim_error", "format": "fixed1", "source": "GameSettings.aimErrorDeg" },
-            { "label": "Paket kalma bonusu", "value": "pkg_stay", "format": "fixed2", "source": "GameSettings.packageStay" },
-            { "label": "Karar gürültüsü (±)", "value": "decision_noise", "format": "fixed2", "source": "GameSettings.decisionNoise" }
+            {
+              "label": "Toplam tehlike",
+              "value": "totalDanger",
+              "format": "fixed2",
+              "formula": "enemyCount * enemyConf * proximity * facingMult"
+            },
+            {
+              "label": "Panik",
+              "value": "panic",
+              "format": "fixed2",
+              "formula": "1 - exp(-totalDanger * lerp(c_panic_novice, c_panic_pro, skill))"
+            },
+            {
+              "label": "Sakinlik",
+              "value": "calm",
+              "format": "fixed2",
+              "formula": "1 - clamp01(c_calm_danger * totalDanger)"
+            },
+            {
+              "label": "Güç dengesi",
+              "value": "balance",
+              "format": "fixed2",
+              "formula": "numbersBalance / (1 + numbersBalance)"
+            },
+            {
+              "label": "Vurabilirlik",
+              "value": "canHit",
+              "format": "fixed2",
+              "formula": "enemyCount > 0 ? clamp01(1 - nearestDist / 45) : 0"
+            },
+            {
+              "label": "Yalnızlık",
+              "value": "alone",
+              "format": "fixed2",
+              "formula": "1 - clamp01(nearbyAllies / 2)"
+            },
+            {
+              "label": "Görülme",
+              "value": "seenBy",
+              "format": "fixed2",
+              "formula": "clamp01(0.5 * watchingMe + (underFire ? 0.5 : 0))"
+            },
+            {
+              "label": "Hedef güveni",
+              "value": "confidence",
+              "format": "fixed2",
+              "formula": "enemyCount > 0 ? enemyConf : 0"
+            }
+          ]
+        },
+        {
+          "type": "breakdown",
+          "title": "Beceri & Kişilik Çıktıları",
+          "items": [
+            {
+              "label": "Hayatta Kal ağırlığı",
+              "value": "w_survive",
+              "format": "fixed2",
+              "source": "BotPackages.PriorityWeight",
+              "formula": "d > 0 ? w_survive_raw * max(0.25, 1 - 0.55 * tilt * losingFactor) : w_survive_raw"
+            },
+            {
+              "label": "Savaş ağırlığı",
+              "value": "w_fight",
+              "format": "fixed2",
+              "source": "BotPackages.PriorityWeight",
+              "formula": "d > 0 ? w_fight_raw * (1 + 0.35 * tilt * losingFactor) : w_fight_raw"
+            },
+            {
+              "label": "Görev ağırlığı",
+              "value": "w_objective",
+              "format": "fixed2",
+              "source": "BotPackages.PriorityWeight",
+              "formula": "d > 0 ? w_objective_raw * max(0.25, 1 - 0.55 * impatience + 0.20 * tilt * losingFactor) : w_objective_raw"
+            },
+            {
+              "label": "Tepki süresi",
+              "value": "reaction_time",
+              "format": "sec",
+              "source": "GameSettings.reactionTime",
+              "formula": "d > 0 ? rt_base * (1 + 0.65 * d * (1 - focus)) : rt_base"
+            },
+            {
+              "label": "Nişan sapması (°)",
+              "value": "aim_error",
+              "format": "fixed1",
+              "source": "GameSettings.aimErrorDeg",
+              "formula": "lerp(cs('GameSettings.aimErrorDeg.x', 6), cs('GameSettings.aimErrorDeg.y', 1.5), skill)"
+            },
+            {
+              "label": "Dönüş hızı (°/s)",
+              "value": "turn_speed",
+              "format": "fixed1",
+              "source": "GameSettings.turnSpeed",
+              "formula": "lerp(cs('GameSettings.turnSpeed.x', 180), cs('GameSettings.turnSpeed.y', 540), skill)"
+            },
+            {
+              "label": "Refleks gecikmesi",
+              "value": "reflex_delay",
+              "format": "sec",
+              "formula": "lerp(0.5, 0.1, skill)"
+            },
+            {
+              "label": "Yem algılama yarıçapı",
+              "value": "lure_radius",
+              "format": "meter",
+              "formula": "skill >= 0.7 ? 0 : (skill >= 0.3 ? 6 : 15)"
+            },
+            {
+              "label": "Paket kalma bonusu",
+              "value": "pkg_stay",
+              "format": "fixed2",
+              "source": "GameSettings.packageStay",
+              "formula": "d > 0 ? pkg_stay_raw * max(0.15, 1 - 0.75 * d * (1 - patience)) : pkg_stay_raw"
+            },
+            {
+              "label": "Karar gürültüsü (±)",
+              "value": "decision_noise",
+              "format": "fixed2",
+              "source": "GameSettings.decisionNoise",
+              "formula": "cs('GameSettings.decisionNoise', 0.04)"
+            }
           ]
         },
         {
           "type": "callout",
           "title": "Koddaki Karşılıkları",
-          "text": "Öncelik seçimi UtilityBrain.ChoosePriority ve BasePriorityScore içinde yapılır; amaç ağırlıkları ve kalma direnci BotPackages tablosundan, tepki ve nişan aralıkları GameSettings'ten gelir.",
+          "text": "BotSummary düşman kartlarından tehlikeyi ve sayısal dengeyi çıkarır. Bu model düşmanları ortak mesafe, eminlik ve bakış yönüyle temsil eder. BotSignals özet verilerini karar sinyallerine dönüştürür. UtilityBrain.ChoosePriority ve ChoosePackage öncelik ve paket seçimini yapar. Amaç ağırlıkları ve kalma bonusları BotPackages tablosundan, beceri aralıkları GameSettings değerlerinden gelir.",
           "links": [
-            { "label": "UtilityBrain", "typeId": "Breakpoint.Game.UtilityBrain" },
-            { "label": "BotPackages", "typeId": "Breakpoint.Game.BotPackages" },
-            { "label": "BotPersonality", "typeId": "Breakpoint.Game.BotPersonality" },
-            { "label": "BotSignals", "typeId": "Breakpoint.Game.BotSignals" },
-            { "label": "GameSettings", "typeId": "Breakpoint.Game.GameSettings" }
+            {
+              "label": "UtilityBrain",
+              "typeId": "Breakpoint.Game.UtilityBrain"
+            },
+            {
+              "label": "BotPackages",
+              "typeId": "Breakpoint.Game.BotPackages"
+            },
+            {
+              "label": "BotPersonality",
+              "typeId": "Breakpoint.Game.BotPersonality"
+            },
+            {
+              "label": "BotSignals",
+              "typeId": "Breakpoint.Game.BotSignals"
+            },
+            {
+              "label": "GameSettings",
+              "typeId": "Breakpoint.Game.GameSettings"
+            },
+            {
+              "label": "BotSummary",
+              "typeId": "Breakpoint.Game.BotSummary"
+            }
           ]
         }
       ]
