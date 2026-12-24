@@ -37,13 +37,16 @@ MonoBehaviour:
   headDamageMultiplier: 2
   torsoDamageMultiplier: 1
   limbDamageMultiplier: 0.75
-  recoilPitch: 0.75
-  recoilYaw: 0.55
+  recoilPitch: 0.6
+  recoilClimbShots: 8
+  recoilLatePitch: 0.1
+  recoilMaxClimb: 6
+  recoilYaw: 1.6
   spreadPerShot: 0.16
   spreadMax: 2.5
   recoilRecovery: 20
-  recoilControl: {x: 0.55, y: 0.92}
-  recoilSightDelay: {x: 0.28, y: 0.12}
+  recoilControl: {x: 0.6, y: 0.95}
+  recoilDelay: {x: 0.3, y: 0.12}
   sightRange: 55
   viewAngle: 80
   scanInterval: 0.1

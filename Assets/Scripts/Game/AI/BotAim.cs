@@ -41,21 +41,21 @@ namespace Breakpoint.Game
         /// <summary>Namlunun dikey açısı (derece, yukarı pozitif); yatay açı gövdenin Yaw'ıdır.</summary>
         public float Pitch { get; private set; }
         /// <summary>Tepme ve bastırma dahil anlık bakış açısı (FPS kamerasının gördüğü gerçek namlu yönü).</summary>
-        public float ViewYaw => self.Yaw + kickSide - pullSide;
-        public float ViewPitch => Pitch + kickUp - pullDown;
+        public float ViewYaw => self.Yaw + viewSide;
+        public float ViewPitch => Pitch + viewUp - pullDown + punch;
 
-        /// <summary>Silahın biriken tepmesi (yukarı, yana) ve dağılımı.</summary>
-        float kickUp, kickSide, bloom;
-        /// <summary>Elin bastırması: ezberden aşağı çekiş ve gördükçe yana düzeltme.</summary>
-        float pullDown, pullSide;
-        /// <summary>Tepme kaymasının geçmiş örnekleri; el yalnızca gecikme kadar eskisini görür.</summary>
-        readonly Queue<(float Time, float UpError, float SideError)> recoilSeen = new Queue<(float Time, float UpError, float SideError)>();
-        float seenUp, seenSide;
-        /// <summary>Dikey tepmeyi bastırma oranı ve yana kaymayı görme gecikmesi.</summary>
-        readonly float control, sightDelay;
+        /// <summary>Silahın biriken tepmesi (yukarı, yana), bu taramada tırmandığı toplam açı ve dağılımı.</summary>
+        float kickUp, kickSide, climbed, bloom;
+        /// <summary>Tepmenin birkaç kareye yayılmış görünen hali ve her atışın kısa ekran vuruşu.</summary>
+        float viewUp, viewSide, punch;
+        /// <summary>Elin aşağı bastırması.</summary>
+        float pullDown;
+        /// <summary>Tırmanışın ne kadarının bastırıldığı, elin harekete geçme gecikmesi ve çekiş hızı (derece/saniye).</summary>
+        readonly float control, pullDelay, pullSpeed;
         /// <summary>Tetik bırakılmadan (toparlanmadan) atılan mermi sayısı ve ilkinin zamanı.</summary>
         int sprayShots;
         float sprayStart;
+        const float PunchDegrees = 0.35f, PunchFade = 18f, ViewSmoothing = 28f, SwingPerShot = 0.45f;
         /// <summary>Seride kalan mermi ve yeni serinin başlayabileceği an.</summary>
         int burstLeft;
         float burstResumeAt;
@@ -89,7 +89,8 @@ namespace Breakpoint.Game
             baseTurnSpeed = Mathf.Lerp(settings.turnSpeed.x, settings.turnSpeed.y, skill) * Noise(0.1f);
             baseAimError = Mathf.Lerp(settings.aimErrorDeg.x, settings.aimErrorDeg.y, skill) * Noise(0.1f);
             control = Mathf.Clamp01(Mathf.Lerp(settings.recoilControl.x, settings.recoilControl.y, skill) * Noise(0.1f));
-            sightDelay = Mathf.Lerp(settings.recoilSightDelay.x, settings.recoilSightDelay.y, skill) * Noise(0.1f);
+            pullDelay = Mathf.Lerp(settings.recoilDelay.x, settings.recoilDelay.y, skill) * Noise(0.2f);
+            pullSpeed = Mathf.Lerp(8f, 16f, skill) * Noise(0.15f);
         }
 
         /// <summary>Botu hedefe doğru döndürür; hedef kabaca nişandaysa, tepki süresi dolduysa, silah hazırsa ve seri izin veriyorsa tepme ve dağılımla ateş eder. Aktif bir Cheat varsa dönüş, tepki ve hata çarpanlarını uygular.</summary>
@@ -124,7 +125,7 @@ namespace Breakpoint.Game
             // akış: Namluyu yatay ve dikey hedefe çevir | Kendi dönüş hızıyla, hileciyse daha hızlı
             float remaining = self.TurnTowards(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, turnSpeed, dt);
             Pitch = Mathf.MoveTowards(Pitch, Mathf.Atan2(to.y, distance) * Mathf.Rad2Deg, turnSpeed * 0.5f * dt);
-            // akış: Tepmeyi bastır | Yukarıyı ezberden, yanı ancak gördükten sonra
+            // akış: Tepmeyi bastır | Kısa bir gecikmeden sonra namluyu aşağı çeker; sağa sola kaymayı kovalamaz
             Compensate(now, dt);
 
             // Wide for novices, tight for pros; never tighter than the body itself looks at this distance.
@@ -134,7 +135,7 @@ namespace Breakpoint.Game
             if (remaining < tolerance && now >= seenSince + reaction * acquisitionNoise && now >= nextFire && now >= burstResumeAt)
             {
                 // akış soru: Yeni bir seri mi başlıyor? (Yakında başlayan tarama hedef uzaklaşınca kontrollü taramaya döner)
-                if (burstLeft <= 0 || now - LastFireTime > 1f || (burstLeft == int.MaxValue && distance >= 10f && Skill >= 0.3f))
+                if (burstLeft <= 0 || now - LastFireTime > 1f)
                     burstLeft = BurstLength(distance);
                 nextFire = now + settings.fireInterval;
                 if (sprayShots++ == 0) sprayStart = now;
@@ -143,11 +144,16 @@ namespace Breakpoint.Game
                 float sigma = (baseAimError * 0.5f + bloom) * cheatScale * errorScale;
                 if (unfocus > 0f) sigma *= 1f + 0.90f * unfocus;
                 LastFireTime = now;
-                Character hit = self.Fire(self.Yaw + kickSide - pullSide + Gaussian() * sigma, target,
-                                          Pitch + kickUp - pullDown + Gaussian() * sigma);
-                // akış: Silah geri teper | Yukarı belli, sağ-sol rastgele
-                kickUp = Mathf.Min(12f, kickUp + settings.recoilPitch * Noise(0.2f) * cheatScale);
-                kickSide = Mathf.Clamp(kickSide + settings.recoilYaw * (Noise(1f) - 1f) * cheatScale, -6f, 6f);
+                Character hit = self.Fire(ViewYaw + Gaussian() * sigma, target, ViewPitch + Gaussian() * sigma);
+                // akış: Silah geri teper | İlk mermiler yukarı tırmandırır, sonra namlu sağa sola salınır
+                float rise = Mathf.Min((sprayShots <= settings.recoilClimbShots ? settings.recoilPitch : settings.recoilLatePitch) * Noise(0.15f) * cheatScale,
+                                       Mathf.Max(0f, settings.recoilMaxClimb - climbed));
+                climbed += rise;
+                kickUp += rise;
+                kickSide = sprayShots <= settings.recoilClimbShots
+                    ? kickSide + (Noise(1f) - 1f) * 0.1f * cheatScale
+                    : settings.recoilYaw * Mathf.Sin((sprayShots - settings.recoilClimbShots) * SwingPerShot) * cheatScale;
+                punch += PunchDegrees * cheatScale;
                 bloom = Mathf.Min(settings.spreadMax, bloom + settings.spreadPerShot);
                 // akış soru: Seri bitti mi?
                 if (--burstLeft <= 0)
@@ -165,10 +171,11 @@ namespace Breakpoint.Game
             }
         }
 
-        /// <summary>Taramalı tüfek seri uzunluğu: acemi ve yakın mesafe kesintisiz tarar; orta 6-10, pro ortada 5-8, uzakta 4-6 mermi tarar (tek tek sıkma yok).</summary>
+        /// <summary>Taramalı tüfek seri uzunluğu: yalnız acemi kesintisiz tarar; diğerleri yakında 10-18, orta 6-10, pro ortada 5-8, uzakta 4-6 mermi tarar (tek tek sıkma yok).</summary>
         int BurstLength(float distance)
         {
-            if (Skill < 0.3f || distance < 10f) return int.MaxValue;
+            if (Skill < 0.3f) return int.MaxValue;
+            if (distance < 10f) return rng.Next(10, 19);
             if (Skill < 0.7f) return rng.Next(6, 11);
             return distance < 16f ? rng.Next(5, 9) : rng.Next(4, 7);
         }
@@ -199,42 +206,31 @@ namespace Breakpoint.Game
         /// <summary>Bakış emri yokken de tepmeyi toparlar.</summary>
         public void TickSettle(float now, float dt) => Settle(now, dt);
 
-        /// <summary>Tetik bırakılmışsa tepme, dağılım ve bastırmayı toparlar.</summary>
+        /// <summary>Tepmeyi görünen açıya yayar; tetik bırakılmışsa tepme, dağılım ve bastırmayı toparlar.</summary>
         void Settle(float now, float dt)
         {
-            if (now - LastFireTime <= settings.fireInterval * 1.2f) return;
-            float back = now - LastFireTime > 1f ? float.MaxValue : settings.recoilRecovery * dt;
-            kickUp = Mathf.MoveTowards(kickUp, 0f, back);
-            kickSide = Mathf.MoveTowards(kickSide, 0f, back);
-            bloom = Mathf.MoveTowards(bloom, 0f, back);
-            pullDown = Mathf.MoveTowards(pullDown, 0f, back);
-            pullSide = Mathf.MoveTowards(pullSide, 0f, back);
-            sprayShots = 0;
-            recoilSeen.Clear();
-            seenUp = 0f;
-            seenSide = 0f;
+            if (now - LastFireTime > settings.fireInterval * 1.2f)
+            {
+                float back = settings.recoilRecovery * dt;
+                kickUp = Mathf.MoveTowards(kickUp, 0f, back);
+                kickSide = Mathf.MoveTowards(kickSide, 0f, back);
+                climbed = Mathf.MoveTowards(climbed, 0f, back);
+                bloom = Mathf.MoveTowards(bloom, 0f, back);
+                if (climbed == 0f) sprayShots = 0;
+            }
+            float blend = 1f - Mathf.Exp(-ViewSmoothing * dt);
+            viewUp = Mathf.Lerp(viewUp, kickUp, blend);
+            viewSide = Mathf.Lerp(viewSide, kickSide, blend);
+            punch *= Mathf.Exp(-PunchFade * dt);
+            // the hand never ends up below where it started once the muzzle settles
+            pullDown = Mathf.Min(pullDown, viewUp);
         }
 
-        /// <summary>Dikeyde ezberden aşağı çeker ve gecikmeyle gördüğü fazla yükselmeyi de indirir; yatayda yalnızca gecikmeyle gördüğü kaymayı geri çeker.</summary>
+        /// <summary>Gecikme dolunca namluyu yükseldiği kadar aşağı çeker; beceri yüksekse erken, hızlı ve tama yakın.</summary>
         void Compensate(float now, float dt)
         {
-            if (sprayShots == 0) return;
-            // Muscle memory: knows the nominal climb, never the actual kick. Novices start slightly later.
-            if (now - sprayStart >= Mathf.Lerp(0.22f, 0.04f, Skill))
-            {
-                float targetPull = Mathf.Min(12f, sprayShots * settings.recoilPitch) * control;
-                pullDown = Mathf.MoveTowards(pullDown, targetPull, Mathf.Lerp(10f, 24f, Skill) * dt);
-            }
-            recoilSeen.Enqueue((now, kickUp - pullDown, kickSide - pullSide));
-            while (recoilSeen.Count > 0 && now - recoilSeen.Peek().Time >= sightDelay)
-            {
-                var sample = recoilSeen.Dequeue();
-                seenUp = sample.UpError;
-                seenSide = sample.SideError;
-            }
-            // Visual correction: if the muzzle climbed past the target, pull it back down after human reaction delay.
-            pullDown = Mathf.Clamp(pullDown + seenUp * Mathf.Lerp(2.2f, 4.5f, Skill) * dt, 0f, 12f);
-            pullSide += seenSide * Mathf.Lerp(2f, 5f, Skill) * dt;
+            if (sprayShots == 0 || now - sprayStart < pullDelay) return;
+            pullDown = Mathf.MoveTowards(pullDown, viewUp * control, pullSpeed * dt);
         }
 
         /// <summary>Verilen karaktere belirtilen andan beri isabet eden bir atış olup olmadığını söyler.</summary>

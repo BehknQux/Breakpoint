@@ -66,20 +66,25 @@ namespace Breakpoint.Game
         public float torsoDamageMultiplier = 1f;
         public float limbDamageMultiplier = 0.75f;
 
-        /// <summary>Her atışın namluyu yukarı kaldırdığı açı (derece, ±%20 oynar).</summary>
+        /// <summary>İlk mermilerin her birinin namluyu yukarı kaldırdığı açı (derece, ±%15 oynar).</summary>
         [Header("Recoil")]
-        public float recoilPitch = 0.75f;
-        /// <summary>Her atışta rastgele sağa ya da sola en fazla sapma (derece).</summary>
-        public float recoilYaw = 0.55f;
+        public float recoilPitch = 0.6f;
+        /// <summary>Kaç mermi düz yukarı tırmandırır; sonrasında namlu sağa sola salınır.</summary>
+        public int recoilClimbShots = 8;
+        /// <summary>Tırmanış bittikten sonra her merminin eklediği açı ve bir taramada toplam tırmanışın üst sınırı (derece).</summary>
+        public float recoilLatePitch = 0.1f;
+        public float recoilMaxClimb = 6f;
+        /// <summary>Uzun taramada sağa sola salınımın genliği (derece).</summary>
+        public float recoilYaw = 1.6f;
         /// <summary>Sürekli ateşte her atışın dağılıma eklediği ve dağılımın ulaşabileceği en yüksek açı (derece).</summary>
         public float spreadPerShot = 0.16f;
         public float spreadMax = 2.5f;
         /// <summary>Tetik bırakılınca tepme ve dağılımın toparlanma hızı (derece/saniye).</summary>
         public float recoilRecovery = 20f;
-        /// <summary>Beceri 0 (x) / 1 (y): dikey tepmenin ne kadarını ezberden bastırdığı (0-1).</summary>
-        public Vector2 recoilControl = new Vector2(0.55f, 0.92f);
-        /// <summary>Beceri 0 (x) / 1 (y): namlunun yana kaydığını görme gecikmesi (saniye).</summary>
-        public Vector2 recoilSightDelay = new Vector2(0.28f, 0.12f);
+        /// <summary>Beceri 0 (x) / 1 (y): dikey tepmenin ne kadarını bastırdığı (0-1).</summary>
+        public Vector2 recoilControl = new Vector2(0.6f, 0.95f);
+        /// <summary>Beceri 0 (x) / 1 (y): taramaya başladıktan kaç saniye sonra aşağı çekmeye başladığı.</summary>
+        public Vector2 recoilDelay = new Vector2(0.3f, 0.12f);
 
         /// <summary>Botun önündeki toplam görüş konisi açısı (derece).</summary>
         [Header("Perception")]
