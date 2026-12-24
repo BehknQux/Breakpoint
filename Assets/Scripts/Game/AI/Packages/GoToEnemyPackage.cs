@@ -39,6 +39,8 @@ namespace Breakpoint.Game
             // akış soru: Görünür hedef var mı?
             if (c.HasTarget)
             {
+                c.ChaseEnemy = c.Target;
+                c.ChaseSpot = c.Target.transform.position;
                 Vector3 targetPos = c.Target.transform.position;
                 float approach = 0.6f * c.Range;
                 // akış soru: Hedef yaklaşma mesafesinden uzakta mı?
@@ -56,7 +58,7 @@ namespace Breakpoint.Game
                 return;
             }
 
-            EnemyCard card = PackageUtil.BestCard(c);
+            EnemyCard card = ChaseCard(c);
             // akış soru: Kart yok mu?
             if (card == null)
             {
@@ -64,19 +66,50 @@ namespace Breakpoint.Game
                 return;
             }
 
-            Vector3 dest = card.Position;
+            Vector3 dest = c.ChaseSpot;
             c.Intent.WatchPoint = dest;
 
             // akış soru: Son bilinen yere vardı mı? | 1 metreden yakınsa orayı unut
             if (PackageUtil.HorizontalSqrDistance(c.Self.transform.position, dest) <= 1f)
             {
+                // kartın kendi yerini de sil, yoksa bot boş noktada o kartla bekler
+                c.Memory.ForgetNear(card.Position, 1.5f);
                 c.Memory.ForgetNear(dest, 1.5f);
+                c.ChaseEnemy = null;
                 c.Intent.MoveGoal = null;
                 return;
             }
 
             // akış: Kartın yerine yürü | Pro açığa çıkmayan yoldan gider
             c.Intent.MoveGoal = dest; c.Intent.Route = c.Aim.Skill >= 0.7f ? RouteStyle.Covered : Route;
+        }
+
+        /// <summary>
+        /// Görünmeyen düşman için peşindekine bağlı kalır: başka kart ancak belirgin daha eminse alınır,
+        /// aynı düşmanın yeni ses/takım tahmini eski noktayı içine alıyorsa hedef nokta kıpırdamaz.
+        /// </summary>
+        /// <akış>Peşindeki düşmanı seç</akış>
+        static EnemyCard ChaseCard(BotContext c)
+        {
+            const float SwitchMargin = 0.2f;
+            float now = Time.time, fade = c.Settings.memoryFadeTime;
+            EnemyCard best = PackageUtil.BestCard(c), held = null;
+            foreach (var card in c.Memory.Cards)
+                if (card.Enemy == c.ChaseEnemy) held = card;
+
+            // akış soru: Peşindeki düşman hâlâ aklında ve başka hiçbir kart belirgin üstün değil mi?
+            if (held != null && best.Confidence(now, fade) <= held.Confidence(now, fade) + SwitchMargin)
+                best = held;
+            else if (best != null)
+                c.ChaseSpot = best.Position;
+
+            if (best == null) return null;
+            c.ChaseEnemy = best.Enemy;
+            // akış soru: Yeni bilgi görmeden mi geldi ve eski nokta hâlâ olası alanın içinde mi?
+            float radius = best.Radius(now, c.Settings.memoryAreaGrowth);
+            if (best.Source == SenseKind.Sight || PackageUtil.HorizontalSqrDistance(best.Position, c.ChaseSpot) > radius * radius)
+                c.ChaseSpot = best.Position;
+            return best;
         }
 
         /// <summary>Görünür hedef yokken kartlar tükendiyse iş biter.</summary>

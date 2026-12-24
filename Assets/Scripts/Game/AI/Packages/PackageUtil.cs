@@ -6,7 +6,7 @@ namespace Breakpoint.Game
     /// <summary>Kule aramalarında kullanılacak sahiplik süzgeci.</summary>
     public enum TowerFilter { Empty, Enemy, Own }
 
-    /// <summary>15 paketin paylaştığı durumsuz yardımcı işlevler.</summary>
+    /// <summary>Paketlerin paylaştığı durumsuz yardımcı işlevler.</summary>
     public static class PackageUtil
     {
         /// <summary>Hafızadaki en yüksek eminliğe sahip düşman kartını döndürür; kart yoksa null.</summary>
@@ -41,12 +41,14 @@ namespace Breakpoint.Game
         public static float HorizontalDistance(Vector3 a, Vector3 b) => Mathf.Sqrt(HorizontalSqrDistance(a, b));
 
         /// <summary>Verilen süzgece uyan en yakın kuleyi döndürür; görev yöneticisi veya kule yoksa null.</summary>
-        public static Tower NearestTower(BotContext c, TowerFilter filter)
+        public static Tower NearestTower(BotContext c, TowerFilter filter) => NearestTower(c, filter, c.Self.transform.position);
+
+        /// <summary>Verilen süzgece uyan, verilen yere en yakın kuleyi döndürür.</summary>
+        public static Tower NearestTower(BotContext c, TowerFilter filter, Vector3 pos)
         {
             var obj = c.Match.Objective;
             if (obj == null || obj.Towers == null) return null;
 
-            Vector3 pos = c.Self.transform.position;
             int myTeam = c.Self.Team;
             Tower best = null;
             float bestSqr = float.MaxValue;
@@ -72,6 +74,19 @@ namespace Breakpoint.Game
                 }
             }
             return best;
+        }
+
+        /// <summary>Çekirdek taşıyan canlı takım arkadaşını (kendisi hariç) döndürür; yoksa null.</summary>
+        public static Character TeamCarrier(BotContext c)
+        {
+            var cores = c.Match.Objective?.Cores;
+            if (cores == null) return null;
+            foreach (Core core in cores)
+            {
+                Character carrier = core != null ? core.Carrier : null;
+                if (carrier != null && carrier != c.Self && carrier.Alive && carrier.Team == c.Self.Team) return carrier;
+            }
+            return null;
         }
 
         /// <summary>Yerde duran en yakın çekirdeği döndürür; yoksa null.</summary>

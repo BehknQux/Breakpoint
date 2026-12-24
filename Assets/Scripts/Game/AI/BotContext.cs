@@ -31,6 +31,9 @@ namespace Breakpoint.Game
         public readonly BotMemory Memory;
         /// <summary>Son görüş taramasında hesaplanan tehdit ve takım dengesi özetleri.</summary>
         public readonly BotSummary Summary = new BotSummary();
+        /// <summary>"Düşmana git" paketinin peşinde olduğu düşman ve yürüdüğü nokta; her haberde sıçramasın diye tutulur.</summary>
+        public Character ChaseEnemy;
+        public Vector3 ChaseSpot;
         /// <summary>Son taramada fark edilmiş, görünür ve hedef olabilecek düşmanlar.</summary>
         public readonly List<Character> VisibleEnemies = new List<Character>();
         /// <summary>Son taramada görünür düşmanların görünen kısmı (1 tam, 0.6 yarım); fark edilmemişler de dahil.</summary>
@@ -154,6 +157,7 @@ namespace Breakpoint.Game
             LookPoint = null;
             Intent = default;
             LastAttacker = null;
+            ChaseEnemy = null;
             Threats.Clear();
             Peek = PeekPhase.None;
             PeekEnemy = null;

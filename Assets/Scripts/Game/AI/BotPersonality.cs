@@ -70,7 +70,8 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Bot başı yazısı ve geliştirici paneli için Türkçe kısa etiket, ör. "Pro 0.82 · Temkinli · Pusucu".</summary>
-        public string Label => $"{TierLabel(Tier)} {Skill:0.00} · {GoalLabel(Goal)} · {MethodLabel(Method)}";
+        public string Label => $"{TierLabel(Tier)} {Skill:0.00} · {GoalLabel(Goal)}" +
+            (BotPackages.MethodsEnabled ? $" · {MethodLabel(Method)}" : ""); // yöntemler kapalıyken gösterme
 
         /// <summary>Seviyenin Türkçe adı.</summary>
         public static string TierLabel(SkillTier t) => t switch

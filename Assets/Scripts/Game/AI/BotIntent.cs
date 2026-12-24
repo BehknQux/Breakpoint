@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Breakpoint.Game
 {
-    /// <summary>Paketin yaklaşım biçimi; yürüme ve bakış katmanları buna göre davranır.</summary>
+    /// <summary>Paketin izleme ve telemetri için bildirdiği yaklaşım biçimi.</summary>
     public enum Approach { Travel, Cautious, HoldAngle, Engage, Evade }
 
     /// <summary>
@@ -14,7 +14,7 @@ namespace Breakpoint.Game
         public Approach Approach;
         /// <summary>Gidilecek yer; null ise yerinde durur.</summary>
         public Vector3? MoveGoal;
-        /// <summary>Paketin önerdiği bakış noktası; bakış katmanı görüş hattına ve yaklaşıma göre süzer.</summary>
+        /// <summary>Paketin önerdiği bakış noktası; bakış katmanı önündeki açıklığa ve yürüyüş yönüne göre süzer.</summary>
         public Vector3? WatchPoint;
         /// <summary>Çatışılan ana düşman, varsa.</summary>
         public Character FocusEnemy;

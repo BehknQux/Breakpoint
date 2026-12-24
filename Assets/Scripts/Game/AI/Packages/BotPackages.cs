@@ -6,7 +6,7 @@ namespace Breakpoint.Game
         /// <summary>Yontem bazli paket agirliklarini acip kapatir.</summary>
         public static bool MethodsEnabled = false;
 
-        /// <summary>İlk sürümün 15 paketi; bütün botlar aynı örnekleri paylaşır.</summary>
+        /// <summary>İlk sürümün 15 paketi ve koruma; bütün botlar aynı örnekleri paylaşır.</summary>
         public static readonly BotPackage[] All =
         {
             new FleePackage(),
@@ -21,6 +21,7 @@ namespace Breakpoint.Game
             new PickCorePackage(),
             new CarryPackage(),
             new DepositPackage(),
+            new EscortPackage(),
             new StealPackage(),
             new DefendTowerPackage(),
             new GuardFromAfarPackage(),

@@ -75,7 +75,7 @@ namespace Breakpoint.Game
         static bool RequiresObjective(TestScenario scenario) =>
             scenario.Category == "Görev" || scenario.Towers?.Length > 0 || scenario.Cores?.Length > 0
             || (scenario.ExpectedPackages != null && System.Array.Exists(scenario.ExpectedPackages,
-                package => package is "pickcore" or "carry" or "deposit" or "steal" or "defendtower" or "guardfromafar"));
+                package => package is "pickcore" or "carry" or "deposit" or "koru" or "steal" or "defendtower" or "guardfromafar"));
     }
 
     /// <summary>Beyni olmayan mankeni belirli aralıkla ateş ettirir.</summary>

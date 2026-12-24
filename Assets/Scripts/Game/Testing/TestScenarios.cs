@@ -95,6 +95,10 @@ namespace Breakpoint.Game
                 Bot(0, "T1-1", 24, 30, 90, goal: Goal.Collector), Bot(0, "T1-2", 24, 34, 90, goal: Goal.Collector),
                 Bot(1, "T2-1", 41, 41, 225), cores: new[] { Core(33, 32) }, towers: new[] { Tower(41, 32, -1) })
                 .Expect(TestRoomLayout.Open, new[] { "pickcore", "carry", "deposit" }),
+            Scenario("escort_carrier", "Görev", "Taşıyanı Koru", "Arkadaşı çekirdeği taşırken bot ikinci çekirdeğe gitmez, taşıyanın yanında yürür.",
+                Bot(0, "T1-1", 20, 28, 90, goal: Goal.Collector), Bot(0, "T1-2", 24, 32, 90, goal: Goal.Collector),
+                cores: new[] { Core(24, 32, 1), Core(22, 22) }, towers: new[] { Tower(44, 32, -1) })
+                .Expect(TestRoomLayout.Open, new[] { "koru" }),
             Scenario("attack_ambusher", "Savaş", "Saldırı (Pusucu)", "Pusucu bot siper/köşe kullanarak saldırır.",
                 Bot(0, "T1", 26, 26, 45, goal: Goal.Aggressive, method: Method.Ambusher), Bot(1, "T2", 38, 38, 225))
                 .Expect(TestRoomLayout.CornerWall, new[] { "attack", "holdcorner" }, shots: true),
