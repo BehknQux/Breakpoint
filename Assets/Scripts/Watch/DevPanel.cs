@@ -597,7 +597,8 @@ namespace Breakpoint.Watch
             skillIndex = Dropdown(1, "Beceri", SkillOptions, skillIndex);
             cheatIndex = Dropdown(2, "Hile", CheatOptions, cheatIndex);
             teamIndex = Dropdown(3, "Takım", TeamOptions, teamIndex);
-            methodIndex = Dropdown(4, "Yöntem", methodOptions, methodIndex);
+            if (BotPackages.MethodsEnabled) methodIndex = Dropdown(4, "Yöntem", methodOptions, methodIndex);
+            else methodIndex = 0;
 
             var matches = brains.Where(b =>
                 (goalIndex == 0 || (b.Personality != null && b.Personality.Goal == Goals[goalIndex - 1])) &&

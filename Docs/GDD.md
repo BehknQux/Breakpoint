@@ -270,7 +270,7 @@ Her paket = hareket + yol tarzı + ateş kuralı. Yöntem (8.3.10) paket eklemez
 | | `FallBackToAllies` | En yakın dosta | Kapalı | Sadece tehdit |
 | | `HideAndHeal` | Siperde bekle, kafa çıkarma | Yerinde | Sadece tehdit |
 | Fight | `Attack` | Dur ya da yana adım | En kısa | Serbest |
-| | `GoToEnemy` | Görüyorsa menzile, görmüyorsa son bilinen yere | En kısa | Görünce serbest |
+| | `GoToEnemy` | Görüyorsa menzile, görmüyorsa son bilinen yere (peşindekine bağlı kalır; her ses ya da haberde hedef değiştirmez) | En kısa | Görünce serbest |
 | | `HoldCorner` | Gizli, düşmanın geleceği yolu gören yer | Kapalı | Köşeden çıkana |
 | | `HelpAlly` | Vurulan dosta | En kısa | Serbest |
 | Objective | `Search` | Arama haritasında en eski ve olası yer | En kısa | Sadece tehdit |
@@ -286,6 +286,9 @@ Sonra: `Escort` (taşıyıcıya eşlik), `HuntCarrier` (düşman taşıyıcıyı
 **Ateş kuralları** (`FireRule`): `Free` (gördüğü her düşman), `ThreatOnly` (ona bakan ya da ateş eden), `PathBlocker` (önüne çıkan, durmadan), `ExpectedSpot` (sadece beklediği yerde beliren: kule ya da köşe), `None`.
 
 #### 8.3.8 Nişan ve ateş
+- **Ortak bakış sırası:** Tepki süresi dolunca son 2 sn içindeki saldırganın hafızadaki yeri; ardından gözden yeni kaybolan düşmanın köşesi (beceriye göre 2–2,4 sn, geri yürürken de); paketin önü 2,5 m açık önerisi; en güçlü düşman kartının görünen yeri ya da ızgara yolundaki son görünen noktası; rotanın ilerisi veya adım yönü.
+- Yürürken öneri ve kart en fazla 90° yana alınır. Öneri, kart ve rota bakışı yumuşatılır. Boşta 2 sn geçince seyrek yan bakış devreye girer, aksi halde öne en yakın açık yöne bakılır.
+- **Ateş istisnası:** Can yarının altındaysa, hedef 15 m'den uzaktaysa ve tepki süresi dolmuş yakın tarihli saldırı başka bir görünmeyen düşmandan geldiyse, bot o kare ateş etmeyip saldırganın hafızadaki yerine döner.
 - **Ateşe değer mi?** `vurma şansı = beceri × mesafe × görünen kısım × kendi hareketi × düşmanın hareketi`. Bedel: ateş sesi yeri ele verir, pusuyu bozar. Şans düşük ve bedel yüksekse bot bekler, yaklaşır ya da anı kollar. Mesafeye göre hasar düşüşü sonra.
 - **Yarım görünen düşman:** birkaç noktaya bakılarak görünen kısım ölçülür. Fark etme yavaşlar, sapma artar.
 - **Hareket ederken isabet:** durunca tam, yürürken ya da yana adımda düşük, geri giderken daha düşük.

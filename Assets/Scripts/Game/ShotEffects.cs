@@ -1,155 +1,69 @@
+using Breakpoint.Game.Visual;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Breakpoint.Game
 {
-    /// <summary>
-    /// Placeholder ateş efektleri: namlu alevi, hedefe doğru akan mermi izi ve vuruş kıvılcımı.
-    /// MatchManager yalnızca ekranlı modda ekler; oyun kurallarına etkisi yoktur, tek başına değiştirilebilir.
-    /// </summary>
+    /// <summary>Ateşte asadan vuruş noktasına uçan buz kıymığı (yalnız görüntü; vuruş anında işlenmiştir).</summary>
     public sealed class ShotEffects : MonoBehaviour
     {
-        const float FlashTime = 0.07f, TracerTime = 0.12f, SparkTime = 0.09f;
-        const float FlashSize = 0.18f, FlashIntensity = 3.5f;
-        static readonly Color FlashColor = new Color(1f, 0.7f, 0.2f);
-        static readonly Color TipColor = new Color(1f, 0.97f, 0.75f);
-        static readonly Color HitColor = new Color(1f, 0.3f, 0.1f);
+        // Saniyede 10 atış x 0,55 sn ömür = aynı anda en çok 6.
+        const int PoolSize = 6;
 
+        readonly ShotClaudeA[] shots = new ShotClaudeA[PoolSize];
+        readonly float[] firedAt = new float[PoolSize];
+        readonly bool[] active = new bool[PoolSize];
         Character character;
         BotAnimator botAnimator;
+        MatchManager match;
         Color teamColor;
-        // Alev ve iz botun alt nesneleri: BotCamera birinci şahısta bunları da gizler.
-        Transform flash, spark;
-        Light flashLight;
-        LineRenderer tracer;
-        Material flashMaterial, tracerMaterial, sparkMaterial;
-        Vector3 start, end;
-        float firedAt, sparkSize;
+        int next;
 
-        /// <summary>Efekt nesnelerini kurar ve karakterin ateş, ölüm ve doğuş olaylarını dinler.</summary>
+        /// <summary>Efektleri kurar ve karakterin ateş olayını dinler.</summary>
         public void Init(Character character, BotAnimator botAnimator, Color teamColor)
         {
+            if (Application.isBatchMode) return;
             this.character = character;
             this.botAnimator = botAnimator;
             this.teamColor = teamColor;
-
-            var shader = Shader.Find("Sprites/Default");
-            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
-            flashMaterial = new Material(shader) { color = FlashColor };
-            tracerMaterial = new Material(shader);
-            sparkMaterial = new Material(shader);
-
-            flash = CreateSphere("MuzzleFlash", flashMaterial);
-            flash.SetParent(transform, false);
-            flashLight = flash.gameObject.AddComponent<Light>();
-            flashLight.type = LightType.Point;
-            flashLight.range = 3.5f;
-            flashLight.color = FlashColor;
-            flashLight.shadows = LightShadows.None;
-
-            var line = new GameObject("Tracer");
-            line.transform.SetParent(transform, false);
-            tracer = line.AddComponent<LineRenderer>();
-            tracer.positionCount = 2;
-            tracer.shadowCastingMode = ShadowCastingMode.Off;
-            tracer.receiveShadows = false;
-            tracer.sharedMaterial = tracerMaterial;
-
-            spark = CreateSphere("HitSpark", sparkMaterial); // parent'sız: botla dönmesin
-
-            Hide();
+            match = character.GetComponentInParent<MatchManager>();
+            if (match == null) match = FindAnyObjectByType<MatchManager>();
             character.Fired += OnFired;
-            character.Died += OnDied;
             character.Respawned += OnRespawned;
         }
 
-        /// <summary>Çarpıştırıcısız, gölgesiz küçük bir küre oluşturur.</summary>
-        static Transform CreateSphere(string name, Material material)
+        void OnFired(Vector3 origin, Vector3 end, Character hit)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            go.name = name;
-            var col = go.GetComponent<Collider>();
-            col.enabled = false; // Destroy kare sonunda işler; bu karedeki ışınlara takılmasın
-            Destroy(col);
-            var r = go.GetComponent<Renderer>();
-            r.sharedMaterial = material;
-            r.shadowCastingMode = ShadowCastingMode.Off;
-            r.receiveShadows = false;
-            return go.transform;
+            int i = next;
+            next = (next + 1) % PoolSize;
+            // Köşeler dünya uzayında: botun altına bağlanmaz, yoksa botla birlikte kayar.
+            if (shots[i] == null) shots[i] = new GameObject("Shot").AddComponent<ShotClaudeA>();
+            Vector3 start = botAnimator != null ? botAnimator.MuzzlePosition : origin;
+            // Açık havaya giden ışın menzil sonunda biter; orada çarpma çizilmez.
+            bool contact = hit != null || match == null || Vector3.Distance(origin, end) < match.Settings.range - 0.02f;
+            shots[i].Init(start, end, teamColor, contact);
+            shots[i].Render(0f);
+            firedAt[i] = Time.time;
+            active[i] = true;
         }
 
-        void OnFired(Vector3 origin, Vector3 hitPoint, Character hit)
+        void Update()
         {
-            start = botAnimator != null ? botAnimator.MuzzlePosition : origin;
-            end = hitPoint;
-            firedAt = Time.time;
-
-            flash.position = start;
-            flash.gameObject.SetActive(true);
-
-            tracer.enabled = true;
-
-            sparkMaterial.color = hit != null ? HitColor : TipColor;
-            sparkSize = hit != null ? 0.28f : 0.18f;
-            spark.position = end;
-            spark.gameObject.SetActive(true);
-
-            Animate();
-        }
-
-        void Update() => Animate();
-
-        /// <summary>Açık efektleri son atıştan beri geçen süreye göre küçültür, akıtır ve süresi dolanı kapatır.</summary>
-        void Animate()
-        {
-            float age = Time.time - firedAt;
-
-            if (flash.gameObject.activeSelf)
+            for (int i = 0; i < PoolSize; i++)
             {
-                float k = 1f - age / FlashTime;
-                if (k <= 0f) flash.gameObject.SetActive(false);
-                else
-                {
-                    flash.localScale = Vector3.one * (FlashSize * k);
-                    flashLight.intensity = FlashIntensity * k;
-                }
-            }
-
-            if (tracer.enabled)
-            {
-                float t = age / TracerTime;
-                if (t >= 1f) tracer.enabled = false;
-                else
-                {
-                    tracer.SetPosition(0, Vector3.Lerp(start, end, t * 0.75f));
-                    tracer.SetPosition(1, end);
-                    tracer.startWidth = 0.025f * (1f - t);
-                    tracer.endWidth = 0.085f * (1f - t);
-                    var gradient = new Gradient();
-                    gradient.SetKeys(
-                        new[] { new GradientColorKey(teamColor, 0f), new GradientColorKey(TipColor, 1f) },
-                        new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f - t, 1f) });
-                    tracer.colorGradient = gradient;
-                }
-            }
-
-            if (spark.gameObject.activeSelf)
-            {
-                float k = 1f - age / SparkTime;
-                if (k <= 0f) spark.gameObject.SetActive(false);
-                else spark.localScale = Vector3.one * (sparkSize * k);
+                if (!active[i]) continue;
+                float age = Time.time - firedAt[i];
+                shots[i].Render(age);
+                active[i] = age < shots[i].Duration;
             }
         }
 
-        void OnDied(Character victim, Character killer) => Hide();
-
-        void OnRespawned(Character c) => Hide();
-
-        void Hide()
+        void OnRespawned(Character bot)
         {
-            flash.gameObject.SetActive(false);
-            tracer.enabled = false;
-            spark.gameObject.SetActive(false);
+            for (int i = 0; i < PoolSize; i++)
+            {
+                if (shots[i] != null) shots[i].Render(-1f);
+                active[i] = false;
+            }
         }
 
         void OnDestroy()
@@ -157,13 +71,10 @@ namespace Breakpoint.Game
             if (character != null)
             {
                 character.Fired -= OnFired;
-                character.Died -= OnDied;
                 character.Respawned -= OnRespawned;
             }
-            if (spark != null) Destroy(spark.gameObject);
-            Destroy(flashMaterial);
-            Destroy(tracerMaterial);
-            Destroy(sparkMaterial);
+            foreach (var shot in shots)
+                if (shot != null) Destroy(shot.gameObject);
         }
     }
 }

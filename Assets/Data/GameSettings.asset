@@ -62,7 +62,7 @@ MonoBehaviour:
   nearMissDistance: 1.5
   teamShareDelay: {x: 0.5, y: 1}
   teamShareChance: 0.8
-  enableMethods: 1
+  enableMethods: 0
   enableObjective: 1
   tierNoviceShare: 0.3
   tierProShare: 0.2
