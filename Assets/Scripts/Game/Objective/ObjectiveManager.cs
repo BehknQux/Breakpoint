@@ -21,6 +21,8 @@ namespace Breakpoint.Game
         public event System.Action<Character> CoreDeposited;
         /// <summary>Kule çalınınca eski sahip takım ve kalan geri sayımla tetiklenir.</summary>
         public event System.Action<int, float> TowerStolen;
+        /// <summary>Her görev adımında ad (pickup, drop, plug, stealstart, steal, stealabort), karakter ve çekirdek ya da kule kimliğiyle tetiklenir; insan kaydı dinler.</summary>
+        internal event System.Action<string, Character, int> Happened;
 
         /// <summary>Maç boyunca yer değiştirebilen kulelerin listesi.</summary>
         readonly List<Tower> towers = new List<Tower>();
@@ -171,6 +173,7 @@ namespace Breakpoint.Game
                     // akış: Çekirdeği al
                     core.PickUp(character);
                     character.Emit(new CoreEvent { action = "picked", core_id = $"core-{core.Id}" });
+                    Happened?.Invoke("pickup", character, core.Id);
                     break;
                 }
                 return;
@@ -185,8 +188,12 @@ namespace Breakpoint.Game
             }
 
             // akış: Çekirdeği ölüm yerine bırak
-            core.Drop();
+            // a jumping human can die in the air, over water or over cover; bots must still reach the core
+            Vector3 ground = carrier.transform.position;
+            ground.y = 0f;
+            core.Drop(grid.NearestWalkable(ground));
             carrier.Emit(new CoreEvent { action = "dropped", core_id = $"core-{core.Id}" });
+            Happened?.Invoke("drop", carrier, core.Id);
         }
 
         /// <summary>Yatırma veya çalma kanalını başlatır, keser ya da tamamlar.</summary>
@@ -204,11 +211,13 @@ namespace Breakpoint.Game
                 // akış: Kanalı başlat
                 tower.Channeler = character;
                 tower.ChannelStartedAt = now;
+                if (!tower.IsEmpty) Happened?.Invoke("stealstart", character, tower.Id);
             }
             // akış soru: Kanal bozuldu mu? | Karakter artık kanal açamıyor ya da vuruldu
             else if (!CanChannel(character, tower) || character.LastHitAt >= tower.ChannelStartedAt)
             {
                 tower.Channeler = null;
+                if (!tower.IsEmpty) Happened?.Invoke("stealabort", character, tower.Id);
                 return;
             }
 
@@ -236,6 +245,7 @@ namespace Breakpoint.Game
                 tower.SetOwner(team, teamMaterials[team], settings.cashoutTime);
                 character.Emit(new CoreEvent { action = "deposited", core_id = $"core-{core.Id}" });
                 CoreDeposited?.Invoke(character);
+                Happened?.Invoke("plug", character, tower.Id);
                 return;
             }
 
@@ -243,6 +253,7 @@ namespace Breakpoint.Game
             TowerStolen?.Invoke(tower.OwnerTeam, tower.TimeLeft);
             tower.SetOwner(team, teamMaterials[team], tower.TimeLeft);
             character.Emit(new TowerEvent { action = "stolen", tower_id = $"tower-{tower.Id}", points = 0f });
+            Happened?.Invoke("steal", character, tower.Id);
         }
 
         /// <summary>Karakterin şu an açtığı yatırma ya da çalma kanalının doluluğu (0-1); kanal açmıyorsa 0. Bot puanlaması için.</summary>
@@ -294,6 +305,7 @@ namespace Breakpoint.Game
                 team_id = owner,
                 sim_time = match.MatchElapsedTime,
             });
+            if (tower.Channeler != null) Happened?.Invoke("stealabort", tower.Channeler, tower.Id); // the countdown ended first
             tower.SetOwner(-1, null, 0f);
             tower.transform.position = SpawnPoint(tower);
             Physics.SyncTransforms();

@@ -27,10 +27,10 @@ namespace Breakpoint.Game
         /// <summary>Çekirdeği taşıyanın başının üstünde tutar.</summary>
         internal void FollowCarrier() => transform.position = Carrier.transform.position + Vector3.up * 2f;
 
-        /// <summary>Çekirdeği taşıyanın öldüğü yere bırakır.</summary>
-        internal void Drop()
+        /// <summary>Çekirdeği verilen yere bırakır.</summary>
+        internal void Drop(Vector3 position)
         {
-            transform.position = Carrier.transform.position;
+            transform.position = position;
             Carrier = null;
         }
     }

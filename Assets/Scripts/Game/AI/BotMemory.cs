@@ -45,6 +45,9 @@ namespace Breakpoint.Game
         /// <summary>Kart unutulduğunda çalar (eminlik eşik altı ya da düşman öldü).</summary>
         public event Action<EnemyCard> Forgotten;
 
+        /// <summary>Duyulardan gelen her ham bilgide çalar (düşman, yer, eminlik, yarıçap, kaynak); insan kaydı dinler.</summary>
+        internal event Action<Character, Vector3, float, float, SenseKind> Reported;
+
         /// <summary>Şu an bilinen kartlar.</summary>
         public IReadOnlyList<EnemyCard> Cards => cards;
         readonly List<EnemyCard> cards = new List<EnemyCard>();
@@ -60,6 +63,7 @@ namespace Breakpoint.Game
         /// <akış>Hafızaya yaz</akış>
         public void Report(Character enemy, Vector3 position, Vector3? facing, float confidence, float radius, SenseKind source, float now)
         {
+            Reported?.Invoke(enemy, position, confidence, radius, source);
             // akış: Bu düşmanın mevcut kartını ara
             EnemyCard card = null;
             foreach (var known in cards)

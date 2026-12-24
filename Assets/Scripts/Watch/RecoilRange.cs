@@ -2,6 +2,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using Breakpoint.Watch;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -21,13 +22,9 @@ namespace Breakpoint.Game
         const float SwingPerShot = 0.45f; // as BotAim
         const float Punch = 0.35f, PunchFade = 18f, Smoothing = 28f;
 
-        const float FlashSeconds = 0.05f;
-        static readonly Vector3 GunHome = new Vector3(0.22f, -0.21f, 0.55f);
-
         // screen effects, each switchable to feel its share
         bool punchOn = true, gunOn = true;
-        float gunKick, flashUntil;
-        Transform gun, flash;
+        StaffView gun;
 
         GameSettings settings;
         Transform view, target;
@@ -67,41 +64,7 @@ namespace Breakpoint.Game
             Box(target, new Vector3(0, 0.975f, 0), new Vector3(0.46f, 0.65f, 0.3f), new Color(0.9f, 0.55f, 0.15f));
             Box(target, new Vector3(0, 1.5f, 0), new Vector3(0.4f, 0.4f, 0.3f), new Color(0.95f, 0.85f, 0.3f));
             SetDistance(0);
-            BuildGun();
-        }
-
-        void BuildGun()
-        {
-            gun = new GameObject("Silah").transform;
-            gun.SetParent(view, false);
-            gun.localPosition = GunHome;
-            float tip = 0.4f;
-            GameObject prefab = Resources.Load<GameObject>("Winter/staff");
-            if (prefab != null)
-            {
-                Transform staff = Instantiate(prefab, gun).transform;
-                staff.localPosition = Vector3.zero;
-                staff.localScale = Vector3.Scale(staff.localScale, new Vector3(0.28f, 0.28f, 0.47f)); // BotWinterVisual proportions, sized for first person
-                foreach (var renderer in staff.GetComponentsInChildren<Renderer>())
-                    tip = Mathf.Max(tip, view.InverseTransformPoint(renderer.bounds.max).z - GunHome.z);
-            }
-
-            flash = new GameObject("Parlama").transform;
-            flash.SetParent(gun, false);
-            flash.localPosition = new Vector3(0, 0, tip);
-            var ice = new Color(0.65f, 0.9f, 1f);
-            for (int i = 0; i < 3; i++)
-            {
-                GameObject shard = Box(flash, Vector3.zero, new Vector3(0.14f, 0.012f, 0.012f), ice);
-                shard.transform.localRotation = Quaternion.Euler(0, 0, i * 60f);
-                Destroy(shard.GetComponent<Collider>());
-                shard.GetComponent<Renderer>().material.shader = Shader.Find("Universal Render Pipeline/Unlit");
-            }
-            var glow = flash.gameObject.AddComponent<Light>();
-            glow.color = ice;
-            glow.range = 3f;
-            glow.intensity = 4f;
-            flash.gameObject.SetActive(false);
+            gun = new StaffView(view);
         }
 
         void ToggleRecording()
@@ -152,7 +115,7 @@ namespace Breakpoint.Game
             }
             if (keys.rKey.wasPressedThisFrame) ToggleRecording();
             if (keys.zKey.wasPressedThisFrame) punchOn = !punchOn;
-            if (keys.vKey.wasPressedThisFrame) gun.gameObject.SetActive(gunOn = !gunOn);
+            if (keys.vKey.wasPressedThisFrame) gun.Root.gameObject.SetActive(gunOn = !gunOn);
             if (keys.digit1Key.wasPressedThisFrame) SetDistance(0);
             if (keys.digit2Key.wasPressedThisFrame) SetDistance(1);
             if (keys.digit3Key.wasPressedThisFrame) SetDistance(2);
@@ -197,9 +160,7 @@ namespace Breakpoint.Game
                     ? kickSide + (Noise(1f) - 1f) * 0.1f
                     : settings.recoilYaw * Mathf.Sin((spray - settings.recoilClimbShots) * SwingPerShot);
                 if (punchOn) punch += Punch;
-                gunKick = 1f;
-                flashUntil = now + FlashSeconds;
-                flash.localRotation = Quaternion.Euler(0, 0, (float)rng.NextDouble() * 360f);
+                gun.Shot(now);
                 bloom = Mathf.Min(settings.spreadMax, bloom + settings.spreadPerShot);
             }
             // the kick is spread over a few frames; the punch keeps the screen alive after the climb stops
@@ -207,11 +168,8 @@ namespace Breakpoint.Game
             viewUp = Mathf.Lerp(viewUp, kickUp, blend);
             viewSide = Mathf.Lerp(viewSide, kickSide, blend);
             punch *= Mathf.Exp(-PunchFade * dt);
-            gunKick *= Mathf.Exp(-14f * dt);
             view.rotation = Quaternion.Euler(-(pitch + viewUp + punch), yaw + viewSide, 0f);
-            gun.localPosition = GunHome + new Vector3(0, 0.008f, -0.07f) * gunKick;
-            gun.localRotation = Quaternion.Euler(-6f * gunKick, 0, 0);
-            flash.gameObject.SetActive(now < flashUntil);
+            gun.Tick(now, dt);
 
             float targetPitch = Mathf.Atan2(AimHeight - Character.EyeHeight, Distances[distance]) * Mathf.Rad2Deg;
             log?.WriteLine(string.Join(",", N(now), N(dt), firing ? "1" : "0", shot ? "1" : "0", N(Distances[distance]),

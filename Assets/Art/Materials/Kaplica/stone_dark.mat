@@ -43,7 +43,7 @@ Material:
     m_Floats:
     - _BumpScale: 1
     - _CellVariation: 0
-    - _GroundSnowSize: 64.25
+    - _GroundSnowSize: 128.25
     - _MacroVariation: 0
     - _Smoothness: 0.05
     - _SnowAmount: 0

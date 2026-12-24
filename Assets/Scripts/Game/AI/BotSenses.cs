@@ -188,13 +188,13 @@ namespace Breakpoint.Game
         }
 
         /// <summary>Örnek noktasına giden ışının ilk olarak hedef karaktere değip değmediğini sınar.</summary>
-        static bool HasClearRay(Vector3 origin, Vector3 point, Character enemy)
+        internal static bool HasClearRay(Vector3 origin, Vector3 point, Character enemy)
         {
             Vector3 direction = point - origin;
             float distance = direction.magnitude;
             // Örnek noktası botun gözüyle aynı yerde mi?
             if (distance <= 0.6f) return true; // ray starting inside the enemy's collider misses it; nothing fits between at this range
-            return Physics.Raycast(origin, direction / distance, out var hit, distance, ~0, QueryTriggerInteraction.Ignore)
+            return Physics.Raycast(origin, direction / distance, out var hit, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
                    && hit.collider.GetComponentInParent<Character>() == enemy;
         }
 

@@ -85,6 +85,8 @@ namespace Breakpoint.Game
                 return point;
             }
         }
+        /// <summary>Botu insan oynuyor: yol ve hedef hesabı sürer ama gövde adım atmaz.</summary>
+        internal bool Frozen;
         /// <summary>Son hareketin yatay birim yönü; bot durduysa sıfırdır.</summary>
         public Vector3 MoveDir { get; private set; }
 
@@ -268,6 +270,7 @@ namespace Breakpoint.Game
         /// <summary>Adımı uygular ve yalnızca gerçekleşen hareketin yönünü kaydeder.</summary>
         void Move(Vector3 dir, float dt, float scale)
         {
+            if (Frozen) return;
             Vector3 before = self.transform.position;
             self.Move(dir, dt, scale);
             Vector3 displacement = self.transform.position - before;

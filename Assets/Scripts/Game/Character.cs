@@ -160,7 +160,7 @@ namespace Breakpoint.Game
             Vector3 end = Eye + dir * settings.range;
             Character hit = null;
             // akış: Nişan alınan yöne ışın at, ne vurduğuna bak
-            if (Physics.Raycast(Eye, dir, out var info, settings.range, ~0, QueryTriggerInteraction.Ignore))
+            if (Physics.Raycast(Eye, dir, out var info, settings.range, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
                 end = info.point;
                 hit = info.collider.GetComponentInParent<Character>();

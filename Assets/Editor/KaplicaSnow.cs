@@ -267,6 +267,7 @@ public static partial class KaplicaBuilder
             map = new Texture2D(SnowNodes, SnowNodes, TextureFormat.R8, false, true) { wrapMode = TextureWrapMode.Clamp };
             AssetDatabase.CreateAsset(map, SnowMapPath);
         }
+        if (map.width != SnowNodes) map.Reinitialize(SnowNodes, SnowNodes);
         var pixels = new Color[SnowNodes * SnowNodes];
         Each((x, z) => pixels[z * SnowNodes + x] = new Color(snow.depth[x, z], 0f, 0f));
         map.SetPixels(pixels);

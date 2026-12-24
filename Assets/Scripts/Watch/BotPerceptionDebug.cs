@@ -129,7 +129,7 @@ namespace Breakpoint.Watch
             for (int i = 0; i < FanRays; i++)
             {
                 Vector3 dir = Quaternion.Euler(0f, Mathf.Lerp(-half, half, i / (FanRays - 1f)), 0f) * fwd;
-                Vector3 end = Physics.Raycast(eye, dir, out var hit, range, ~0, QueryTriggerInteraction.Ignore) ? hit.point : eye + dir * range;
+                Vector3 end = Physics.Raycast(eye, dir, out var hit, range, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? hit.point : eye + dir * range;
                 bool ok = ToScreen(cam, end, out var s);
                 if (ok && ToScreen(cam, eye, out var o) && (i == 0 || i == FanRays - 1)) Line(o, s, FanColor);
                 if (ok && prev) Line(last, s, FanColor);

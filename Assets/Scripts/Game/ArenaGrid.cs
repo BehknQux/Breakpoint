@@ -82,13 +82,25 @@ namespace Breakpoint.Game
             for (int z = 0; z < size; z++)
             {
                 bool outside = hasBounds && (x < minX || x >= maxX || z < minZ || z >= maxZ);
-                bool w = !outside && !Physics.CheckBox(new Vector3(x + 0.5f, 0.5f, z + 0.5f), half, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+                bool w = !outside && !Occupied(new Vector3(x + 0.5f, 0.5f, z + 0.5f), half);
                 walkable[x, z] = w;
                 if (w) walkableCells[walkableCount++] = x * size + z;
             }
             g = new float[n]; parent = new int[n]; closedStamp = new int[n]; openStamp = new int[n]; fScore = new float[n];
             bfsQueue = new int[n]; bfsStamp = new int[n];
             BuildClearRadius();
+        }
+
+        static readonly Collider[] overlaps = new Collider[64];
+
+        // Characters are not obstacles: a rebuild mid-match must not wall in whoever is standing there
+        static bool Occupied(Vector3 center, Vector3 half)
+        {
+            int n = Physics.OverlapBoxNonAlloc(center, half, overlaps, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+                // mesh colliders are the drawn shapes for shots and sight; walking follows the plan boxes
+                if (overlaps[i] is not MeshCollider && overlaps[i].GetComponentInParent<Character>() == null) return true;
+            return false;
         }
 
         /// <summary>Engellerden sekiz yönde yayılarak engelsiz karelerin yarıçapını hesaplar.</summary>

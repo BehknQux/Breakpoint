@@ -67,6 +67,11 @@ namespace Breakpoint.Game
         /// <summary>Heves kaybı (1 - heves) ve bunun odak eksikliğiyle ölçeklenmiş hali; heves 1 iken ikisi de 0'dır.</summary>
         readonly float motivationDrop, unfocus;
 
+        /// <summary>Botu insan oynuyor: AimAndFire ve LookTowards hiçbir şey yapmaz, gövdeyi yalnızca Drive çevirir ve ateşler.</summary>
+        internal bool Human;
+        /// <summary>İnsan oynarken botun bakmak isteyeceği yer; kayıt insanın baktığı yerle karşılaştırır.</summary>
+        internal Vector3 WantedLook;
+
         /// <summary>Tam hevesli (etkisiz) nişan profili kurar.</summary>
         public BotAim(Character self, GameSettings settings, Cheat cheat, float skill, System.Random rng)
             : this(self, settings, cheat, skill, rng, 1f, 0.5f)
@@ -100,6 +105,7 @@ namespace Breakpoint.Game
         /// <akış>Nişan al, ateş et</akış>
         public void AimAndFire(Character target, float seenSince, float dt, float errorScale)
         {
+            if (Human) { WantedLook = target.transform.position; return; }
             float now = Time.time;
             bool cheating = cheat != null && cheat.IsOn(now);
             float turnSpeed = baseTurnSpeed * (cheating ? cheat.turnScale : 1f);
@@ -146,15 +152,7 @@ namespace Breakpoint.Game
                 LastFireTime = now;
                 Character hit = self.Fire(ViewYaw + Gaussian() * sigma, target, ViewPitch + Gaussian() * sigma);
                 // akış: Silah geri teper | İlk mermiler yukarı tırmandırır, sonra namlu sağa sola salınır
-                float rise = Mathf.Min((sprayShots <= settings.recoilClimbShots ? settings.recoilPitch : settings.recoilLatePitch) * Noise(0.15f) * cheatScale,
-                                       Mathf.Max(0f, settings.recoilMaxClimb - climbed));
-                climbed += rise;
-                kickUp += rise;
-                kickSide = sprayShots <= settings.recoilClimbShots
-                    ? kickSide + (Noise(1f) - 1f) * 0.1f * cheatScale
-                    : settings.recoilYaw * Mathf.Sin((sprayShots - settings.recoilClimbShots) * SwingPerShot) * cheatScale;
-                punch += PunchDegrees * cheatScale;
-                bloom = Mathf.Min(settings.spreadMax, bloom + settings.spreadPerShot);
+                Kick(cheatScale);
                 // akış soru: Seri bitti mi?
                 if (--burstLeft <= 0)
                     // akış: Kısa nefes ver, tepme toparlansın
@@ -169,6 +167,44 @@ namespace Breakpoint.Game
                     lastHitByTarget[hit] = now;
                 }
             }
+        }
+
+        /// <summary>Bir merminin tepmesini ve dağılımını ekler.</summary>
+        void Kick(float scale)
+        {
+            float rise = Mathf.Min((sprayShots <= settings.recoilClimbShots ? settings.recoilPitch : settings.recoilLatePitch) * Noise(0.15f) * scale,
+                                   Mathf.Max(0f, settings.recoilMaxClimb - climbed));
+            climbed += rise;
+            kickUp += rise;
+            kickSide = sprayShots <= settings.recoilClimbShots
+                ? kickSide + (Noise(1f) - 1f) * 0.1f * scale
+                : settings.recoilYaw * Mathf.Sin((sprayShots - settings.recoilClimbShots) * SwingPerShot) * scale;
+            punch += PunchDegrees * scale;
+            bloom = Mathf.Min(settings.spreadMax, bloom + settings.spreadPerShot);
+        }
+
+        /// <summary>İnsanın fare hareketi (derece, yukarı pozitif) ve tetiğiyle gövdeyi çevirir, botla aynı tepme ve dağılımla ateş eder.</summary>
+        internal void Drive(Vector2 look, bool trigger, float dt)
+        {
+            float now = Time.time;
+            self.TurnTowards(self.Yaw + look.x, 360f, 1f); // instant
+            // as RecoilRange: pulling down eats the recoil first, so releasing does not drop below where you started
+            float eaten = look.y < 0f ? Mathf.Min(-look.y, kickUp) : 0f;
+            kickUp -= eaten;
+            Pitch = Mathf.Clamp(Pitch - pullDown + look.y + eaten, -80f, 80f);
+            pullDown = 0f; // what the bot was holding down at takeover is now plain pitch
+            Settle(now, dt);
+            if (!trigger || now < nextFire) return;
+
+            nextFire = now + settings.fireInterval;
+            if (sprayShots++ == 0) sprayStart = now;
+            LastFireTime = now;
+            Character hit = self.Fire(ViewYaw + Gaussian() * bloom, null, ViewPitch + Gaussian() * bloom);
+            Kick(1f);
+            if (hit == null) return;
+            LastHit = hit;
+            LastHitTime = now;
+            lastHitByTarget[hit] = now;
         }
 
         /// <summary>Taramalı tüfek seri uzunluğu: yalnız acemi kesintisiz tarar; diğerleri yakında 10-18, orta 6-10, pro ortada 5-8, uzakta 4-6 mermi tarar (tek tek sıkma yok).</summary>
@@ -240,6 +276,7 @@ namespace Breakpoint.Game
         /// <summary>Ateş etmeden botun yüzünü verilen dünya noktasına doğru kendi dönüş hızıyla çevirir; hedefe 18° kala yavaşlar, 3.5°'den küçük farkta ve 0.05 metreden yakın noktalarda dönmez.</summary>
         public void LookTowards(Vector3 point, float dt)
         {
+            if (Human) { WantedLook = point; return; }
             Settle(Time.time, dt);
             Vector3 d = point - self.transform.position;
             d.y = 0f;

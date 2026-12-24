@@ -79,6 +79,9 @@ namespace Breakpoint.Watch
             cam = GetComponent<Camera>();
             recorder = GetComponent<MatchRecorder>();
             if (recorder == null) recorder = gameObject.AddComponent<MatchRecorder>();
+#if UNITY_EDITOR
+            if (HumanPlayer.TakeRequest()) gameObject.AddComponent<HumanPlayer>();
+#endif
         }
 
         void SaveBookmark()
